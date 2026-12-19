@@ -42,17 +42,19 @@ export function useDerived(
     [t, draft.lastValid, draft.parsed.ok, editable],
   );
   // 実行の途中は流れてきた状態を、終わったら結果の状態を出す
+  const { running: liveRunning, statuses: liveSteps } = live;
   const statuses = useMemo(
     function overlay() {
       if (draft.lastValid === null) {
         return NO_STATUSES;
       }
-      if (live.running) {
-        return liveStatuses(draft.lastValid, live);
+      if (liveRunning) {
+        return liveStatuses(draft.lastValid, liveSteps);
       }
       return run === null ? NO_STATUSES : runStatuses(draft.lastValid, run);
     },
-    [run, live, draft.lastValid],
+    // LLM の文字（live.texts）が届いても描き直さないよう、状態だけを見る
+    [run, liveRunning, liveSteps, draft.lastValid],
   );
   return { lines, errors, diagnostics, graph, statuses };
 }

@@ -1,6 +1,6 @@
 import { evaluate } from "../condition.ts";
 import type { JsonObject, Step } from "../schema.ts";
-import { emitter, pinnedResult, skipCause } from "./debug.ts";
+import { emit, pinnedResult, skipCause } from "./debug.ts";
 import { describeSkip, type Sequence, type SkipCause, type StepResult } from "./result.ts";
 import { type Runtime, StepError } from "./runtime.ts";
 import { type Executed, executeStep } from "./sequence-step.ts";
@@ -22,8 +22,7 @@ async function attempt(
   if (step.if !== undefined && !evaluate(step.if, context)) {
     return null;
   }
-  const depth = runtime.callStack.length;
-  const pinned = pinnedResult(runtime.debug, depth, step, runtime.redact);
+  const pinned = pinnedResult(runtime, step);
   if (pinned !== null) {
     return pinned;
   }
@@ -31,7 +30,7 @@ async function attempt(
   if (runtime.stepsRun > MAX_STEPS_PER_RUN) {
     throw new StepError(`1 回の実行で動かせるステップは ${MAX_STEPS_PER_RUN} 個まで`, {});
   }
-  emitter(runtime.debug, depth)({ type: "step-start", id: step.id, stepType: step.type });
+  emit(runtime, { type: "step-start", id: step.id, stepType: step.type });
   return executeStep(step, context, outputs, runtime, performance.now());
 }
 
@@ -47,13 +46,12 @@ export async function runSequence(
   runtime: Runtime,
 ): Promise<Sequence> {
   const sequence: Sequence = { results: [] };
-  const emit = emitter(runtime.debug, runtime.callStack.length);
   function record(result: StepResult): void {
     sequence.results.push(result);
     if (result.status === "failed") {
       sequence.error = { stepId: result.id, message: result.error ?? "" };
     }
-    emit({ type: "step-end", id: result.id, status: result.status, durationMs: result.durationMs });
+    emit(runtime, { type: "step-end", id: result.id, status: result.status });
   }
   function skip(step: Step, cause: SkipCause): void {
     const { id, type } = step;

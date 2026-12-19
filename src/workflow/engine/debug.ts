@@ -13,31 +13,24 @@ export type RunDebug = {
   onEvent?: (event: RunEvent) => void;
 };
 
-/** 実行の途中経過。呼んだ先のワークフローの中のステップは流さない（id が別の定義のものなので） */
+/** 実行の途中経過。呼んだ先のワークフローの中のステップは流さない（id が別の定義のものなので）。loop の中は要素ごとに流す */
 export type RunEvent =
   | { type: "step-start"; id: string; stepType: Step["type"] }
-  | { type: "step-end"; id: string; status: StepStatus; durationMs: number }
+  | { type: "step-end"; id: string; status: StepStatus }
   | { type: "llm-text"; id: string; text: string };
 
-/** 途中経過を流す相手。最初のワークフローの中のときだけ流す */
-export function emitter(debug: RunDebug | undefined, depth: number): (event: RunEvent) => void {
-  const listener = debug?.onEvent;
-  return listener === undefined || depth > 1
-    ? function ignore() {}
-    : function emit(event) {
-        listener(event);
-      };
+/** 途中経過を流す（見ている画面が無ければ何もしない） */
+export function emit(runtime: Runtime, event: RunEvent): void {
+  runtime.debug?.onEvent?.(event);
 }
 
-/** 固定した出力があれば、動かさずに成功したことにする結果を返す（呼んだ先のワークフローでは使わない） */
+/** 固定した出力があれば、動かさずに成功したことにする結果を返す */
 export function pinnedResult(
-  debug: RunDebug | undefined,
-  depth: number,
+  runtime: Runtime,
   step: Step,
-  redact: (value: JsonValue) => JsonValue,
 ): { result: StepResult; output: JsonValue } | null {
-  const pins = debug?.pins;
-  if (depth > 1 || pins === undefined || !Object.hasOwn(pins, step.id)) {
+  const pins = runtime.debug?.pins;
+  if (pins === undefined || !Object.hasOwn(pins, step.id)) {
     return null;
   }
   const output = pins[step.id] ?? null;
@@ -45,7 +38,7 @@ export function pinnedResult(
     id: step.id,
     type: step.type,
     status: "succeeded",
-    output: redact(output),
+    output: runtime.redact(output),
     durationMs: 0,
     pinned: true,
   };

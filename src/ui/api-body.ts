@@ -1,5 +1,6 @@
 import type { Context } from "hono";
 import type { JsonValue } from "../workflow/schema.ts";
+import { isObject } from "../workflow/template.ts";
 
 /** 定義を保存するときの本文 */
 export type SourceBody = { source?: unknown };
@@ -27,13 +28,14 @@ export function debugOf(
   body: TestRunBody,
 ): { pins?: Record<string, JsonValue>; until?: string } | null {
   const { pins, until } = body;
-  const pinsOk =
-    pins === undefined || (typeof pins === "object" && pins !== null && !Array.isArray(pins));
-  if (!pinsOk || (until !== undefined && typeof until !== "string")) {
+  if (
+    (pins !== undefined && !isObject(pins)) ||
+    (until !== undefined && typeof until !== "string")
+  ) {
     return null;
   }
   return {
-    ...(pins === undefined ? {} : { pins: pins as Record<string, JsonValue> }),
+    ...(pins === undefined || !isObject(pins) ? {} : { pins }),
     ...(until === undefined ? {} : { until }),
   };
 }

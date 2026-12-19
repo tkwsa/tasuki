@@ -55,17 +55,12 @@ function toResponse(message: Anthropic.Beta.BetaMessage): LlmResponse {
  */
 export function createAnthropicLlm(client: Anthropic = new Anthropic()): LlmClient {
   return {
-    async complete(request) {
+    async complete(request, onText) {
+      const options = { timeout: request.timeoutMs, maxRetries: request.maxRetries };
       try {
-        const options = { timeout: request.timeoutMs, maxRetries: request.maxRetries };
-        return toResponse(await client.beta.messages.create(params(request), options));
-      } catch (error) {
-        throw new Error(describeError(error));
-      }
-    },
-    async stream(request, onText) {
-      try {
-        const options = { timeout: request.timeoutMs, maxRetries: request.maxRetries };
+        if (onText === undefined) {
+          return toResponse(await client.beta.messages.create(params(request), options));
+        }
         const stream = client.beta.messages.stream(params(request), options);
         stream.on("text", function forward(delta) {
           onText(delta);

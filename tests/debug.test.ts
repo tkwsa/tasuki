@@ -95,9 +95,9 @@ describe("テスト実行のデバッグ", () => {
     const events: RunEvent[] = [];
     const llm = {
       ...fakeLlm(),
-      async stream(_request: { prompt: string }, onText: (text: string) => void) {
-        onText("a");
-        onText("b");
+      async complete(_request: { prompt: string }, onText?: (text: string) => void) {
+        onText?.("a");
+        onText?.("b");
         return {
           text: "ab",
           model: "m",

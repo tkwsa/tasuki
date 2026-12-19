@@ -33,5 +33,5 @@ export async function executeStep(
     output: runtime.redact(output),
     durationMs: elapsed(begin),
   };
-  return stop === true ? { result, output, stop } : { result, output };
+  return { result, output, ...(stop === true ? { stop } : {}) };
 }

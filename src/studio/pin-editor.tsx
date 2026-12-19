@@ -1,7 +1,11 @@
 import { useState } from "react";
 import type { JsonValue } from "../workflow/schema.ts";
+import { fromText } from "./edit/field-value.ts";
+import type { FieldSpec } from "./edit/step-catalog.ts";
 import { formatJson } from "./format.ts";
 import type { Messages } from "./messages.ts";
+
+const PIN_FIELD: FieldSpec = { key: "pin", kind: "json" };
 
 type Props = {
   t: Messages;
@@ -27,12 +31,10 @@ export function PinEditor({ t, value, onChange }: Props) {
           setText(event.target.value);
         }}
         onBlur={function commit() {
-          try {
-            const parsed = text.trim() === "" ? undefined : (JSON.parse(text) as JsonValue);
-            setInvalid(false);
-            onChange(parsed);
-          } catch {
-            setInvalid(true);
+          const parsed = fromText(PIN_FIELD, text);
+          setInvalid(!parsed.ok);
+          if (parsed.ok) {
+            onChange(parsed.value as JsonValue | undefined);
           }
         }}
       />

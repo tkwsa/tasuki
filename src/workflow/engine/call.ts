@@ -52,11 +52,18 @@ export async function runCall(
     context.env ?? {},
   );
   callStack.push(step.workflow);
+  // デバッグ用の指定（固定した出力・until・途中経過）は最初のワークフローのステップ id に向けたものなので、
+  // 呼んだ先では外す（呼んだ先のステップ id がたまたま同じでも効かないように）
+  const { debug } = runtime;
+  delete runtime.debug;
   let sequence: Sequence;
   try {
     sequence = await runtime.runSequence(target.steps, callContext, callOutputs, runtime);
   } finally {
     callStack.pop();
+    if (debug !== undefined) {
+      runtime.debug = debug;
+    }
   }
   if (sequence.error !== undefined) {
     const result = fail(`${step.workflow} の ${sequence.error.stepId}: ${sequence.error.message}`);

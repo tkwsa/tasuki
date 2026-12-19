@@ -55,15 +55,18 @@ export function createTestRun(deps: UiRoutesDeps) {
     }
     // 途中経過（event）を流し、最後に結果（result）を送る
     return streamSSE(c, async function send(stream) {
-      const queue: Promise<void>[] = [];
+      // 書き込みは 1 本の鎖にして順に送る（イベントごとの Promise を溜めない）
+      let tail = Promise.resolve();
       function onEvent(event: RunEvent) {
-        queue.push(stream.writeSSE({ event: "event", data: JSON.stringify(event) }));
+        tail = tail.then(function write() {
+          return stream.writeSSE({ event: "event", data: JSON.stringify(event) });
+        });
       }
       const run = await deps.run(parsed.workflow, trigger, {
         ...options,
         debug: { ...debug, onEvent },
       });
-      await Promise.all(queue);
+      await tail;
       await stream.writeSSE({ event: "result", data: JSON.stringify(run) });
     });
   };

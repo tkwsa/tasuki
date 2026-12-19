@@ -1,4 +1,5 @@
 import type { Edge } from "@xyflow/react";
+import type { Pins } from "./debug/pins.ts";
 import type { FlowNode } from "./flow-node.tsx";
 import type { Graph, InsertAt } from "./graph-model.ts";
 import type { NodeStatus } from "./run-status.ts";
@@ -9,7 +10,7 @@ type View = {
   /** 編集できるときだけ渡す。ドラッグと ＋ はこれがあるときだけ出す */
   onInsert: ((at: InsertAt) => void) | undefined;
   /** 出力を固定したステップの id */
-  pinned: Record<string, unknown>;
+  pinned: Pins;
 };
 
 /** グラフのノードを React Flow のノードにする */

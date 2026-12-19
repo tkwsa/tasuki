@@ -1,25 +1,22 @@
 import { useEffect, useState } from "react";
 import type { RunResult } from "../workflow/engine.ts";
+import { isObject } from "../workflow/template.ts";
 import type { LiveRun } from "./debug/live-run.ts";
+import { lastOutput } from "./debug/pins.ts";
 import type { Messages } from "./messages.ts";
 
 type Props = { t: Messages; live: LiveRun; run: RunResult | null };
 
-const TICK_MS = 100;
+const TICK_MS = 250;
 
 /** 終わった llm ステップのトークン数（最後の実行の結果から） */
 function usageOf(
   run: RunResult | null,
   id: string,
 ): { inputTokens: number; outputTokens: number } | null {
-  const output = run?.steps.find(function (step) {
-    return step.id === id;
-  })?.output;
-  const usage =
-    typeof output === "object" && output !== null && !Array.isArray(output)
-      ? output.usage
-      : undefined;
-  if (typeof usage !== "object" || usage === null || Array.isArray(usage)) {
+  const output = lastOutput(run, id);
+  const usage = isObject(output) ? output.usage : undefined;
+  if (!isObject(usage)) {
     return null;
   }
   const { inputTokens, outputTokens } = usage;
@@ -31,9 +28,15 @@ function usageOf(
 /** テスト実行で流れてきた LLM の返答。経過時間と（終わったら）トークン数も出す */
 export function LiveView({ t, live, run }: Props) {
   const [now, setNow] = useState(Date.now());
+  // 経過時間を進めるのは、返答を待っている LLM があるあいだだけ
+  const waiting =
+    live.running &&
+    Object.values(live.texts).some(function unfinished(entry) {
+      return entry.endedAt === undefined;
+    });
   useEffect(
     function tick() {
-      if (!live.running) {
+      if (!waiting) {
         return;
       }
       const timer = setInterval(function update() {
@@ -43,7 +46,7 @@ export function LiveView({ t, live, run }: Props) {
         clearInterval(timer);
       };
     },
-    [live.running],
+    [waiting],
   );
   const entries = Object.entries(live.texts);
   if (entries.length === 0) {

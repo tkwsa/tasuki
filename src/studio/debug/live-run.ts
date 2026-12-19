@@ -15,9 +15,7 @@ export type LiveRun = {
 
 export const IDLE: LiveRun = { running: false, statuses: {}, texts: {} };
 
-export function startLive(): LiveRun {
-  return { running: true, statuses: {}, texts: {} };
-}
+export const STARTED: LiveRun = { ...IDLE, running: true };
 
 /** 途中経過を 1 つ当てる。now はミリ秒の時刻 */
 export function applyEvent(live: LiveRun, event: RunEvent, now: number): LiveRun {

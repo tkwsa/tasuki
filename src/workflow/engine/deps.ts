@@ -50,9 +50,8 @@ export type LlmResponse = {
 };
 
 export interface LlmClient {
-  complete(request: LlmRequest): Promise<LlmResponse>;
-  /** 返答を少しずつ onText に流しながら待つ。無ければ complete を使う（画面に途中を見せるときだけ使う） */
-  stream?(request: LlmRequest, onText: (text: string) => void): Promise<LlmResponse>;
+  /** onText があれば、返答を少しずつ流しながら待つ（流せない client は無視してよい） */
+  complete(request: LlmRequest, onText?: (text: string) => void): Promise<LlmResponse>;
 }
 
 export type EngineDeps = {

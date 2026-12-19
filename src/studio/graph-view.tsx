@@ -1,5 +1,6 @@
 import { Background, Controls, ReactFlow, useNodesState } from "@xyflow/react";
 import { useCallback, useEffect, useMemo, useRef } from "react";
+import type { Pins } from "./debug/pins.ts";
 import { dropIndex } from "./drag-order.ts";
 import { toFlowEdges, toFlowNodes } from "./flow-elements.ts";
 import { NODE_TYPES } from "./flow-node.tsx";
@@ -14,7 +15,7 @@ type Props = {
   /** ノードを押したとき。path は yamlLines と同じ形 */
   onSelect: (path: string) => void;
   /** 出力を固定したステップ（id ごと）。ノードに印を付ける */
-  pinned: Record<string, unknown>;
+  pinned: Pins;
   /** 編集できるときだけ ＋ とドラッグを出す */
   editable: boolean;
   onInsert: (at: InsertAt) => void;

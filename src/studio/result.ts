@@ -8,3 +8,27 @@ export type Fetch = (request: Request) => Response | Promise<Response>;
 export function failureText(failure: Failure, requestFailed: (status: number) => string): string[] {
   return failure.errors.length > 0 ? failure.errors : [requestFailed(failure.status)];
 }
+
+/**
+ * 依頼を送る。送れなかった（サーバーが止まっている・再起動中など）ときは status 0、
+ * 失敗の応答なら本文の errors を Failure にして返し、画面を止めない
+ */
+export async function sendRequest(
+  send: Fetch,
+  url: string,
+  init: RequestInit,
+): Promise<{ ok: true; response: Response } | Failure> {
+  let response: Response;
+  try {
+    response = await send(new Request(new URL(url, location.origin), init));
+  } catch {
+    return { ok: false, status: 0, errors: [] };
+  }
+  if (response.ok) {
+    return { ok: true, response };
+  }
+  const json = (await response.json().catch(function () {
+    return null;
+  })) as { errors?: string[] } | null;
+  return { ok: false, status: response.status, errors: json?.errors ?? [] };
+}

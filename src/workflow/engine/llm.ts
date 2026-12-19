@@ -1,23 +1,11 @@
 import type { JsonObject, LeafStep } from "../schema.ts";
 import { render } from "../template.ts";
-import { emitter } from "./debug.ts";
-import type { LlmClient, LlmRequest, LlmResponse } from "./deps.ts";
+import type { LlmRequest, LlmResponse } from "./deps.ts";
 import { type Runtime, StepError, type StepOutcome } from "./runtime.ts";
 
 const DEFAULT_LLM_MAX_CALLS_PER_RUN = 20;
 
 type LlmStep = Extract<LeafStep, { type: "llm" }>;
-
-/** 途中経過を見ている画面があり、client が流せるなら流しながら呼ぶ */
-function call(client: LlmClient, request: LlmRequest, id: string, runtime: Runtime) {
-  if (runtime.debug?.onEvent === undefined || client.stream === undefined) {
-    return client.complete(request);
-  }
-  const emit = emitter(runtime.debug, runtime.callStack.length);
-  return client.stream(request, function onText(text) {
-    emit({ type: "llm-text", id, text });
-  });
-}
 
 export async function runLlm(
   step: LlmStep,
@@ -50,7 +38,15 @@ export async function runLlm(
   runtime.llmCalls += 1;
   let response: LlmResponse;
   try {
-    response = await call(deps.llm, request, step.id, runtime);
+    const onEvent = runtime.debug?.onEvent;
+    response = await deps.llm.complete(
+      request,
+      onEvent === undefined
+        ? undefined
+        : function onText(text) {
+            onEvent({ type: "llm-text", id: step.id, text });
+          },
+    );
   } catch (caught) {
     throw new StepError((caught as Error).message, input);
   }

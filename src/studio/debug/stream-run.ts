@@ -1,6 +1,6 @@
 import type { RunEvent, RunResult } from "../../workflow/engine.ts";
 import type { JsonObject, JsonValue } from "../../workflow/schema.ts";
-import type { Fetch, Result } from "../result.ts";
+import { type Fetch, type Result, sendRequest } from "../result.ts";
 import { readSse } from "./sse.ts";
 
 /** テスト実行の依頼。pins と until はデバッグ用 */
@@ -19,26 +19,16 @@ export async function streamRun(
   request: TestRunRequest,
   onEvent: (event: RunEvent) => void,
 ): Promise<Result<RunResult>> {
-  let response: Response;
-  try {
-    response = await send(
-      new Request(new URL(path, location.origin), {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ ...request, stream: true }),
-      }),
-    );
-  } catch {
-    return { ok: false, status: 0, errors: [] };
-  }
-  if (!response.ok) {
-    const json = (await response.json().catch(function () {
-      return null;
-    })) as { errors?: string[] } | null;
-    return { ok: false, status: response.status, errors: json?.errors ?? [] };
+  const sent = await sendRequest(send, path, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ ...request, stream: true }),
+  });
+  if (!sent.ok) {
+    return sent;
   }
   let run: RunResult | null = null;
-  await readSse(response, function onMessage(event, data) {
+  await readSse(sent.response, function onMessage(event, data) {
     if (event === "event") {
       onEvent(JSON.parse(data) as RunEvent);
     } else if (event === "result") {

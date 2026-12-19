@@ -2,12 +2,11 @@ import type { StudioState, WorkflowSummary } from "../ui/api.ts";
 import type { RunEvent, RunResult } from "../workflow/engine.ts";
 import type { WorkflowEntry } from "../workflow/store.ts";
 import { streamRun, type TestRunRequest } from "./debug/stream-run.ts";
-
-export type { StudioState, WorkflowSummary };
-
-import type { Fetch, Result } from "./result.ts";
+import { type Fetch, type Result, sendRequest } from "./result.ts";
 
 export type { Failure, Result } from "./result.ts";
+
+export type { StudioState, WorkflowSummary };
 
 /** Studio が使う API。fetch を差し替えると、デモのようにブラウザの中のサーバーへ送れる */
 export type StudioApi = ReturnType<typeof createApiClient>;
@@ -19,20 +18,16 @@ export function createApiClient(send: Fetch, base = "/api") {
       init.headers = { "content-type": "application/json" };
       init.body = JSON.stringify(body);
     }
-    let response: Response;
-    try {
-      response = await send(new Request(new URL(`${base}${path}`, location.origin), init));
-    } catch {
-      // サーバーが止まっている・再起動中など。status 0 で失敗として返し、画面を止めない
-      return { ok: false, status: 0, errors: [] };
+    const sent = await sendRequest(send, `${base}${path}`, init);
+    if (!sent.ok) {
+      return sent;
     }
-    const json = (await response.json().catch(function () {
+    const json = (await sent.response.json().catch(function () {
       return null;
-    })) as (T & { errors?: string[] }) | null;
-    if (response.ok && json !== null) {
-      return { ok: true, value: json };
-    }
-    return { ok: false, status: response.status, errors: json?.errors ?? [] };
+    })) as T | null;
+    return json === null
+      ? { ok: false, status: sent.response.status, errors: [] }
+      : { ok: true, value: json };
   }
 
   return {

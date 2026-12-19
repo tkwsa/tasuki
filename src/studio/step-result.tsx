@@ -26,6 +26,7 @@ export function StepResultView({ t, step }: { t: Messages; step: StepResult }) {
         <span className="badge">{step.type}</span>
         <span className={step.status}>{step.status}</span>
         <span className="muted">{step.durationMs} ms</span>
+        {step.pinned === true ? <span className="pin-mark">{t.pinnedMark}</span> : null}
         {skip === undefined ? null : <span className="muted">{skip}</span>}
       </div>
       {step.error === undefined ? null : <p className="failed">{step.error}</p>}

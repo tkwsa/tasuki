@@ -1,0 +1,89 @@
+/* 実行の途中経過。動いているノードは光を脈打たせ、線には粒を流す */
+.graph-view .react-flow__edge.running path,
+.graph-view .react-flow__edge.waiting path {
+  stroke: var(--wanoiro-accent);
+  stroke-width: 2;
+}
+
+.flow-node.running,
+.flow-group.running,
+.flow-node.waiting {
+  border-color: var(--wanoiro-accent);
+  animation: node-pulse 1.2s ease-in-out infinite;
+}
+
+.flow-node.waiting {
+  border-style: dashed;
+}
+
+.flow-node.pending,
+.flow-group.pending {
+  opacity: 0.6;
+}
+
+.status-dot[data-status="running"],
+.status-dot[data-status="waiting"] {
+  background: var(--wanoiro-accent);
+}
+
+@keyframes node-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 4px color-mix(in srgb, var(--wanoiro-accent) 30%, transparent);
+  }
+
+  50% {
+    box-shadow: 0 0 16px color-mix(in srgb, var(--wanoiro-accent) 75%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flow-node.running,
+  .flow-group.running,
+  .flow-node.waiting {
+    animation: none;
+  }
+}
+
+.pin-mark {
+  flex: 0 0 auto;
+  padding: 0 4px;
+  border: 1px solid var(--wanoiro-accent);
+  border-radius: 4px;
+  color: var(--wanoiro-accent);
+  font-size: 10px;
+}
+
+.debug-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--wanoiro-border);
+}
+
+.debug-section h3 {
+  margin: 0;
+  font-size: 12px;
+}
+
+.live-view {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.live-text header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: baseline;
+  font-size: 12px;
+}
+
+.live-text pre {
+  margin: 4px 0 0;
+  white-space: pre-wrap;
+}

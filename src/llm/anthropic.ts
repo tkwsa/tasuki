@@ -19,6 +19,35 @@ function describeError(error: unknown): string {
   return (error as Error).message;
 }
 
+function params(request: LlmRequest) {
+  return {
+    model: request.model,
+    max_tokens: request.maxTokens,
+    ...(request.system === undefined ? {} : { system: request.system }),
+    ...(request.effort === undefined ? {} : { output_config: { effort: request.effort } }),
+    messages: [{ role: "user" as const, content: request.prompt }],
+    betas: [FALLBACK_BETA],
+    fallbacks: "default" as const,
+  };
+}
+
+function toResponse(message: Anthropic.Beta.BetaMessage): LlmResponse {
+  const text = message.content
+    .flatMap(function (block) {
+      return block.type === "text" ? [block.text] : [];
+    })
+    .join("");
+  return {
+    text,
+    model: message.model,
+    stopReason: message.stop_reason,
+    usage: {
+      inputTokens: message.usage.input_tokens,
+      outputTokens: message.usage.output_tokens,
+    },
+  };
+}
+
 /**
  * Claude API（Messages API）で llm ステップを動かす。
  * 認証情報は SDK が環境から探す（ANTHROPIC_API_KEY か `ant auth login` のプロファイル）。
@@ -26,34 +55,22 @@ function describeError(error: unknown): string {
  */
 export function createAnthropicLlm(client: Anthropic = new Anthropic()): LlmClient {
   return {
-    async complete(request: LlmRequest): Promise<LlmResponse> {
+    async complete(request) {
       try {
-        const message = await client.beta.messages.create(
-          {
-            model: request.model,
-            max_tokens: request.maxTokens,
-            ...(request.system === undefined ? {} : { system: request.system }),
-            ...(request.effort === undefined ? {} : { output_config: { effort: request.effort } }),
-            messages: [{ role: "user", content: request.prompt }],
-            betas: [FALLBACK_BETA],
-            fallbacks: "default",
-          },
-          { timeout: request.timeoutMs, maxRetries: request.maxRetries },
-        );
-        const text = message.content
-          .flatMap(function (block) {
-            return block.type === "text" ? [block.text] : [];
-          })
-          .join("");
-        return {
-          text,
-          model: message.model,
-          stopReason: message.stop_reason,
-          usage: {
-            inputTokens: message.usage.input_tokens,
-            outputTokens: message.usage.output_tokens,
-          },
-        };
+        const options = { timeout: request.timeoutMs, maxRetries: request.maxRetries };
+        return toResponse(await client.beta.messages.create(params(request), options));
+      } catch (error) {
+        throw new Error(describeError(error));
+      }
+    },
+    async stream(request, onText) {
+      try {
+        const options = { timeout: request.timeoutMs, maxRetries: request.maxRetries };
+        const stream = client.beta.messages.stream(params(request), options);
+        stream.on("text", function forward(delta) {
+          onText(delta);
+        });
+        return toResponse(await stream.finalMessage());
       } catch (error) {
         throw new Error(describeError(error));
       }

@@ -1,8 +1,10 @@
 import type { Context } from "hono";
+import { streamSSE } from "hono/streaming";
+import type { RunEvent } from "../workflow/engine.ts";
 import { parseWorkflow } from "../workflow/schema.ts";
 import { isObject } from "../workflow/template.ts";
 import { sampleInput } from "../workflow/trigger-input.ts";
-import { readJsonBody, sourceOf, type TestRunBody } from "./api-body.ts";
+import { debugOf, readJsonBody, sourceOf, type TestRunBody } from "./api-body.ts";
 import type { UiRoutesDeps } from "./routes-deps.ts";
 
 /** 定義のソースを決める。読み取り専用なら、送られた定義ではなく保存されている定義で動かす */
@@ -42,8 +44,27 @@ export function createTestRun(deps: UiRoutesDeps) {
     if (payload !== null && !isObject(payload)) {
       return c.json({ errors: ["payload"] }, 422);
     }
+    const debug = debugOf(body);
+    if (debug === null) {
+      return c.json({ errors: ["debug"] }, 422);
+    }
     const trigger = payload ?? sampleInput(parsed.workflow.trigger);
-    const run = await deps.run(parsed.workflow, trigger, { mode: "test", source: "ui" });
-    return c.json(run);
+    const options = { mode: "test" as const, source: "ui" as const };
+    if (body.stream !== true) {
+      return c.json(await deps.run(parsed.workflow, trigger, { ...options, debug }));
+    }
+    // 途中経過（event）を流し、最後に結果（result）を送る
+    return streamSSE(c, async function send(stream) {
+      const queue: Promise<void>[] = [];
+      function onEvent(event: RunEvent) {
+        queue.push(stream.writeSSE({ event: "event", data: JSON.stringify(event) }));
+      }
+      const run = await deps.run(parsed.workflow, trigger, {
+        ...options,
+        debug: { ...debug, onEvent },
+      });
+      await Promise.all(queue);
+      await stream.writeSSE({ event: "result", data: JSON.stringify(run) });
+    });
   };
 }

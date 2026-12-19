@@ -1,3 +1,4 @@
+import type { RunDebug } from "./engine/debug.ts";
 import type { EngineDeps } from "./engine/deps.ts";
 import { redactor } from "./engine/redact.ts";
 import type { RunMode, RunResult, RunSource } from "./engine/result.ts";
@@ -6,6 +7,7 @@ import { runSequence } from "./engine/sequence.ts";
 import type { JsonObject, Workflow } from "./schema.ts";
 
 export { MAX_WORKFLOW_DEPTH } from "./engine/call.ts";
+export type { RunDebug, RunEvent } from "./engine/debug.ts";
 export {
   dryRunSlack,
   dryRunSleep,
@@ -28,14 +30,14 @@ export type {
 } from "./engine/result.ts";
 export { MAX_STEPS_PER_RUN } from "./engine/sequence.ts";
 
-/**
- * ワークフローのステップを上から順に実行する。
- * 投稿や HTTP、待機、LLM をどう行うかは deps で決まる。options は結果に記録するだけ。
- */
+/** mode と source は結果に記録する。debug はテスト実行のときだけ効く */
+export type RunOptions = { mode: RunMode; source: RunSource; debug?: RunDebug };
+
+/** ワークフローのステップを上から順に実行する。投稿や HTTP、待機、LLM をどう行うかは deps で決まる */
 export async function runWorkflow(
   workflow: Workflow,
   trigger: JsonObject,
-  options: { mode: RunMode; source: RunSource },
+  options: RunOptions,
   deps: EngineDeps,
 ): Promise<RunResult> {
   const startedAt = new Date();
@@ -51,6 +53,9 @@ export async function runWorkflow(
     called: new Map(),
     runSequence,
   };
+  if (options.mode === "test" && options.debug !== undefined) {
+    runtime.debug = options.debug;
+  }
   const sequence = await runSequence(workflow.steps, context, outputs, runtime);
   // 失敗を知らせる手順。steps の出力に加えて、失敗したステップと理由（伏せ字にしたもの）を引ける。
   // ここで失敗しても実行の結果は steps の失敗のまま。ステップ数の上限で止まったときも知らせられるよう数え直す

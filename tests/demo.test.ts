@@ -36,7 +36,8 @@ const texts = (messages: Messages): string[] =>
         messages.skipCause({ kind: "condition-false" }),
       ];
     }
-    return [(value as (...args: unknown[]) => string)("x", "y")];
+    // 数を受ける文言もあるので、文字列にも数にもなる値で呼ぶ
+    return [(value as (...args: unknown[]) => string)(1, 2)];
   });
 
 describe("デモ", () => {

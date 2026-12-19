@@ -46,8 +46,21 @@ export const demoFetch = async function (input: string | URL | Request, init?: R
   return Response.json(body);
 } as typeof fetch;
 
+/** 流すときの 1 語ごとの間（画面で途中経過が見えるように） */
+const STREAM_DELAY_MS = 40;
+
 /** Claude API を呼ばず、依頼の中身を短く返す LLM */
 export const demoLlm: LlmClient = {
+  async stream(request, onText) {
+    const response = await this.complete(request);
+    for (const word of response.text.split(/(?<= )/)) {
+      onText(word);
+      await new Promise(function (done) {
+        setTimeout(done, STREAM_DELAY_MS);
+      });
+    }
+    return response;
+  },
   async complete(request) {
     const firstLine = request.prompt.trim().split("\n")[0] ?? "";
     const text =

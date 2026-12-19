@@ -1,5 +1,6 @@
 import type { RefObject } from "react";
 import { Group, Panel, type PanelImperativeHandle, Separator } from "react-resizable-panels";
+import type { DebugProps } from "./debug-section.tsx";
 import type { EditorCommands } from "./editor-actions.ts";
 import { GraphView } from "./graph-view.tsx";
 import { Inspector } from "./inspector.tsx";
@@ -20,6 +21,7 @@ type Props = {
   commands: RefObject<EditorCommands | null>;
   panels: Panels;
   onSelect: (path: string) => void;
+  debug: DebugProps;
 };
 
 /** 上の段。左から YAML エディタ・グラフ・選んだステップの設定 */
@@ -33,6 +35,7 @@ export function TopPanes({
   commands,
   panels,
   onSelect,
+  debug,
 }: Props) {
   const stale = !ws.draft.parsed.ok && ws.graph !== null;
   return (
@@ -68,6 +71,7 @@ export function TopPanes({
             selected={gui.selected}
             onSelect={onSelect}
             editable={gui.enabled}
+            pinned={debug.pins.pins}
             onInsert={function insert(at) {
               gui.insert(at.seq, at.index, "template");
             }}
@@ -84,7 +88,7 @@ export function TopPanes({
         collapsible
         className="pane"
       >
-        <Inspector t={t} source={ws.draft.source} gui={gui} variables={variables} />
+        <Inspector t={t} source={ws.draft.source} gui={gui} variables={variables} debug={debug} />
       </Panel>
     </Group>
   );

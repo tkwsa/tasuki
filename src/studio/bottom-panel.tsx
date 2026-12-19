@@ -1,4 +1,6 @@
 import type { RunResult } from "../workflow/engine.ts";
+import type { LiveRun } from "./debug/live-run.ts";
+import { LiveView } from "./live-view.tsx";
 import type { Messages } from "./messages.ts";
 import { RunList, RunView } from "./run-view.tsx";
 
@@ -14,6 +16,7 @@ type Props = {
   onPayload: (payload: string) => void;
   note: string;
   run: RunResult | null;
+  live: LiveRun;
   runs: RunResult[];
   onOpenRun: (run: RunResult) => void;
 };
@@ -61,11 +64,14 @@ export function BottomPanel(props: Props) {
           </div>
         ) : null}
         {tab === "result" ? (
-          run === null ? (
-            <p className="muted">{t.noRuns}</p>
-          ) : (
-            <RunView t={t} run={run} />
-          )
+          <>
+            <LiveView t={t} live={props.live} run={run} />
+            {props.live.running ? null : run === null ? (
+              <p className="muted">{t.noRuns}</p>
+            ) : (
+              <RunView t={t} run={run} />
+            )}
+          </>
         ) : null}
         {tab === "runs" ? (
           <RunList t={t} runs={props.runs} selected={run?.id} onSelect={props.onOpenRun} />

@@ -1,5 +1,6 @@
 import type { JsonObject, JsonValue, Step, Workflow } from "../schema.ts";
 import { resolve } from "../template.ts";
+import type { RunDebug } from "./debug.ts";
 import type { EngineDeps } from "./deps.ts";
 import type { Redact } from "./redact.ts";
 import type { Sequence } from "./result.ts";
@@ -28,6 +29,10 @@ export type Runtime = {
   callStack: string[];
   /** この実行で動かしたステップの数 */
   stepsRun: number;
+  /** テスト実行のデバッグ用の指定（固定した出力・どこまで動かすか・途中経過の受け手） */
+  debug?: RunDebug;
+  /** debug.until のステップまで動かし終えたら、その id。以降のステップは飛ばす */
+  reachedUntil?: string;
   /** この実行の中で読んだ、workflow ステップが呼ぶ定義（loop の中で何度呼んでも読むのは 1 回） */
   called: Map<string, Promise<Workflow | null>>;
   /** 中にステップを持つステップ（loop / workflow）が中を動かすのに使う（runSequence。循環 import を避けて渡す） */

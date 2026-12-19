@@ -1,4 +1,5 @@
 import type { Messages } from "./messages.ts";
+import { DEBUG_MESSAGES } from "./messages-debug.ts";
 import { EDIT_MESSAGES } from "./messages-edit.ts";
 
 /** 新規作成画面に最初から入れておく定義 */
@@ -17,6 +18,7 @@ steps:
 
 export const en: Messages = {
   ...EDIT_MESSAGES.en,
+  ...DEBUG_MESSAGES.en,
   lang: "en",
   dateLocale: "en-US",
   slackStatus(connected) {
@@ -65,6 +67,8 @@ export const en: Messages = {
         return `Stopped at ${cause.by}`;
       case "condition-false":
         return "The if condition is false";
+      case "until":
+        return `Stopped after ${cause.by}`;
     }
   },
   triggerInput: "Trigger input",

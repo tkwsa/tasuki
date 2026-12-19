@@ -1,32 +1,19 @@
 import { useState } from "react";
 import type { RunResult } from "../workflow/engine.ts";
 import { sampleInput } from "../workflow/trigger-input.ts";
-import type { Failure, StudioApi } from "./api-client.ts";
 import type { BottomTab } from "./bottom-panel.tsx";
+import { IDLE, type LiveRun } from "./debug/live-run.ts";
+import type { Pins } from "./debug/pins.ts";
+import { runLive } from "./debug/run-live.ts";
 import { useDraft } from "./draft.ts";
 import { formatJson } from "./format.ts";
-import type { Messages } from "./messages.ts";
 import { parsePayload } from "./payload.ts";
+import { failureText } from "./result.ts";
 import { useDerived } from "./use-derived.ts";
 import { useRuns } from "./use-runs.ts";
+import type { WorkspaceProps } from "./workspace-props.ts";
 
-export type WorkspaceProps = {
-  api: StudioApi;
-  t: Messages;
-  /** null なら新しいワークフロー */
-  id: string | null;
-  source: string;
-  /** 開いた時点でサーバーが返した定義のエラー（ファイル名と id の食い違いなど） */
-  initialErrors: string[];
-  initialRun: RunResult | null;
-  readOnly: boolean;
-  /** 保存できたとき（新規なら作った id へ移る） */
-  onSaved: (id: string) => void;
-};
-
-function failureText(t: Messages, failure: Failure): string[] {
-  return failure.errors.length > 0 ? failure.errors : [t.requestFailed(failure.status)];
-}
+export type { WorkspaceProps };
 
 /** 編集中の定義・テスト実行・グラフの状態をまとめて持つ */
 export function useWorkspace(props: WorkspaceProps) {
@@ -45,7 +32,8 @@ export function useWorkspace(props: WorkspaceProps) {
     return draft.lastValid === null ? "" : formatJson(sampleInput(draft.lastValid.trigger));
   });
 
-  const derived = useDerived(t, draft, serverErrors, run, !props.readOnly);
+  const [live, setLive] = useState<LiveRun>(IDLE);
+  const derived = useDerived(t, draft, serverErrors, run, live, !props.readOnly);
 
   function edit(next: string): void {
     dispatch({ type: "edit", source: next });
@@ -60,13 +48,17 @@ export function useWorkspace(props: WorkspaceProps) {
     }
   }
 
-  async function save(): Promise<void> {
+  function begin(): void {
     setBusy(true);
     setServerErrors([]);
+  }
+
+  async function save(): Promise<void> {
+    begin();
     const result = await api.save(id, draft.source);
     setBusy(false);
     if (!result.ok) {
-      setServerErrors(failureText(t, result));
+      setServerErrors(failureText(result, t.requestFailed));
       return;
     }
     dispatch({ type: "saved", source: draft.source });
@@ -74,27 +66,28 @@ export function useWorkspace(props: WorkspaceProps) {
     onSaved(result.value.id);
   }
 
-  async function testRun(): Promise<void> {
+  /** pins のステップは動かさずにその出力を使い、until があればそこまでで止める。途中経過は live に流す */
+  async function testRun(debug: { pins?: Pins; until?: string } = {}): Promise<void> {
     const input = parsePayload(payload);
     setPayloadError(input.ok ? null : t.payloadNotObject);
     if (!input.ok) {
       setTab("input");
       return;
     }
-    setBusy(true);
-    setServerErrors([]);
-    const result = await api.testRun(id, draft.source, input.value);
+    begin();
+    setTab("result");
+    const request = { id, source: draft.source, payload: input.value, ...debug };
+    const result = await runLive(api, request, setLive);
     setBusy(false);
     if (!result.ok) {
-      setServerErrors(failureText(t, result));
+      setServerErrors(failureText(result, t.requestFailed));
       return;
     }
     setRun(result.value);
-    setTab("result");
     await refreshRuns();
   }
 
   const view = { ...derived, draft, notice, busy, focus };
-  const panel = { run, runs, tab, payload, payloadError, setTab, setPayload, setRun };
+  const panel = { run, live, runs, tab, payload, payloadError, setTab, setPayload, setRun };
   return { ...view, ...panel, edit, select, save, testRun };
 }

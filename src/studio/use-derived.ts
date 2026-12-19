@@ -1,5 +1,7 @@
 import { useMemo } from "react";
 import type { RunResult } from "../workflow/engine.ts";
+import type { LiveRun } from "./debug/live-run.ts";
+import { liveStatuses } from "./debug/live-statuses.ts";
 import { toDiagnostics } from "./diagnostics.ts";
 import type { Draft } from "./draft.ts";
 import { buildGraph } from "./graph-model.ts";
@@ -15,6 +17,7 @@ export function useDerived(
   draft: Draft,
   serverErrors: string[],
   run: RunResult | null,
+  live: LiveRun,
   editable: boolean,
 ) {
   const lines = useMemo(
@@ -38,13 +41,18 @@ export function useDerived(
     },
     [t, draft.lastValid, draft.parsed.ok, editable],
   );
+  // 実行の途中は流れてきた状態を、終わったら結果の状態を出す
   const statuses = useMemo(
     function overlay() {
-      return run === null || draft.lastValid === null
-        ? NO_STATUSES
-        : runStatuses(draft.lastValid, run);
+      if (draft.lastValid === null) {
+        return NO_STATUSES;
+      }
+      if (live.running) {
+        return liveStatuses(draft.lastValid, live);
+      }
+      return run === null ? NO_STATUSES : runStatuses(draft.lastValid, run);
     },
-    [run, draft.lastValid],
+    [run, live, draft.lastValid],
   );
   return { lines, errors, diagnostics, graph, statuses };
 }

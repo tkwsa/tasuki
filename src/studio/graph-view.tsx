@@ -13,6 +13,8 @@ type Props = {
   selected: string | null;
   /** ノードを押したとき。path は yamlLines と同じ形 */
   onSelect: (path: string) => void;
+  /** 出力を固定したステップ（id ごと）。ノードに印を付ける */
+  pinned: Record<string, unknown>;
   /** 編集できるときだけ ＋ とドラッグを出す */
   editable: boolean;
   onInsert: (at: InsertAt) => void;
@@ -24,7 +26,7 @@ type Props = {
 
 /** 定義のグラフ。並べ方は定義から決まり、編集できるときは同じ列の中でだけドラッグで並べ替えられる */
 export function GraphView(props: Props) {
-  const { graph, statuses, selected, onSelect, editable, fitKey } = props;
+  const { graph, statuses, selected, onSelect, editable, pinned, fitKey } = props;
   // ＋ の押し先は描くたびに変わるので、ノードを作り直さないよう最新のものを参照で引く
   const latest = useRef(props);
   latest.current = props;
@@ -34,9 +36,9 @@ export function GraphView(props: Props) {
   const onInsert = editable ? insertAt : undefined;
   const model = useMemo(
     function buildNodes() {
-      return toFlowNodes(graph, { statuses, selected, onInsert });
+      return toFlowNodes(graph, { statuses, selected, onInsert, pinned });
     },
-    [graph, statuses, selected, onInsert],
+    [graph, statuses, selected, onInsert, pinned],
   );
   // ドラッグの途中は位置を手元で動かし、定義が変わったら定義の並びに戻す
   const [nodes, setNodes, onNodesChange] = useNodesState(model);

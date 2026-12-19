@@ -1,5 +1,7 @@
-import type { JsonObject, JsonValue } from "../workflow/schema.ts";
+import type { JsonObject, JsonValue, Workflow } from "../workflow/schema.ts";
 import { isObject } from "../workflow/template.ts";
+import { sampleInput } from "../workflow/trigger-input.ts";
+import { formatJson } from "./format.ts";
 
 /** テスト用のトリガー入力を読む。空なら null（サーバーがサンプル入力を使う） */
 export function parsePayload(
@@ -17,4 +19,9 @@ export function parsePayload(
     // 下で失敗として返す
   }
   return { ok: false };
+}
+
+/** 最初に出すトリガー入力（定義が読めればそのトリガーのサンプル入力） */
+export function initialPayload(workflow: Workflow | null): string {
+  return workflow === null ? "" : formatJson(sampleInput(workflow.trigger));
 }

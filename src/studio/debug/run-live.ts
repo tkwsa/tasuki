@@ -25,16 +25,19 @@ export async function runLive(
       }, current);
     });
   }
-  const result = await api.testRun(request, function onEvent(event) {
-    pending.push({ event, at: Date.now() });
-    frame ??= requestAnimationFrame(flush);
-  });
-  if (frame !== null) {
-    cancelAnimationFrame(frame);
+  try {
+    return await api.testRun(request, function onEvent(event) {
+      pending.push({ event, at: Date.now() });
+      frame ??= requestAnimationFrame(flush);
+    });
+  } finally {
+    // 失敗しても「実行中」のまま残さない
+    if (frame !== null) {
+      cancelAnimationFrame(frame);
+    }
+    flush();
+    setLive(function stop(current) {
+      return { ...current, running: false };
+    });
   }
-  flush();
-  setLive(function stop(current) {
-    return { ...current, running: false };
-  });
-  return result;
 }

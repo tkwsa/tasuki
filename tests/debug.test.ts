@@ -3,6 +3,7 @@ import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
+import { pinsBefore } from "../src/studio/debug/pins.ts";
 import { createUiApp } from "../src/ui/app.ts";
 import { type RunEvent, type RunResult, runWorkflow } from "../src/workflow/engine.ts";
 import { RunHistory } from "../src/workflow/history.ts";
@@ -91,6 +92,48 @@ describe("テスト実行のデバッグ", () => {
     assert.deepEqual(run.steps[2]?.skip, { kind: "until", by: "compose" });
   });
 
+  it("until のステップが動かなくても（if が偽・loop の要素が 0 件）、そこを過ぎたら止める", async () => {
+    const skipped = loadWorkflow(
+      source.replace(
+        '    text: "got {{ steps.ask.text }}"',
+        '    text: x\n    if:\n      value: ""\n      exists: true',
+      ),
+    );
+    const llm = fakeLlm();
+    const run = await runWorkflow(
+      skipped,
+      trigger,
+      { ...test, debug: { until: "compose" } },
+      { ...fakeDeps(), llm },
+    );
+    assert.deepEqual(ids(run), [
+      "ask:succeeded",
+      "compose:skipped",
+      "each:skipped",
+      "done:skipped",
+    ]);
+    const empty = await runWorkflow(
+      workflow,
+      { ...trigger, items: [] },
+      { ...test, debug: { until: "line" } },
+      {
+        ...fakeDeps(),
+        llm,
+      },
+    );
+    assert.deepEqual(ids(empty).slice(2), ["each:succeeded", "done:skipped"]);
+  });
+
+  it("このステップだけ試すときは、自分と自分を中に持つ loop の固定を外し、前は最後の出力を使う", () => {
+    const last = {
+      steps: [
+        { id: "ask", type: "llm", status: "succeeded", output: { text: "x" }, durationMs: 0 },
+      ],
+    } as unknown as RunResult;
+    const pins = pinsBefore(workflow, "steps.2.steps.0", last, { each: [], line: "p", done: "d" });
+    assert.deepEqual(pins, { ask: { text: "x" }, done: "d" });
+  });
+
   it("途中経過を流し、流せる LLM は文字を少しずつ流す", async () => {
     const events: RunEvent[] = [];
     const llm = {
@@ -150,6 +193,22 @@ describe("テスト実行の API", () => {
     const result = text.split("event: result\ndata: ")[1] ?? "";
     const run = JSON.parse(result.trim()) as RunResult;
     assert.deepEqual(ids(run).slice(2), ["each:skipped", "done:skipped"]);
+  });
+
+  it("実行が例外で止まったら、理由を error として送る", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "tasuki-debug-"));
+    const app = createUiApp({
+      store: new WorkflowStore(directoryFiles(dir)),
+      history: new RunHistory(),
+      run: async () => {
+        throw new Error("boom");
+      },
+      jobs: () => [],
+      slackConnected: () => false,
+      allowedHosts: ["localhost:80"],
+    });
+    const text = await (await app.request("/api/test", post({ stream: true }))).text();
+    assert.match(text, /event: error\ndata: boom/);
   });
 
   it("pins と until の形が違えば 422", async () => {

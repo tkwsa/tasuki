@@ -1,6 +1,6 @@
 import { evaluate } from "../condition.ts";
 import type { JsonObject, Step } from "../schema.ts";
-import { emit, pinnedResult, skipCause } from "./debug.ts";
+import { emit, markUntil, pinnedResult, skipCause } from "./debug.ts";
 import { describeSkip, type Sequence, type SkipCause, type StepResult } from "./result.ts";
 import { type Runtime, StepError } from "./runtime.ts";
 import { type Executed, executeStep } from "./sequence-step.ts";
@@ -76,21 +76,19 @@ export async function runSequence(
       const executed = await attempt(step, context, outputs, runtime);
       if (executed === null) {
         skip(step, { kind: "condition-false" });
-        continue;
-      }
-      if (executed.output !== undefined) {
-        outputs[step.id] = executed.output;
-      }
-      record(executed.result);
-      if (executed.stop === true) {
-        sequence.stoppedBy = step.id;
-      }
-      if (step.id === runtime.debug?.until && executed.result.status !== "failed") {
-        runtime.reachedUntil = step.id;
+      } else {
+        if (executed.output !== undefined) {
+          outputs[step.id] = executed.output;
+        }
+        record(executed.result);
+        if (executed.stop === true) {
+          sequence.stoppedBy = step.id;
+        }
       }
     } catch (caught) {
       record(failedResult(step, caught, begin, runtime.redact));
     }
+    markUntil(step, runtime);
   }
   return sequence;
 }

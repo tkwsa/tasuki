@@ -82,10 +82,7 @@ export function Workspace(props: Props) {
             run={ws.run}
             live={ws.live}
             runs={ws.runs}
-            onOpenRun={function openRun(run) {
-              ws.setRun(run);
-              ws.setTab("result");
-            }}
+            onOpenRun={ws.openRun}
           />
         </Panel>
       </Group>

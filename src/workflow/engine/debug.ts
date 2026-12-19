@@ -55,3 +55,22 @@ export function skipCause(sequence: Sequence, runtime: Runtime): SkipCause | nul
   }
   return runtime.reachedUntil === undefined ? null : { kind: "until", by: runtime.reachedUntil };
 }
+
+/**
+ * until のステップを過ぎたら、残りを飛ばすよう印を付ける。そのステップが動かなかった（if が偽・
+ * 要素が 0 件の loop の中）ときも、そのステップか、それを中に持つ loop を過ぎた時点で止める
+ */
+export function markUntil(step: Step, runtime: Runtime): void {
+  const until = runtime.debug?.until;
+  if (until === undefined || runtime.reachedUntil !== undefined) {
+    return;
+  }
+  const inside =
+    step.type === "loop" &&
+    step.steps.some(function isUntil(inner) {
+      return inner.id === until;
+    });
+  if (step.id === until || inside) {
+    runtime.reachedUntil = until;
+  }
+}

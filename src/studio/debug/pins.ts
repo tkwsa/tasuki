@@ -1,6 +1,6 @@
 import type { RunResult } from "../../workflow/engine.ts";
 import type { JsonValue, Workflow } from "../../workflow/schema.ts";
-import { allSteps, stepAt } from "../edit/step-paths.ts";
+import { allSteps } from "../edit/step-paths.ts";
 
 /** ステップ id ごとの固定した出力 */
 export type Pins = Record<string, JsonValue>;
@@ -41,7 +41,7 @@ export function lastOutput(run: RunResult | null, id: string): JsonValue | undef
 
 /**
  * 「このステップだけ試す」ときの固定した出力。path より前のステップ（path を中に持つ loop は除く）は、
- * 最後の実行の出力を使って動かさない。自分で固定したものはそちらを優先する
+ * 最後の実行の出力を使って動かさない。自分で固定したものはそちらを優先する（自分と、自分を中に持つ loop の分は外す）
  */
 export function pinsBefore(
   workflow: Workflow,
@@ -59,6 +59,12 @@ export function pinsBefore(
       before[entry.step.id] = output;
     }
   }
-  const { [stepAt(workflow, path)?.id ?? ""]: _self, ...own } = pins;
+  // 自分と、自分を中に持つ loop は動かす（固定していると、そのステップまで届かない）
+  const own: Pins = { ...pins };
+  for (const entry of allSteps(workflow)) {
+    if (entry.path === path || path.startsWith(`${entry.path}.`)) {
+      delete own[entry.step.id];
+    }
+  }
   return { ...before, ...own };
 }

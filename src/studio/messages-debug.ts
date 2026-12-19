@@ -23,7 +23,7 @@ export const DEBUG_MESSAGES: Record<"ja" | "en", DebugMessages> = {
     pinLast: "最後の実行の出力を固定",
     unpin: "固定を外す",
     pinHint:
-      "固定した出力は、テスト実行でこのステップを動かす代わりに使う（外部 API の結果を手で書けばモックになる）。このブラウザにだけ保存する。「このステップだけ試す」は、前のステップに最後の実行の出力を使う",
+      "固定した出力は、テスト実行でこのステップを動かす代わりに使う（外部 API の結果を手で書けばモックになる）。このブラウザにだけ保存する。「このステップだけ試す」は、前のステップに最後の実行の出力を使う。最後の実行の出力は env の値を *** に伏せたものなので、それを使うと本番と結果が変わることがある",
     pinnedMark: "固定",
     liveTitle: "実行の途中経過",
     llmReply: "LLM の返答",
@@ -42,7 +42,7 @@ export const DEBUG_MESSAGES: Record<"ja" | "en", DebugMessages> = {
     pinLast: "Pin the last run's output",
     unpin: "Unpin",
     pinHint:
-      "A pinned output is used instead of running this step in test runs (write an external API's result by hand to mock it). It is saved only in this browser. \"Test this step\" uses the last run's outputs for the steps before it",
+      "A pinned output is used instead of running this step in test runs (write an external API's result by hand to mock it). It is saved only in this browser. \"Test this step\" uses the last run's outputs for the steps before it. The last run's outputs have env values masked as ***, so using them can give results that differ from a live run",
     pinnedMark: "Pinned",
     liveTitle: "Run in progress",
     llmReply: "LLM reply",

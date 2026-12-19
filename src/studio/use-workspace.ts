@@ -1,13 +1,11 @@
 import { useState } from "react";
 import type { RunResult } from "../workflow/engine.ts";
-import { sampleInput } from "../workflow/trigger-input.ts";
 import type { BottomTab } from "./bottom-panel.tsx";
 import { IDLE, type LiveRun } from "./debug/live-run.ts";
 import type { Pins } from "./debug/pins.ts";
 import { runLive } from "./debug/run-live.ts";
 import { useDraft } from "./draft.ts";
-import { formatJson } from "./format.ts";
-import { parsePayload } from "./payload.ts";
+import { initialPayload, parsePayload } from "./payload.ts";
 import { failureText } from "./result.ts";
 import { useDerived } from "./use-derived.ts";
 import { useRuns } from "./use-runs.ts";
@@ -28,9 +26,7 @@ export function useWorkspace(props: WorkspaceProps) {
   const { runs, refresh: refreshRuns } = useRuns(api, id);
   const [tab, setTab] = useState<BottomTab>(initialRun === null ? "input" : "result");
   const [focus, setFocus] = useState<{ line: number; nonce: number } | null>(null);
-  const [payload, setPayload] = useState(function () {
-    return draft.lastValid === null ? "" : formatJson(sampleInput(draft.lastValid.trigger));
-  });
+  const [payload, setPayload] = useState(initialPayload(draft.lastValid));
 
   const [live, setLive] = useState<LiveRun>(IDLE);
   const derived = useDerived(t, draft, serverErrors, run, live, !props.readOnly);
@@ -81,6 +77,8 @@ export function useWorkspace(props: WorkspaceProps) {
     setBusy(false);
     if (!result.ok) {
       setServerErrors(failureText(result, t.requestFailed));
+      // 途中まで流れた返答を、前の実行の結果と並べて出さない
+      setLive(IDLE);
       return;
     }
     setRun(result.value);
@@ -88,6 +86,13 @@ export function useWorkspace(props: WorkspaceProps) {
   }
 
   const view = { ...derived, draft, notice, busy, focus };
-  const panel = { run, live, runs, tab, payload, payloadError, setTab, setPayload, setRun };
+  /** 履歴から実行を開く。直前のテスト実行の途中経過は消す（別の実行の結果と混ぜない） */
+  function openRun(next: RunResult): void {
+    setRun(next);
+    setLive(IDLE);
+    setTab("result");
+  }
+
+  const panel = { run, live, runs, tab, payload, payloadError, setTab, setPayload, openRun };
   return { ...view, ...panel, edit, select, save, testRun };
 }

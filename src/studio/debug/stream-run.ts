@@ -28,13 +28,23 @@ export async function streamRun(
     return sent;
   }
   let run: RunResult | null = null;
-  await readSse(sent.response, function onMessage(event, data) {
-    if (event === "event") {
-      onEvent(JSON.parse(data) as RunEvent);
-    } else if (event === "result") {
-      run = JSON.parse(data) as RunResult;
-    }
-  });
-  // 途中で切れて結果が届かなかったときは、通信の失敗として扱う
+  let failed: string | null = null;
+  try {
+    await readSse(sent.response, function onMessage(event, data) {
+      if (event === "event") {
+        onEvent(JSON.parse(data) as RunEvent);
+      } else if (event === "result") {
+        run = JSON.parse(data) as RunResult;
+      } else if (event === "error") {
+        failed = data;
+      }
+    });
+  } catch {
+    // 途中で切れた（サーバーの再起動など）ときは、下で通信の失敗として扱う
+  }
+  if (failed !== null) {
+    return { ok: false, status: 500, errors: [failed] };
+  }
+  // 結果が届かなかったときは、通信の失敗として扱う
   return run === null ? { ok: false, status: 0, errors: [] } : { ok: true, value: run };
 }

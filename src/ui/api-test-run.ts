@@ -54,20 +54,27 @@ export function createTestRun(deps: UiRoutesDeps) {
       return c.json(await deps.run(parsed.workflow, trigger, { ...options, debug }));
     }
     // 途中経過（event）を流し、最後に結果（result）を送る
-    return streamSSE(c, async function send(stream) {
-      // 書き込みは 1 本の鎖にして順に送る（イベントごとの Promise を溜めない）
-      let tail = Promise.resolve();
-      function onEvent(event: RunEvent) {
-        tail = tail.then(function write() {
-          return stream.writeSSE({ event: "event", data: JSON.stringify(event) });
+    return streamSSE(
+      c,
+      async function send(stream) {
+        // 書き込みは 1 本の鎖にして順に送る（イベントごとの Promise を溜めない）
+        let tail = Promise.resolve();
+        function onEvent(event: RunEvent) {
+          tail = tail.then(function write() {
+            return stream.writeSSE({ event: "event", data: JSON.stringify(event) });
+          });
+        }
+        const run = await deps.run(parsed.workflow, trigger, {
+          ...options,
+          debug: { ...debug, onEvent },
         });
-      }
-      const run = await deps.run(parsed.workflow, trigger, {
-        ...options,
-        debug: { ...debug, onEvent },
-      });
-      await tail;
-      await stream.writeSSE({ event: "result", data: JSON.stringify(run) });
-    });
+        await tail;
+        await stream.writeSSE({ event: "result", data: JSON.stringify(run) });
+      },
+      async function onError(error, stream) {
+        // 実行そのものが例外で止まったときは、理由を画面に返す
+        await stream.writeSSE({ event: "error", data: (error as Error).message });
+      },
+    );
   };
 }

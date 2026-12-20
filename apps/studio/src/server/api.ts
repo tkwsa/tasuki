@@ -83,12 +83,12 @@ export function createStudioApi(deps: UiRoutesDeps): Hono {
 
   api.post("/test", createTestRun(deps));
 
-  api.get("/runs", function (c) {
-    return c.json(history.list(c.req.query("workflow")));
+  api.get("/runs", async function (c) {
+    return c.json(await history.list(c.req.query("workflow")));
   });
 
-  api.get("/runs/:id", function (c) {
-    const run = history.get(c.req.param("id"));
+  api.get("/runs/:id", async function (c) {
+    const run = await history.get(c.req.param("id"));
     return run === undefined ? c.json({ errors: ["not found"] }, 404) : c.json(run);
   });
 

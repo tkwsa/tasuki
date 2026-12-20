@@ -80,7 +80,7 @@ export function createRunner(deps: EngineDeps, history: RunHistory): Runner {
       options,
       options.mode === "test" ? testDeps : deps,
     );
-    history.add(run);
+    await history.add(run);
     console.info(
       `[run] ${workflow.id} ${run.mode}/${run.source} ${run.status}` +
         (run.error === undefined ? "" : ` (${run.error.stepId}: ${run.error.message})`) +

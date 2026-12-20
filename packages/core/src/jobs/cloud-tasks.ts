@@ -1,0 +1,74 @@
+import type { Job, JobQueue } from "./job.ts";
+
+export type CloudTasksConfig = {
+  /** projects/<project>/locations/<location>/queues/<queue> */
+  queue: string;
+  /** Worker の /jobs の URL */
+  workerUrl: string;
+  /** Worker が確かめる合言葉（x-tasuki-token で送る） */
+  workerToken: string;
+  /** 付ければ、この service account の OIDC トークンを付けて送る（Cloud Run の認証を通す） */
+  serviceAccount?: string;
+};
+
+export const WORKER_TOKEN_HEADER = "x-tasuki-token";
+const API = "https://cloudtasks.googleapis.com/v2";
+
+/**
+ * Cloud Tasks に積むキュー。積んだら返り、Cloud Tasks が Worker の /jobs に届ける（失敗の送り直しはキューの設定で決まる）。
+ * accessToken は Cloud Tasks の API を呼ぶトークン（Cloud Run ではメタデータサーバーから取る）
+ */
+export function cloudTasksQueue(
+  config: CloudTasksConfig,
+  send: typeof fetch,
+  accessToken: () => Promise<string>,
+): JobQueue {
+  return {
+    async enqueue(job: Job) {
+      const httpRequest = {
+        url: config.workerUrl,
+        httpMethod: "POST",
+        headers: { "content-type": "application/json", [WORKER_TOKEN_HEADER]: config.workerToken },
+        body: Buffer.from(JSON.stringify(job)).toString("base64"),
+        ...(config.serviceAccount === undefined
+          ? {}
+          : {
+              oidcToken: { serviceAccountEmail: config.serviceAccount, audience: config.workerUrl },
+            }),
+      };
+      const response = await send(`${API}/${config.queue}/tasks`, {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${await accessToken()}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({ task: { httpRequest } }),
+      });
+      if (!response.ok) {
+        throw new Error(
+          `Cloud Tasks に積めなかった（${response.status}）: ${await response.text()}`,
+        );
+      }
+    },
+  };
+}
+
+const METADATA_TOKEN_URL =
+  "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token";
+
+/** Cloud Run などのメタデータサーバーからアクセストークンを取る。切れる 1 分前までは使い回す */
+export function metadataAccessToken(send: typeof fetch): () => Promise<string> {
+  let cached: { token: string; expiresAt: number } | null = null;
+  return async function accessToken() {
+    if (cached !== null && Date.now() < cached.expiresAt - 60_000) {
+      return cached.token;
+    }
+    const response = await send(METADATA_TOKEN_URL, { headers: { "metadata-flavor": "Google" } });
+    if (!response.ok) {
+      throw new Error(`アクセストークンを取れなかった（${response.status}）`);
+    }
+    const body = (await response.json()) as { access_token: string; expires_in: number };
+    cached = { token: body.access_token, expiresAt: Date.now() + body.expires_in * 1000 };
+    return cached.token;
+  };
+}

@@ -36,6 +36,9 @@ export const en: Messages = {
   schedule(cron, timezone) {
     return `Schedule ${cron}${timezone === undefined ? "" : ` (${timezone})`}`;
   },
+  webhook(provider, events) {
+    return `Webhook (${provider})${events === undefined ? "" : ` ${events.join(" / ")}`}`;
+  },
   and: " and ",
   or: " or ",
   triggerChannel: "(the trigger's channel)",

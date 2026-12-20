@@ -1,0 +1,34 @@
+import { positiveIntEnv, workflowEnv } from "@tasuki/core/env.ts";
+import type { EngineDeps, SlackPoster } from "@tasuki/core/workflow/engine.ts";
+import type { RunHistory } from "@tasuki/core/workflow/history.ts";
+import { createRunner, type Runner, trackInFlight } from "@tasuki/core/workflow/runner.ts";
+import type { WorkflowStore } from "@tasuki/core/workflow/store.ts";
+import { createAnthropicLlm } from "@tasuki/llm/anthropic.ts";
+import { limitConcurrency } from "@tasuki/llm/limit.ts";
+
+export type WorkerRuntime = {
+  /** 外へ出る口。Slack につながらなかったときに slack を外せるよう、そのまま返す */
+  deps: EngineDeps;
+  run: Runner;
+  drain: (timeoutMs: number) => Promise<void>;
+};
+
+/** ワークフローを動かす仕組み一式（LLM の上限・環境変数・実行中の数え上げ）。Worker と 1 プロセス版で同じものを使う */
+export function createWorkerRuntime(
+  store: WorkflowStore,
+  history: RunHistory,
+  slack: SlackPoster | null,
+): WorkerRuntime {
+  const deps: EngineDeps = {
+    slack,
+    fetch,
+    env: workflowEnv(process.env),
+    llm: limitConcurrency(createAnthropicLlm(), positiveIntEnv("LLM_MAX_CONCURRENCY")),
+    llmMaxCallsPerRun: positiveIntEnv("LLM_MAX_CALLS_PER_RUN"),
+    workflows(id) {
+      return store.workflow(id);
+    },
+  };
+  const inFlight = trackInFlight(createRunner(deps, history));
+  return { deps, run: inFlight.run, drain: inFlight.drain };
+}

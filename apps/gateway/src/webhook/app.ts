@@ -1,0 +1,55 @@
+import type { JobQueue } from "@tasuki/core/jobs/job.ts";
+import type { JsonValue } from "@tasuki/core/workflow/schema.ts";
+import type { WorkflowStore } from "@tasuki/core/workflow/store.ts";
+import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
+import { acceptsEvent, githubInput, verifyGithubSignature } from "./github.ts";
+
+// GitHub の配信の上限（25 MB）より小さく切る。大きな push は受けない
+const MAX_BODY_BYTES = 5 * 1024 * 1024;
+
+type Deps = {
+  store: Pick<WorkflowStore, "workflow">;
+  queue: JobQueue;
+  /** 署名の鍵を引く環境変数（WF_ で始まるもの） */
+  env: Record<string, string>;
+};
+
+/**
+ * POST /webhooks/<workflow-id> で外のサービスの配信を受け、署名を確かめて Job にして積む。
+ * 署名の鍵が無い・合わないものは動かさない（鍵の無い Webhook は作れない）
+ */
+export function createWebhookApp(deps: Deps): Hono {
+  const app = new Hono();
+  app.post("/webhooks/:id", bodyLimit({ maxSize: MAX_BODY_BYTES }), async function (c) {
+    const workflow = await deps.store.workflow(c.req.param("id"));
+    if (workflow === null || workflow.trigger.type !== "webhook") {
+      return c.json({ error: "not found" }, 404);
+    }
+    const { trigger } = workflow;
+    const secret = deps.env[trigger.secretEnv];
+    if (secret === undefined || secret === "") {
+      console.error(`[webhook] ${workflow.id}: ${trigger.secretEnv} が無いので受けない`);
+      return c.json({ error: "not configured" }, 503);
+    }
+    const body = await c.req.text();
+    if (!verifyGithubSignature(body, c.req.header("x-hub-signature-256"), secret)) {
+      return c.json({ error: "bad signature" }, 401);
+    }
+    const event = c.req.header("x-github-event") ?? "";
+    let payload: JsonValue;
+    try {
+      payload = JSON.parse(body) as JsonValue;
+    } catch {
+      return c.json({ error: "body is not JSON" }, 400);
+    }
+    const input = githubInput(event, c.req.header("x-github-delivery") ?? "", payload);
+    // ping（登録したときの確かめ）と、受けないイベントは動かさずに 2xx を返す（送り直させない）
+    if (event === "ping" || !acceptsEvent(trigger, event, input.action as string | null)) {
+      return c.json({ status: "ignored" }, 202);
+    }
+    await deps.queue.enqueue({ workflowId: workflow.id, trigger: input, source: "webhook" });
+    return c.json({ status: "queued" }, 202);
+  });
+  return app;
+}

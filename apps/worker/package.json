@@ -1,0 +1,17 @@
+{
+  "name": "@tasuki/worker",
+  "version": "0.1.0",
+  "private": true,
+  "description": "キューから届いた Job を受けて、ワークフローを動かす",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    "./*": "./src/*"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.1.11",
+    "@tasuki/core": "workspace:*",
+    "@tasuki/llm": "workspace:*",
+    "hono": "^5.0.2"
+  }
+}

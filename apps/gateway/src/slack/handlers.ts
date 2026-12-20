@@ -1,5 +1,5 @@
 import type { App } from "@slack/bolt";
-import type { Runner } from "@tasuki/core/workflow/runner.ts";
+import type { JobQueue } from "@tasuki/core/jobs/job.ts";
 import type { JsonObject, Workflow } from "@tasuki/core/workflow/schema.ts";
 import type { WorkflowStore } from "@tasuki/core/workflow/store.ts";
 import { createBotThrottle } from "./bot-throttle.ts";
@@ -12,14 +12,13 @@ import {
   messageText,
   stripMention,
 } from "./match.ts";
-import { failureReplies } from "./replies.ts";
 
 /**
- * Slack のイベントをワークフローに振り分ける。当たったワークフローは並列に動かす。
+ * Slack のイベントを、当たったワークフローごとの Job にしてキューに積む（動かすのはキューの向こう側）。
  * 定義はイベントのたびにストアから読むので、画面で編集した内容は再起動なしで効く。
- * Slack は 3 秒以内の応答を求めるので、コマンドは先に ack してから実行する。
+ * Slack は 3 秒以内の応答を求めるので、積むだけにして、積み終えてから ack する。
  */
-export function registerHandlers(app: App, store: WorkflowStore, run: Runner): void {
+export function registerHandlers(app: App, store: WorkflowStore, queue: JobQueue): void {
   app.use(async function ({ context, next }) {
     if (isDuplicateDelivery(context.retryNum, context.retryReason)) {
       return;
@@ -29,33 +28,36 @@ export function registerHandlers(app: App, store: WorkflowStore, run: Runner): v
 
   const throttle = createBotThrottle();
 
-  function runAll(workflows: Workflow[], trigger: JsonObject) {
-    return Promise.all(
+  async function enqueueAll(workflows: Workflow[], trigger: JsonObject, replyUrl?: string) {
+    const reply = replyUrl === undefined ? {} : { replyUrl };
+    await Promise.all(
       workflows.map(function (workflow) {
-        return run(workflow, trigger, { mode: "live", source: "slack" });
+        return queue.enqueue({ workflowId: workflow.id, trigger, source: "slack", ...reply });
       }),
     );
   }
 
-  app.command(/.*/, async function ({ command, ack, respond }) {
-    await ack();
+  app.command(/.*/, async function ({ command, ack }) {
     const workflows = matchCommand(await store.workflows(), command.command);
     if (workflows.length === 0) {
-      await respond({
+      await ack({
         response_type: "ephemeral",
         text: `${command.command} に対応するワークフローが無い`,
       });
       return;
     }
-    const runs = await runAll(workflows, {
-      user: command.user_id,
-      channel: command.channel_id,
-      command: command.command,
-      text: command.text,
-    });
-    for (const text of failureReplies(runs)) {
-      await respond({ response_type: "ephemeral", text });
-    }
+    // 失敗は動かした側が response_url に返す
+    await enqueueAll(
+      workflows,
+      {
+        user: command.user_id,
+        channel: command.channel_id,
+        command: command.command,
+        text: command.text,
+      },
+      command.response_url,
+    );
+    await ack();
   });
 
   app.message(async function ({ message, context }) {
@@ -71,7 +73,7 @@ export function registerHandlers(app: App, store: WorkflowStore, run: Runner): v
     // 添付の文をつなげるのは bot の投稿だけ（人の投稿の判定と trigger.text は今までどおり本文だけ）
     const text = fromBot ? messageText(message) : (message.text ?? "");
     const matched = matchMessage(await store.workflows(), text, fromBot);
-    await runAll(fromBot ? throttle(matched, message.channel) : matched, {
+    await enqueueAll(fromBot ? throttle(matched, message.channel) : matched, {
       user: user ?? "",
       channel: message.channel,
       text,
@@ -87,7 +89,7 @@ export function registerHandlers(app: App, store: WorkflowStore, run: Runner): v
     const fromBot = event.bot_id !== undefined;
     const text = stripMention(event.text);
     const matched = matchMention(await store.workflows(), text, fromBot);
-    await runAll(fromBot ? throttle(matched, event.channel) : matched, {
+    await enqueueAll(fromBot ? throttle(matched, event.channel) : matched, {
       user: event.user ?? "",
       channel: event.channel,
       text,

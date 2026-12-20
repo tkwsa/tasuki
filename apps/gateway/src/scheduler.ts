@@ -1,4 +1,4 @@
-import type { Runner } from "@tasuki/core/workflow/runner.ts";
+import type { JobQueue } from "@tasuki/core/jobs/job.ts";
 import type { Workflow } from "@tasuki/core/workflow/schema.ts";
 import type { WorkflowStore } from "@tasuki/core/workflow/store.ts";
 import { scheduleInput } from "@tasuki/core/workflow/trigger-input.ts";
@@ -6,19 +6,19 @@ import { Cron } from "croner";
 
 export type ScheduledJob = { workflowId: string; nextRun: Date | null };
 
-/** schedule トリガーのワークフローを cron で起動する */
+/** schedule トリガーのワークフローを、cron の時刻にキューへ積む */
 export class Scheduler {
-  readonly #run: Runner;
+  readonly #queue: JobQueue;
   #jobs: { workflowId: string; job: Cron }[] = [];
 
-  constructor(run: Runner) {
-    this.#run = run;
+  constructor(queue: JobQueue) {
+    this.#queue = queue;
   }
 
   /** いまの定義で登録し直す。定義を保存したときに呼ぶ */
   reload(workflows: Workflow[]): void {
     this.stop();
-    const run = this.#run;
+    const queue = this.#queue;
     for (const workflow of workflows) {
       const { trigger } = workflow;
       if (trigger.type !== "schedule") {
@@ -28,7 +28,15 @@ export class Scheduler {
         trigger.cron,
         { timezone: trigger.timezone, protect: true },
         async function () {
-          await run(workflow, scheduleInput(trigger), { mode: "live", source: "schedule" });
+          await queue
+            .enqueue({
+              workflowId: workflow.id,
+              trigger: scheduleInput(trigger),
+              source: "schedule",
+            })
+            .catch(function report(error: unknown) {
+              console.error(`[schedule] ${workflow.id} を積めなかった:`, error);
+            });
         },
       );
       this.#jobs.push({ workflowId: workflow.id, job });

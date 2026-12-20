@@ -17,6 +17,17 @@ export const triggerSchema = z.discriminatedUnion("type", [
     pattern: regExpPattern.optional(),
     bots: z.boolean().default(false),
   }),
+  z.object({
+    type: z.literal("webhook"),
+    /** 署名の確かめ方と入力の形。いまは GitHub だけ */
+    provider: z.literal("github"),
+    /** 受けるイベント（push / issues / issues.opened など）。省略すると全部受ける */
+    events: z
+      .array(z.string().regex(/^[a-z_]+(\.[a-z_]+)?$/, "push や issues.opened の形にする"))
+      .optional(),
+    /** 署名の鍵を入れた環境変数の名前（WF_ で始まる） */
+    secretEnv: z.string().regex(/^WF_[A-Z0-9_]+$/, "WF_ で始まる環境変数の名前にする"),
+  }),
   z
     .object({
       type: z.literal("schedule"),

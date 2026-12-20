@@ -157,4 +157,30 @@ steps:
       "ack /nope に対応するワークフローが無い",
     ]);
   });
+
+  it("積めなかったものがあっても ack は返し、本人に動かせなかった数を伝える", async () => {
+    const listeners: Record<string, Listener> = {};
+    const fakeApp = {
+      use() {},
+      command(_pattern: unknown, listener: Listener) {
+        listeners.command = listener;
+      },
+      message() {},
+      event() {},
+      error() {},
+    };
+    registerHandlers(fakeApp as never, { workflows: async () => [command, command] } as never, {
+      enqueue: async () => {
+        throw new Error("queue down");
+      },
+    });
+    const acks: unknown[] = [];
+    await listeners.command?.({
+      command: { user_id: "U1", channel_id: "C1", text: "", command: "/hello", response_url: "" },
+      ack: async (reply?: unknown) => void acks.push(reply),
+    });
+    assert.deepEqual(acks, [
+      { response_type: "ephemeral", text: "2 件のワークフローを動かせなかった" },
+    ]);
+  });
 });

@@ -81,6 +81,14 @@ describe("createJobHandler", () => {
     assert.equal(calls[0]?.url, "https://hooks.slack.com/commands/1");
     assert.match(String(calls[0]?.init?.body), /"response_type":"ephemeral".*boom/);
   });
+
+  it("失敗を返せなくても投げない（キューに送り直させない）", async () => {
+    const send = (async () => {
+      throw new Error("network");
+    }) as unknown as typeof fetch;
+    const handle = createJobHandler({ store, run: async () => failed, fetch: send });
+    assert.equal(await handle({ ...job, replyUrl: "https://hooks.slack.com/x" }), failed);
+  });
 });
 
 describe("Cloud Tasks", () => {
@@ -107,7 +115,7 @@ describe("Cloud Tasks", () => {
     assert.equal(httpRequest.headers["x-tasuki-token"], TOKEN);
     assert.deepEqual(httpRequest.oidcToken, {
       serviceAccountEmail: config.serviceAccount,
-      audience: config.workerUrl,
+      audience: "https://worker.example.com",
     });
     assert.deepEqual(JSON.parse(Buffer.from(httpRequest.body, "base64").toString()), job);
   });

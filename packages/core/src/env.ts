@@ -75,8 +75,13 @@ export function onShutdown(stop: () => Promise<void>): void {
     const timer = setTimeout(function giveUp() {
       process.exit(1);
     }, SHUTDOWN_GRACE_MS + 1000);
-    await stop();
-    clearTimeout(timer);
+    try {
+      await stop();
+    } catch (error) {
+      console.error("[shutdown] 止める途中で失敗した:", error);
+    } finally {
+      clearTimeout(timer);
+    }
     process.exit(0);
   }
   process.on("SIGINT", shutdown);

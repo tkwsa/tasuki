@@ -1,8 +1,8 @@
 import type { App } from "@slack/bolt";
 import type { JobQueue } from "@tasuki/core/jobs/job.ts";
-import type { JsonObject, Workflow } from "@tasuki/core/workflow/schema.ts";
 import type { WorkflowStore } from "@tasuki/core/workflow/store.ts";
 import { createBotThrottle } from "./bot-throttle.ts";
+import { enqueueAll } from "./enqueue.ts";
 import {
   isDuplicateDelivery,
   isOwnPost,
@@ -28,15 +28,6 @@ export function registerHandlers(app: App, store: WorkflowStore, queue: JobQueue
 
   const throttle = createBotThrottle();
 
-  async function enqueueAll(workflows: Workflow[], trigger: JsonObject, replyUrl?: string) {
-    const reply = replyUrl === undefined ? {} : { replyUrl };
-    await Promise.all(
-      workflows.map(function (workflow) {
-        return queue.enqueue({ workflowId: workflow.id, trigger, source: "slack", ...reply });
-      }),
-    );
-  }
-
   app.command(/.*/, async function ({ command, ack }) {
     const workflows = matchCommand(await store.workflows(), command.command);
     if (workflows.length === 0) {
@@ -47,17 +38,18 @@ export function registerHandlers(app: App, store: WorkflowStore, queue: JobQueue
       return;
     }
     // 失敗は動かした側が response_url に返す
-    await enqueueAll(
-      workflows,
-      {
-        user: command.user_id,
-        channel: command.channel_id,
-        command: command.command,
-        text: command.text,
-      },
-      command.response_url,
+    const trigger = {
+      user: command.user_id,
+      channel: command.channel_id,
+      command: command.command,
+      text: command.text,
+    };
+    const failed = await enqueueAll(queue, workflows, trigger, command.response_url);
+    await ack(
+      failed === 0
+        ? undefined
+        : { response_type: "ephemeral", text: `${failed} 件のワークフローを動かせなかった` },
     );
-    await ack();
   });
 
   app.message(async function ({ message, context }) {
@@ -73,7 +65,7 @@ export function registerHandlers(app: App, store: WorkflowStore, queue: JobQueue
     // 添付の文をつなげるのは bot の投稿だけ（人の投稿の判定と trigger.text は今までどおり本文だけ）
     const text = fromBot ? messageText(message) : (message.text ?? "");
     const matched = matchMessage(await store.workflows(), text, fromBot);
-    await enqueueAll(fromBot ? throttle(matched, message.channel) : matched, {
+    await enqueueAll(queue, fromBot ? throttle(matched, message.channel) : matched, {
       user: user ?? "",
       channel: message.channel,
       text,
@@ -89,7 +81,7 @@ export function registerHandlers(app: App, store: WorkflowStore, queue: JobQueue
     const fromBot = event.bot_id !== undefined;
     const text = stripMention(event.text);
     const matched = matchMention(await store.workflows(), text, fromBot);
-    await enqueueAll(fromBot ? throttle(matched, event.channel) : matched, {
+    await enqueueAll(queue, fromBot ? throttle(matched, event.channel) : matched, {
       user: event.user ?? "",
       channel: event.channel,
       text,

@@ -27,11 +27,16 @@ export function createJobHandler(deps: Deps): (job: Job) => Promise<RunResult | 
     const run = await deps.run(workflow, job.trigger, { mode: "live", source: job.source });
     if (job.replyUrl?.startsWith(REPLY_URL_PREFIX) === true) {
       for (const text of failureReplies([run])) {
-        await deps.fetch(job.replyUrl, {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ response_type: "ephemeral", text }),
-        });
+        // 返せなくても投げない（Job の失敗にすると、キューが送り直してワークフローがもう一度動く）
+        await deps
+          .fetch(job.replyUrl, {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ response_type: "ephemeral", text }),
+          })
+          .catch(function report(error: unknown) {
+            console.error(`[job] ${job.workflowId} の失敗を返せなかった:`, error);
+          });
       }
     }
     return run;

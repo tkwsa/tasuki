@@ -67,7 +67,9 @@ trigger:
 
 - `X-Hub-Signature-256` が合わない配信は 401 で断る。secret の環境変数が無いワークフローは動かさない（503）
 - `ping` と `events` に無いイベントは、何も動かさずに 202 を返す。`events` にはイベント名（`issues`）か、イベントと action（`issues.opened`）を書く
-- 5 MB を超える本文は断る。`WEBHOOK_PORT` は画面の `PORT` とも `SLACK_PORT` とも別にする
+- 512 KB を超える本文は断る（payload を Job に載せて積むので、Cloud Tasks のタスクの上限 1 MB に収める）。`WEBHOOK_PORT` は画面の `PORT` とも `SLACK_PORT` とも別にする
+- secret は `WF_` の環境変数に置くので、どのワークフローのテンプレートからも `{{ env.WF_... }}` で読める。ワークフローを書くのは信頼できる人だけにする
+- `X-GitHub-Delivery` で重複を落とさないので、手で再配信するともう一度動く
 
 ### 紹介ページとデモ
 
@@ -242,6 +244,9 @@ YAML をエディタで直接書き換えても、Slack からの起動と画面
 - Gateway は Cloud Tasks のアクセストークンをメタデータサーバーから取るので、GCP（Cloud Run など）の上で動かす
 - Worker はワークフローが失敗しても 200 を返す。失敗は実行の結果で、送り直すと副作用が重なるため。キューの最大試行回数はそれを踏まえて決める。Cloud Tasks は Worker の応答を dispatch deadline（既定 10 分）まで待つので、長い `wait` を使うならそれより長くする
 - スラッシュコマンドの失敗は、Worker がコマンドの `response_url` に返す
+- Worker は `PORT`（既定 3200）と `HOST`（既定 127.0.0.1）で待ち受ける。Cloud Run では `HOST=0.0.0.0` にする
+- Cloud Run は 1 サービスに 1 ポートしか通さない。Slack の HTTP と Webhook は別のポートで待ち受けるので、Cloud Run では Webhook の受け口を別の Gateway のサービスにする（Slack の環境変数なし、`WEBHOOK_PORT` をコンテナのポート、`WEBHOOK_HOST=0.0.0.0`）
+- 積んだ実行どうしは互いを待たない。5 分かかるワークフローを毎分の定期実行にすると、5 本が同時に動く
 - 定期実行を Cloud Scheduler で起こすなら、Gateway に `EXTERNAL_SCHEDULER=true` を設定し、Cloud Scheduler から Worker に `x-tasuki-token` ヘッダーと `{"workflowId":"daily-report","source":"schedule","trigger":{"channel":"C0123456789"}}` のような本文で `POST /jobs` を送る
 
 |          | ローカル                           | 本番（例）                                                    |

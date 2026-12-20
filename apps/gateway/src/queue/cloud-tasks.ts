@@ -32,7 +32,11 @@ export function cloudTasksQueue(
         ...(config.serviceAccount === undefined
           ? {}
           : {
-              oidcToken: { serviceAccountEmail: config.serviceAccount, audience: config.workerUrl },
+              oidcToken: {
+                serviceAccountEmail: config.serviceAccount,
+                // Cloud Run が受ける audience はサービスの URL（パスは含めない）
+                audience: new URL(config.workerUrl).origin,
+              },
             }),
       };
       const response = await send(`${API}/${config.queue}/tasks`, {

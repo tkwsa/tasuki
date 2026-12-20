@@ -67,7 +67,9 @@ trigger:
 
 - Deliveries whose `X-Hub-Signature-256` doesn't match are rejected with 401, and a workflow whose secret variable isn't set never runs (503)
 - `ping` and events not listed in `events` are answered with 202 without running anything. `events` takes an event name (`issues`) or an event plus action (`issues.opened`)
-- Bodies over 5 MB are rejected. `WEBHOOK_PORT` must differ from the UI's `PORT` and `SLACK_PORT`
+- Bodies over 512 KB are rejected (the payload travels inside the job, and a Cloud Tasks task is limited to 1 MB). `WEBHOOK_PORT` must differ from the UI's `PORT` and `SLACK_PORT`
+- The secret lives in a `WF_` variable, so templates in any workflow can read it with `{{ env.WF_... }}`. Only people you trust should write workflows
+- Deliveries aren't de-duplicated by `X-GitHub-Delivery`, so a manual redelivery runs the workflow again
 
 ### Landing page and demo
 
@@ -242,6 +244,9 @@ Every receiver acknowledges only after the job is queued. Set `QUEUE=cloud-tasks
 - The Gateway gets the Cloud Tasks access token from the metadata server, so it runs on GCP (Cloud Run and so on)
 - The Worker answers 200 even when the workflow fails, because a failure is a result, and resending would repeat its side effects. Set the queue's max attempts with that in mind. Cloud Tasks waits up to its dispatch deadline (10 minutes by default) for the Worker to answer, so a long `wait` needs a longer deadline
 - Failures of slash commands are sent back by the Worker through the command's `response_url`
+- The Worker listens on `PORT` (default 3200) and `HOST` (default 127.0.0.1). On Cloud Run set `HOST=0.0.0.0`
+- Cloud Run routes one port per service. Slack over HTTP and webhooks listen on different ports, so on Cloud Run run the webhook receiver as a separate Gateway service (no Slack variables, `WEBHOOK_PORT` set to the container port, `WEBHOOK_HOST=0.0.0.0`)
+- Queued runs don't wait for each other. A schedule that fires every minute for a workflow that takes five minutes runs five at once
 - To run schedules with Cloud Scheduler, set `EXTERNAL_SCHEDULER=true` on the Gateway and have Cloud Scheduler send `POST /jobs` to the Worker with the `x-tasuki-token` header and a body such as `{"workflowId":"daily-report","source":"schedule","trigger":{"channel":"C0123456789"}}`
 
 |             | Local                                | Production (example)                                                         |

@@ -8,8 +8,8 @@ import { acceptsEvent, type WebhookProvider } from "./provider.ts";
 
 const PROVIDERS: Record<string, WebhookProvider> = { github };
 
-// GitHub の配信の上限（25 MB）より小さく切る。大きな push は受けない
-const MAX_BODY_BYTES = 5 * 1024 * 1024;
+// Job に payload を丸ごと載せて積むので、Cloud Tasks のタスクの上限（1 MB、base64 で約 1.33 倍になる）に収まる大きさで切る
+const MAX_BODY_BYTES = 512 * 1024;
 
 type Deps = {
   store: Pick<WorkflowStore, "workflow">;

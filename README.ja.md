@@ -209,7 +209,7 @@ pnpm dev:studio  # 画面のファイルが変わるたびに studio-dist/ へ�
 
 サーバーは Hono（`/api` 以下の JSON の API）、画面は `apps/studio/src/web/` の React（エディタは CodeMirror、グラフは React Flow）で、`pnpm build:studio` が `studio-dist/` にまとめる。`pnpm dev` は先にこれを書き出す。`pnpm start` は書き出し済みの `studio-dist/` を配るだけ（本番のイメージに esbuild を入れなくていいように）なので、デプロイの前に `pnpm build:studio` を通す。ブラウザのデモは、同じ画面をページの中で動く API につないでいる。
 
-リポジトリは pnpm の workspace で、部品ごとに分けてデプロイできる。`pnpm dev` / `pnpm start` は全部を 1 プロセスで動かす。
+リポジトリは pnpm の workspace で、部品ごとに分けてデプロイできるように分けてある。今のところ `pnpm dev` / `pnpm start` で全部を 1 プロセスで動かす。
 
 | パッケージ        | 中身                                                             |
 | ----------------- | ---------------------------------------------------------------- |

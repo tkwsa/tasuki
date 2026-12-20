@@ -209,7 +209,7 @@ pnpm dev:studio  # rebuild the UI into studio-dist/ whenever its files change
 
 The server is Hono (a JSON API under `/api`), and the UI is a React app in `apps/studio/src/web/` (CodeMirror for the editor, React Flow for the graph), bundled into `studio-dist/` by `pnpm build:studio`. `pnpm dev` builds it first; `pnpm start` only serves what is already in `studio-dist/` (so production images don't need esbuild), so run `pnpm build:studio` before deploying. The browser demo runs the same UI against the API running inside the page.
 
-The repository is a pnpm workspace. Each part can be deployed on its own, and `pnpm dev` / `pnpm start` run them all in one process.
+The repository is a pnpm workspace, split into parts so that each can later be deployed on its own. For now `pnpm dev` / `pnpm start` run them all in one process.
 
 | Package           | What it holds                                                                   |
 | ----------------- | ------------------------------------------------------------------------------- |

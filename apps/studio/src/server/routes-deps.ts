@@ -1,10 +1,11 @@
 import type { RunHistory } from "@tasuki/core/workflow/history.ts";
 import type { Runner } from "@tasuki/core/workflow/runner.ts";
 import type { WorkflowStore } from "@tasuki/core/workflow/store.ts";
-/** 画面の言語 */
+
 /** 登録中の定期実行（どこで動かしているかは問わない） */
 export type ScheduledJob = { workflowId: string; nextRun: Date | null };
 
+/** 画面の言語 */
 export type Locale = "ja" | "en";
 
 export type UiRoutesDeps = {

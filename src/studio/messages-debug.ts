@@ -1,0 +1,56 @@
+/** テストとデバッグ（このステップだけ試す・ここまで実行・固定した出力・実行の途中経過）の文言 */
+export type DebugMessages = {
+  debugTitle: string;
+  testStep: string;
+  runUntil: string;
+  pinnedOutput: string;
+  pinLast: string;
+  unpin: string;
+  pinHint: string;
+  pinnedMark: string;
+  liveTitle: string;
+  llmReply: string;
+  elapsed: (seconds: number) => string;
+  tokens: (input: number, output: number) => string;
+};
+
+export const DEBUG_MESSAGES: Record<"ja" | "en", DebugMessages> = {
+  ja: {
+    debugTitle: "テスト",
+    testStep: "このステップだけ試す",
+    runUntil: "ここまで実行",
+    pinnedOutput: "固定した出力（JSON）",
+    pinLast: "最後の実行の出力を固定",
+    unpin: "固定を外す",
+    pinHint:
+      "固定した出力は、テスト実行でこのステップを動かす代わりに使う（外部 API の結果を手で書けばモックになる）。このブラウザにだけ保存する。「このステップだけ試す」は、前のステップに最後の実行の出力を使う。最後の実行の出力は env の値を *** に伏せたものなので、それを使うと本番と結果が変わることがある",
+    pinnedMark: "固定",
+    liveTitle: "実行の途中経過",
+    llmReply: "LLM の返答",
+    elapsed: function (seconds) {
+      return `${seconds.toFixed(1)} 秒`;
+    },
+    tokens: function (input, output) {
+      return `入力 ${input} / 出力 ${output} トークン`;
+    },
+  },
+  en: {
+    debugTitle: "Test",
+    testStep: "Test this step",
+    runUntil: "Run until here",
+    pinnedOutput: "Pinned output (JSON)",
+    pinLast: "Pin the last run's output",
+    unpin: "Unpin",
+    pinHint:
+      "A pinned output is used instead of running this step in test runs (write an external API's result by hand to mock it). It is saved only in this browser. \"Test this step\" uses the last run's outputs for the steps before it. The last run's outputs have env values masked as ***, so using them can give results that differ from a live run",
+    pinnedMark: "Pinned",
+    liveTitle: "Run in progress",
+    llmReply: "LLM reply",
+    elapsed: function (seconds) {
+      return `${seconds.toFixed(1)} s`;
+    },
+    tokens: function (input, output) {
+      return `${input} in / ${output} out tokens`;
+    },
+  },
+};

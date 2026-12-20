@@ -6,7 +6,10 @@ export type StepStatus = "succeeded" | "failed" | "skipped";
 
 /** skipped になった理由。画面はこれを各言語の文に直す */
 export type SkipCause =
-  { kind: "previous-failed" } | { kind: "stopped"; by: string } | { kind: "condition-false" };
+  | { kind: "previous-failed" }
+  | { kind: "stopped"; by: string }
+  | { kind: "condition-false" }
+  | { kind: "until"; by: string };
 
 export function describeSkip(cause: SkipCause): string {
   switch (cause.kind) {
@@ -16,6 +19,8 @@ export function describeSkip(cause: SkipCause): string {
       return `${cause.by} で止まった`;
     case "condition-false":
       return "if の条件を満たさない";
+    case "until":
+      return `${cause.by} までで止めた`;
   }
 }
 
@@ -31,6 +36,8 @@ export type StepResult = {
   output?: JsonValue;
   error?: string;
   durationMs: number;
+  /** テスト実行で、動かさずに固定した出力を使った */
+  pinned?: true;
   /** loop の、要素ごとのステップの結果 */
   iterations?: { index: number; item: JsonValue; steps: StepResult[] }[];
   /** workflow の、呼んだ先のステップの結果 */

@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import type { StepType } from "../workflow/schema.ts";
+import { type DebugProps, DebugSection } from "./debug-section.tsx";
 import { toText } from "./edit/field-value.ts";
 import { type FieldSpec, STEP_FIELDS } from "./edit/step-catalog.ts";
 import { rawStep } from "./edit/yaml-fields.ts";
@@ -16,10 +17,11 @@ type Props = {
   source: string;
   gui: GuiEdit;
   variables: string[];
+  debug: DebugProps;
 };
 
 /** 選んだステップの設定。項目を変えると YAML を書き換える */
-export function Inspector({ t, source, gui, variables }: Props) {
+export function Inspector({ t, source, gui, variables, debug }: Props) {
   const path = gui.selected;
   // 打つたびに描き直すので、YAML を読み直すのは文書か選んだステップが変わったときだけにする
   const raw = useMemo(
@@ -67,6 +69,9 @@ export function Inspector({ t, source, gui, variables }: Props) {
       {field(ID)}
       {STEP_FIELDS[type].map(field)}
       {field(CONDITION)}
+      {typeof raw.id === "string" ? (
+        <DebugSection t={t} path={path} stepId={raw.id} {...debug} />
+      ) : null}
     </div>
   );
 }

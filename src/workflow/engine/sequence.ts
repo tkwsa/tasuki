@@ -1,18 +1,38 @@
 import { evaluate } from "../condition.ts";
 import type { JsonObject, Step } from "../schema.ts";
-import { runCall } from "./call.ts";
-import { runLoop } from "./loop.ts";
+import { emit, markUntil, pinnedResult, skipCause } from "./debug.ts";
 import { describeSkip, type Sequence, type SkipCause, type StepResult } from "./result.ts";
 import { type Runtime, StepError } from "./runtime.ts";
-import { runStep } from "./step.ts";
-import { elapsed, failedResult } from "./step-result.ts";
+import { type Executed, executeStep } from "./sequence-step.ts";
+import { failedResult } from "./step-result.ts";
 
 /**
  * 1 回の実行で動かせるステップの数（loop の中と呼んだ先も数え、飛ばしたものは数えない）。
- * loop の中で workflow を呼ぶと回数が掛け算で増えるので、実行全体で止める
+ * loop の中で workflow を呼ぶと回数が掛け算で増えるので、実行全体で止める。onError は steps とは別に数える
  */
 export const MAX_STEPS_PER_RUN = 1000;
-// onError は steps とは別に数える（失敗した実行では、それぞれ 1000 個まで）
+
+/** if を確かめ、固定した出力があればそれを使い、無ければ動かす。飛ばすなら null */
+async function attempt(
+  step: Step,
+  context: JsonObject,
+  outputs: JsonObject,
+  runtime: Runtime,
+): Promise<Executed | null> {
+  if (step.if !== undefined && !evaluate(step.if, context)) {
+    return null;
+  }
+  const pinned = pinnedResult(runtime, step);
+  if (pinned !== null) {
+    return pinned;
+  }
+  runtime.stepsRun += 1;
+  if (runtime.stepsRun > MAX_STEPS_PER_RUN) {
+    throw new StepError(`1 回の実行で動かせるステップは ${MAX_STEPS_PER_RUN} 個まで`, {});
+  }
+  emit(runtime, { type: "step-start", id: step.id, stepType: step.type });
+  return executeStep(step, context, outputs, runtime, performance.now());
+}
 
 /**
  * ステップを上から順に実行する。失敗したら残りは skipped にして終える。
@@ -25,71 +45,50 @@ export async function runSequence(
   outputs: JsonObject,
   runtime: Runtime,
 ): Promise<Sequence> {
-  const { redact } = runtime;
   const sequence: Sequence = { results: [] };
+  function record(result: StepResult): void {
+    sequence.results.push(result);
+    if (result.status === "failed") {
+      sequence.error = { stepId: result.id, message: result.error ?? "" };
+    }
+    emit(runtime, { type: "step-end", id: result.id, status: result.status });
+  }
   function skip(step: Step, cause: SkipCause): void {
-    sequence.results.push({
-      id: step.id,
-      type: step.type,
+    const { id, type } = step;
+    record({
+      id,
+      type,
       status: "skipped",
       reason: describeSkip(cause),
       skip: cause,
       durationMs: 0,
     });
   }
-  function fail(result: StepResult): void {
-    sequence.results.push(result);
-    sequence.error = { stepId: result.id, message: result.error ?? "" };
-  }
 
   for (const step of steps) {
-    if (sequence.error !== undefined) {
-      skip(step, { kind: "previous-failed" });
-      continue;
-    }
-    if (sequence.stoppedBy !== undefined) {
-      skip(step, { kind: "stopped", by: sequence.stoppedBy });
+    const cause = skipCause(sequence, runtime);
+    if (cause !== null) {
+      skip(step, cause);
       continue;
     }
     const begin = performance.now();
     try {
-      if (step.if !== undefined && !evaluate(step.if, context)) {
+      const executed = await attempt(step, context, outputs, runtime);
+      if (executed === null) {
         skip(step, { kind: "condition-false" });
-        continue;
-      }
-      runtime.stepsRun += 1;
-      if (runtime.stepsRun > MAX_STEPS_PER_RUN) {
-        throw new StepError(`1 回の実行で動かせるステップは ${MAX_STEPS_PER_RUN} 個まで`, {});
-      }
-      if (step.type === "loop" || step.type === "workflow") {
-        const result =
-          step.type === "loop"
-            ? await runLoop(step, context, outputs, runtime)
-            : await runCall(step, context, outputs, runtime);
-        if (result.status === "failed") {
-          fail(result);
-        } else {
-          sequence.results.push(result);
+      } else {
+        if (executed.output !== undefined) {
+          outputs[step.id] = executed.output;
         }
-        continue;
-      }
-      const { input, output, stop } = await runStep(step, context, runtime);
-      // 後続のステップには生の値を渡し、結果に残すものだけ伏せ字にする
-      outputs[step.id] = output;
-      sequence.results.push({
-        id: step.id,
-        type: step.type,
-        status: "succeeded",
-        input: redact(input),
-        output: redact(output),
-        durationMs: elapsed(begin),
-      });
-      if (stop) {
-        sequence.stoppedBy = step.id;
+        record(executed.result);
+        if (executed.stop === true) {
+          sequence.stoppedBy = step.id;
+        }
       }
     } catch (caught) {
-      fail(failedResult(step, caught, begin, redact));
+      record(failedResult(step, caught, begin, runtime.redact));
     }
+    markUntil(step, runtime);
   }
   return sequence;
 }

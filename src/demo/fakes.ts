@@ -46,13 +46,23 @@ export const demoFetch = async function (input: string | URL | Request, init?: R
   return Response.json(body);
 } as typeof fetch;
 
+/** 流すときの 1 語ごとの間（画面で途中経過が見えるように） */
+const STREAM_DELAY_MS = 40;
+
 /** Claude API を呼ばず、依頼の中身を短く返す LLM */
 export const demoLlm: LlmClient = {
-  async complete(request) {
+  async complete(request, onText) {
     const firstLine = request.prompt.trim().split("\n")[0] ?? "";
     const text =
       `(Simulated reply. In tasuki, ${request.model} answers here.)\n` +
       `First line of the prompt: ${firstLine.slice(0, 80)}`;
+    // 流すときは 1 語ずつ間を空けて流す（画面で途中経過が見えるように）
+    for (const word of onText === undefined ? [] : text.split(/(?<= )/)) {
+      onText?.(word);
+      await new Promise(function (done) {
+        setTimeout(done, STREAM_DELAY_MS);
+      });
+    }
     return {
       text,
       model: request.model,

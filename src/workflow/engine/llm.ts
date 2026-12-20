@@ -38,7 +38,15 @@ export async function runLlm(
   runtime.llmCalls += 1;
   let response: LlmResponse;
   try {
-    response = await deps.llm.complete(request);
+    const onEvent = runtime.debug?.onEvent;
+    response = await deps.llm.complete(
+      request,
+      onEvent === undefined
+        ? undefined
+        : function onText(text) {
+            onEvent({ type: "llm-text", id: step.id, text });
+          },
+    );
   } catch (caught) {
     throw new StepError((caught as Error).message, input);
   }

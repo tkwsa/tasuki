@@ -7,6 +7,8 @@ export type FlowNodeData = {
   status?: NodeStatus;
   /** add の枠を押したとき */
   onInsert?: (at: InsertAt) => void;
+  /** テスト実行で出力を固定している */
+  pinned?: boolean;
 };
 export type FlowNode = Node<FlowNodeData>;
 
@@ -23,6 +25,7 @@ export function StepNode({ data }: NodeProps<FlowNode>) {
       <div className="flow-node-head">
         <span className="badge">{node.badge}</span>
         <strong title={node.title}>{node.title}</strong>
+        {data.pinned === true ? <span className="pin-mark">pin</span> : null}
         {data.status === undefined ? null : (
           <span className="status-dot" data-status={data.status} title={data.status} />
         )}

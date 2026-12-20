@@ -1,8 +1,10 @@
 import type { Context } from "hono";
+import { streamSSE } from "hono/streaming";
+import type { RunEvent } from "../workflow/engine.ts";
 import { parseWorkflow } from "../workflow/schema.ts";
 import { isObject } from "../workflow/template.ts";
 import { sampleInput } from "../workflow/trigger-input.ts";
-import { readJsonBody, sourceOf, type TestRunBody } from "./api-body.ts";
+import { debugOf, readJsonBody, sourceOf, type TestRunBody } from "./api-body.ts";
 import type { UiRoutesDeps } from "./routes-deps.ts";
 
 /** 定義のソースを決める。読み取り専用なら、送られた定義ではなく保存されている定義で動かす */
@@ -42,8 +44,37 @@ export function createTestRun(deps: UiRoutesDeps) {
     if (payload !== null && !isObject(payload)) {
       return c.json({ errors: ["payload"] }, 422);
     }
+    const debug = debugOf(body);
+    if (debug === null) {
+      return c.json({ errors: ["debug"] }, 422);
+    }
     const trigger = payload ?? sampleInput(parsed.workflow.trigger);
-    const run = await deps.run(parsed.workflow, trigger, { mode: "test", source: "ui" });
-    return c.json(run);
+    const options = { mode: "test" as const, source: "ui" as const };
+    if (body.stream !== true) {
+      return c.json(await deps.run(parsed.workflow, trigger, { ...options, debug }));
+    }
+    // 途中経過（event）を流し、最後に結果（result）を送る
+    return streamSSE(
+      c,
+      async function send(stream) {
+        // 書き込みは 1 本の鎖にして順に送る（イベントごとの Promise を溜めない）
+        let tail = Promise.resolve();
+        function onEvent(event: RunEvent) {
+          tail = tail.then(function write() {
+            return stream.writeSSE({ event: "event", data: JSON.stringify(event) });
+          });
+        }
+        const run = await deps.run(parsed.workflow, trigger, {
+          ...options,
+          debug: { ...debug, onEvent },
+        });
+        await tail;
+        await stream.writeSSE({ event: "result", data: JSON.stringify(run) });
+      },
+      async function onError(error, stream) {
+        // 実行そのものが例外で止まったときは、理由を画面に返す
+        await stream.writeSSE({ event: "error", data: (error as Error).message });
+      },
+    );
   };
 }

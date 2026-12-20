@@ -1,5 +1,6 @@
 import type { Context } from "hono";
 import type { JsonValue } from "../workflow/schema.ts";
+import { isObject } from "../workflow/template.ts";
 
 /** 定義を保存するときの本文 */
 export type SourceBody = { source?: unknown };
@@ -9,8 +10,35 @@ export function sourceOf(body: { source?: unknown } | null): string | null {
   return typeof body?.source === "string" ? body.source : null;
 }
 
-/** テスト実行の本文。id が null なら新しい定義、payload が null ならサンプル入力で動かす */
-export type TestRunBody = { id?: unknown; source?: unknown; payload?: JsonValue };
+/**
+ * テスト実行の本文。id が null なら新しい定義、payload が null ならサンプル入力で動かす。
+ * pins（ステップ id ごとの固定した出力）と until（ここまで動かす）はデバッグ用。stream なら途中経過を SSE で返す
+ */
+export type TestRunBody = {
+  id?: unknown;
+  source?: unknown;
+  payload?: JsonValue;
+  pins?: JsonValue;
+  until?: JsonValue;
+  stream?: JsonValue;
+};
+
+/** デバッグ用の指定を読む。形が違えば null */
+export function debugOf(
+  body: TestRunBody,
+): { pins?: Record<string, JsonValue>; until?: string } | null {
+  const { pins, until } = body;
+  if (
+    (pins !== undefined && !isObject(pins)) ||
+    (until !== undefined && typeof until !== "string")
+  ) {
+    return null;
+  }
+  return {
+    ...(pins === undefined || !isObject(pins) ? {} : { pins }),
+    ...(until === undefined ? {} : { until }),
+  };
+}
 
 /**
  * JSON の本文を読む。JSON でない本文（フォームや text/plain）は読まずに null を返す。

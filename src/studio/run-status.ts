@@ -1,7 +1,9 @@
 import type { RunResult, StepResult } from "../workflow/engine.ts";
 import type { Step, Workflow } from "../workflow/schema.ts";
+import type { LiveStatus } from "./debug/live-run.ts";
 
-export type NodeStatus = StepResult["status"];
+/** グラフのノードの状態。実行の途中は pending（まだ）・running・waiting（wait の途中）も出す */
+export type NodeStatus = LiveStatus | "pending";
 
 /** loop の中の 1 ステップの状態。どこかの要素で失敗していれば failed、どこかで動いていれば succeeded */
 function innerStatus(iterations: StepResult["iterations"], id: string): NodeStatus | undefined {

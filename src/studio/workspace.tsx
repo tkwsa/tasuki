@@ -5,6 +5,7 @@ import { variablesAt } from "./edit/variables.ts";
 import type { EditorCommands } from "./editor-actions.ts";
 import { TopPanes } from "./top-panes.tsx";
 import { useGuiEdit } from "./use-gui-edit.ts";
+import { usePins } from "./use-pins.ts";
 import { useViewMode } from "./use-view-mode.ts";
 import { useWorkspace, type WorkspaceProps } from "./use-workspace.ts";
 import { WorkspaceBar } from "./workspace-bar.tsx";
@@ -19,6 +20,8 @@ export function Workspace(props: Props) {
   const gui = useGuiEdit({ source: ws.draft.source, workflow, readOnly, edit: ws.edit });
   const view = useViewMode();
   const commands = useRef<EditorCommands | null>(null);
+  const pins = usePins(id);
+  const debug = { workflow, run: ws.run, pins, busy: ws.busy, onRun: ws.testRun };
   const variables = useMemo(
     function listVariables() {
       const base = ws.draft.lastValid;
@@ -41,7 +44,9 @@ export function Workspace(props: Props) {
         onMode={view.setMode}
         commands={commands}
         onSave={ws.save}
-        onTestRun={ws.testRun}
+        onTestRun={function testRun() {
+          ws.testRun({ pins: pins.pins });
+        }}
       />
       <Group orientation="vertical" className="workspace-body">
         <Panel defaultSize="66%" minSize="20%">
@@ -54,6 +59,7 @@ export function Workspace(props: Props) {
             variables={variables}
             commands={commands}
             panels={view.panels}
+            debug={debug}
             onSelect={function select(path) {
               gui.select(path);
               // グラフだけを見ているときは、隠れたエディタへカーソルを奪わない
@@ -74,11 +80,9 @@ export function Workspace(props: Props) {
             onPayload={ws.setPayload}
             note={props.testRunNote}
             run={ws.run}
+            live={ws.live}
             runs={ws.runs}
-            onOpenRun={function openRun(run) {
-              ws.setRun(run);
-              ws.setTab("result");
-            }}
+            onOpenRun={ws.openRun}
           />
         </Panel>
       </Group>

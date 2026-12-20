@@ -2,9 +2,8 @@ import {
   dryRunSlack,
   dryRunSleep,
   type EngineDeps,
-  type RunMode,
+  type RunOptions,
   type RunResult,
-  type RunSource,
   runWorkflow,
 } from "./engine.ts";
 import type { RunHistory } from "./history.ts";
@@ -13,7 +12,7 @@ import type { JsonObject, Workflow } from "./schema.ts";
 export type Runner = (
   workflow: Workflow,
   trigger: JsonObject,
-  options: { mode: RunMode; source: RunSource },
+  options: RunOptions,
 ) => Promise<RunResult>;
 
 /**

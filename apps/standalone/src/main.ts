@@ -2,7 +2,7 @@
 import { serve } from "@hono/node-server";
 import { booleanEnv, onShutdown, SHUTDOWN_GRACE_MS, WORKFLOWS_DIR } from "@tasuki/core/env.ts";
 import { createJobHandler } from "@tasuki/core/jobs/handle-job.ts";
-import { RunHistory } from "@tasuki/core/workflow/history.ts";
+import { runHistoryFromEnv } from "@tasuki/core/workflow/history-sqlite.ts";
 import { openWorkflowStore } from "@tasuki/core/workflow/store-fs.ts";
 import { createGateway, type Gateway } from "@tasuki/gateway/gateway.ts";
 import { queueFromEnv } from "@tasuki/gateway/queue/queue.ts";
@@ -11,7 +11,7 @@ import { allowedHosts, HOST, PORT } from "@tasuki/studio/server/env.ts";
 import { createWorkerRuntime } from "@tasuki/worker/runtime.ts";
 
 const store = await openWorkflowStore();
-const history = new RunHistory();
+const history = runHistoryFromEnv(process.env);
 
 // 受け口が積んだ Job も、画面のテスト実行も、同じ runtime で動かす（停止のときにまとめて待てる）。
 // Slack に投稿する口は gateway が持ち、つながったかどうかは後で決まるので、投稿のたびに引く

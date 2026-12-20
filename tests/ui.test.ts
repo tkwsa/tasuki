@@ -6,7 +6,7 @@ import { beforeEach, describe, it } from "node:test";
 import type { Hono } from "hono";
 import { createUiApp } from "../apps/studio/src/server/app.ts";
 import type { RunResult } from "../packages/core/src/workflow/engine.ts";
-import { RunHistory } from "../packages/core/src/workflow/history.ts";
+import { MemoryRunHistory } from "../packages/core/src/workflow/history.ts";
 import { createRunner } from "../packages/core/src/workflow/runner.ts";
 import { WorkflowStore } from "../packages/core/src/workflow/store.ts";
 import { directoryFiles } from "../packages/core/src/workflow/store-fs.ts";
@@ -35,7 +35,7 @@ const send = (app: Hono, method: string, path: string, body: object, origin = OR
 const setup = async (readOnly = false) => {
   const dir = await mkdtemp(join(tmpdir(), "tasuki-ui-"));
   await writeFile(join(dir, "hello.yaml"), hello);
-  const history = new RunHistory();
+  const history = new MemoryRunHistory();
   const deps = fakeDeps();
   const app = createUiApp({
     store: new WorkflowStore(directoryFiles(dir)),
@@ -142,7 +142,7 @@ describe("Studio の API", () => {
 
   it("トリガー入力が null ならサンプル入力で、オブジェクトでなければエラー", async () => {
     await send(ctx.app, "POST", "/api/test", { id: "hello", source: hello, payload: null });
-    assert.equal(ctx.history.list()[0]?.trigger.channel, "C0123456789");
+    assert.equal((await ctx.history.list())[0]?.trigger.channel, "C0123456789");
     const bad = await send(ctx.app, "POST", "/api/test", { source: hello, payload: [1] });
     assert.equal(bad.status, 422);
   });

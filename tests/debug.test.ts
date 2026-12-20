@@ -10,7 +10,7 @@ import {
   type RunResult,
   runWorkflow,
 } from "../packages/core/src/workflow/engine.ts";
-import { RunHistory } from "../packages/core/src/workflow/history.ts";
+import { MemoryRunHistory } from "../packages/core/src/workflow/history.ts";
 import { createRunner } from "../packages/core/src/workflow/runner.ts";
 import { WorkflowStore } from "../packages/core/src/workflow/store.ts";
 import { directoryFiles } from "../packages/core/src/workflow/store-fs.ts";
@@ -172,7 +172,7 @@ describe("テスト実行の API", () => {
   const setup = async () => {
     const dir = await mkdtemp(join(tmpdir(), "tasuki-debug-"));
     await writeFile(join(dir, "debug.yaml"), source);
-    const history = new RunHistory();
+    const history = new MemoryRunHistory();
     return createUiApp({
       store: new WorkflowStore(directoryFiles(dir)),
       history,
@@ -203,7 +203,7 @@ describe("テスト実行の API", () => {
     const dir = await mkdtemp(join(tmpdir(), "tasuki-debug-"));
     const app = createUiApp({
       store: new WorkflowStore(directoryFiles(dir)),
-      history: new RunHistory(),
+      history: new MemoryRunHistory(),
       run: async () => {
         throw new Error("boom");
       },

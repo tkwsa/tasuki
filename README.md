@@ -207,7 +207,7 @@ The UI (Studio) is split into panes that can be resized and collapsed.
 - Testing and debugging: select a step in the graph to get "Test this step" (runs up to that step, using the last run's outputs for the steps before it) and "Run until here" in the form on the far right. Write JSON under "Pinned output", or press "Pin the last run's output", and test runs use that value as the step's output instead of running it (write an external API's result by hand to mock it, or pin an LLM's reply and fix only the later steps). Pinned outputs are saved only in the browser and are never used in live runs
 - Run progress: during a test run, each step's state (pending, running, waiting, succeeded, failed, skipped) streams into the graph, and the running step glows. `llm` replies appear as they are generated, with the elapsed time and (once done) the token counts
 
-Run history keeps only the last 50 runs in memory, so it is lost on restart.
+Run history is saved to SQLite (`.tasuki/runs.sqlite`, change it with `RUNS_DB`), so it survives restarts. The UI lists the last 50 runs, and only the last 1,000 are kept. `RUNS_DB=memory` keeps it in memory only. On Cloud Run the file system lives in memory, so `RUNS_DB=memory` is usually the better choice for a separately deployed Worker
 
 Edits made to the YAML directly in an editor take effect immediately for Slack and the UI. Only the scheduled run registrations are updated when saving from the UI, so restart after editing files directly.
 
@@ -249,13 +249,14 @@ Every receiver acknowledges only after the job is queued. Set `QUEUE=cloud-tasks
 - Queued runs don't wait for each other. A schedule that fires every minute for a workflow that takes five minutes runs five at once
 - To run schedules with Cloud Scheduler, set `EXTERNAL_SCHEDULER=true` on the Gateway and have Cloud Scheduler send `POST /jobs` to the Worker with the `x-tasuki-token` header and a body such as `{"workflowId":"daily-report","source":"schedule","trigger":{"channel":"C0123456789"}}`
 
-|             | Local                                | Production (example)                                                         |
-| ----------- | ------------------------------------ | ---------------------------------------------------------------------------- |
-| Slack       | Socket Mode                          | HTTP (`SLACK_MODE=http`)                                                     |
-| Queue       | In the same process (`QUEUE=memory`) | Cloud Tasks                                                                  |
-| Schedules   | croner inside the process            | Cloud Scheduler → Worker (`EXTERNAL_SCHEDULER=true`)                         |
-| Secrets     | `.env`                               | Secret Manager, passed as environment variables                              |
-| Definitions | `workflows/`                         | `workflows/` baked into the image (every service reads the same definitions) |
+|             | Local                                | Production (example)                                                                                                                                          |
+| ----------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Slack       | Socket Mode                          | HTTP (`SLACK_MODE=http`)                                                                                                                                      |
+| Queue       | In the same process (`QUEUE=memory`) | Cloud Tasks                                                                                                                                                   |
+| Schedules   | croner inside the process            | Cloud Scheduler → Worker (`EXTERNAL_SCHEDULER=true`)                                                                                                          |
+| Secrets     | `.env`                               | Secret Manager, passed as environment variables                                                                                                               |
+| Definitions | `workflows/`                         | `workflows/` baked into the image (every service reads the same definitions)                                                                                  |
+| Run history | SQLite file (`RUNS_DB`)              | Each Worker writes to its own SQLite file, so the UI doesn't show runs from a separately deployed Worker. A shared store (Cloud SQL and so on) is future work |
 
 ## Development
 

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { runWorkflow } from "../packages/core/src/workflow/engine.ts";
-import { RunHistory } from "../packages/core/src/workflow/history.ts";
+import { MemoryRunHistory } from "../packages/core/src/workflow/history.ts";
 import { createRunner } from "../packages/core/src/workflow/runner.ts";
 import { parseWorkflow, type Workflow } from "../packages/core/src/workflow/schema.ts";
 import { fakeDeps } from "./helpers.ts";
@@ -138,7 +138,7 @@ ${Array.from(
       notify.replace("{{ steps.first.text }}", "-"),
     );
     const deps = fakeDeps();
-    const run = await createRunner(deps, new RunHistory())(
+    const run = await createRunner(deps, new MemoryRunHistory())(
       workflow,
       {},
       { mode: "test", source: "ui" },

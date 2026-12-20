@@ -3,7 +3,7 @@ import { serve } from "@hono/node-server";
 import { onShutdown, portEnv, SHUTDOWN_GRACE_MS, WORKFLOWS_DIR } from "@tasuki/core/env.ts";
 import { createJobHandler } from "@tasuki/core/jobs/handle-job.ts";
 import { workerTokenFromEnv } from "@tasuki/core/jobs/job.ts";
-import { RunHistory } from "@tasuki/core/workflow/history.ts";
+import { runHistoryFromEnv } from "@tasuki/core/workflow/history-sqlite.ts";
 import { openWorkflowStore } from "@tasuki/core/workflow/store-fs.ts";
 import { createWorkerApp } from "./app.ts";
 import { createWorkerRuntime } from "./runtime.ts";
@@ -16,7 +16,7 @@ const token = workerTokenFromEnv(process.env);
 const store = await openWorkflowStore();
 const botToken = process.env.SLACK_BOT_TOKEN ?? "";
 const poster = botToken === "" ? null : slackPoster(botToken, fetch);
-const runtime = createWorkerRuntime(store, new RunHistory(), function slack() {
+const runtime = createWorkerRuntime(store, runHistoryFromEnv(process.env), function slack() {
   return poster;
 });
 const app = createWorkerApp(createJobHandler({ store, run: runtime.run, fetch }), token);

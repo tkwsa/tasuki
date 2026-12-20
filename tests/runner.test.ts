@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { RunHistory } from "../packages/core/src/workflow/history.ts";
+import { MemoryRunHistory } from "../packages/core/src/workflow/history.ts";
 import { createRunner } from "../packages/core/src/workflow/runner.ts";
 import { fakeDeps, load } from "./helpers.ts";
 
@@ -22,7 +22,7 @@ const steps = `  - id: read
 describe("テスト実行の http", () => {
   it("GET と sendInTest のステップだけ送り、ほかは送らずに dry-run と残す", async () => {
     const deps = fakeDeps();
-    const run = await createRunner(deps, new RunHistory())(
+    const run = await createRunner(deps, new MemoryRunHistory())(
       load(steps),
       {},
       { mode: "test", source: "ui" },
@@ -60,7 +60,7 @@ describe("テスト実行の http", () => {
       ...fakeDeps(),
       workflows: async (id: string) => (id === "callee" ? callee : null),
     };
-    const run = await createRunner(deps, new RunHistory())(
+    const run = await createRunner(deps, new MemoryRunHistory())(
       workflow,
       { items: [1, 2] },
       { mode: "test", source: "ui" },
@@ -71,7 +71,27 @@ describe("テスト実行の http", () => {
 
   it("本番では全部送る", async () => {
     const deps = fakeDeps();
-    await createRunner(deps, new RunHistory())(load(steps), {}, { mode: "live", source: "slack" });
+    await createRunner(deps, new MemoryRunHistory())(
+      load(steps),
+      {},
+      { mode: "live", source: "slack" },
+    );
     assert.equal(deps.requests.length, 3);
+  });
+
+  it("実行履歴を残せなくても、実行の結果は返す", async () => {
+    const broken = {
+      add: async () => {
+        throw new Error("disk full");
+      },
+      list: async () => [],
+      get: async () => undefined,
+    };
+    const run = await createRunner(fakeDeps(), broken)(
+      load(steps),
+      {},
+      { mode: "live", source: "slack" },
+    );
+    assert.ok(run.id);
   });
 });

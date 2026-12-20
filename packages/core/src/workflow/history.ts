@@ -1,20 +1,30 @@
 import type { RunResult } from "./engine.ts";
 
-/** 直近の実行結果をメモリに持つ。プロセスを止めると消える */
-export class RunHistory {
+/** 実行結果の置き場所。保存先を差し替えられるよう、どれも非同期にする */
+export type RunHistory = {
+  add: (run: RunResult) => Promise<void>;
+  /** 新しい順 */
+  list: (workflowId?: string) => Promise<RunResult[]>;
+  get: (runId: string) => Promise<RunResult | undefined>;
+};
+
+/** 一覧で返す件数 */
+export const LIST_LIMIT = 50;
+
+/** 直近の実行結果をメモリに持つ（デモとテスト）。プロセスを止めると消える */
+export class MemoryRunHistory implements RunHistory {
   readonly #limit: number;
   #runs: RunResult[] = [];
 
-  constructor(limit = 50) {
+  constructor(limit = LIST_LIMIT) {
     this.#limit = limit;
   }
 
-  add(run: RunResult): void {
+  async add(run: RunResult): Promise<void> {
     this.#runs = [run, ...this.#runs].slice(0, this.#limit);
   }
 
-  /** 新しい順 */
-  list(workflowId?: string): RunResult[] {
+  async list(workflowId?: string): Promise<RunResult[]> {
     return workflowId === undefined
       ? this.#runs
       : this.#runs.filter(function (run) {
@@ -22,7 +32,7 @@ export class RunHistory {
         });
   }
 
-  get(runId: string): RunResult | undefined {
+  async get(runId: string): Promise<RunResult | undefined> {
     return this.#runs.find(function (run) {
       return run.id === runId;
     });

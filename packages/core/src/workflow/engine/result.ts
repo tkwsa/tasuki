@@ -1,7 +1,7 @@
 import type { JsonObject, JsonValue, StepType } from "../schema.ts";
 
 export type RunMode = "live" | "test";
-export type RunSource = "slack" | "schedule" | "ui";
+export type RunSource = "slack" | "schedule" | "webhook" | "ui";
 export type StepStatus = "succeeded" | "failed" | "skipped";
 
 /** skipped になった理由。画面はこれを各言語の文に直す */

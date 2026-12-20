@@ -1,3 +1,5 @@
+import { createJobHandler } from "@tasuki/core/jobs/handle-job.ts";
+import { memoryQueue } from "@tasuki/core/jobs/memory-queue.ts";
 import { dryRunSlack, dryRunSleep, type EngineDeps } from "@tasuki/core/workflow/engine.ts";
 import { RunHistory } from "@tasuki/core/workflow/history.ts";
 import { createRunner } from "@tasuki/core/workflow/runner.ts";
@@ -30,7 +32,7 @@ export async function createDemoApp(
   };
   const run = createRunner(deps, history);
   // 定期実行の次回時刻を画面に出すために登録する。時刻が来ても投稿は作り物のまま
-  const scheduler = new Scheduler(run);
+  const scheduler = new Scheduler(memoryQueue(createJobHandler({ store, run, fetch: demoFetch })));
   await scheduleFromStore(scheduler, store);
   const api = createStudioApi({
     store,

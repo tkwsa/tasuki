@@ -45,10 +45,31 @@ Socket Mode は Slack と常につながっているので、プロセスを動�
 
 - リクエストの署名は Bolt が検証する。コマンドとイベントは先に応答（ack）してからワークフローを動かすので、インスタンスが動いている間は Slack の 3 秒の制限に収まる。0 台から起動するときは起動に 3 秒を超えることがあり、スラッシュコマンドは Slack にタイムアウトと表示される（ワークフロー自体は後で動く）
 - `SLACK_PORT` は画面の `PORT` と別にする（同じなら起動を止める）。HTTP では受け口を開けなかったら起動を止める。Cloud Run のように `PORT` を基盤が決める環境では、コンテナのポートを `SLACK_PORT` に合わせ、画面の `PORT` は別の値にする
-- 応答の後もワークフローは動き続ける。応答を返すと CPU を絞る環境では、リクエストの処理中以外も CPU を割り当てる設定にする（Cloud Run なら「CPU を常に割り当てる」）。そうしないと長いワークフローが途中で止まる
+- 既定の `QUEUE=memory` では、応答の後もワークフローは動き続ける。応答を返すと CPU を絞る環境では、リクエストの処理中以外も CPU を割り当てる設定にする（Cloud Run なら「CPU を常に割り当てる」）。そうしないと長いワークフローが途中で止まる。`QUEUE=cloud-tasks` なら Worker がリクエストの中で動かすので要らない
 - 停止の合図（SIGTERM）を受けると、実行中のワークフローを 8 秒まで待ってから終わる。それより長いものは途中で切れる
 - 画面（`PORT` / `HOST`）は別のポートのままで、認証が無いので公開しない
 - 定期実行（`schedule` トリガー）はプロセスの中の時計で動くので、インスタンスが 0 台の間は動かない。定期実行を使うなら最小インスタンス数を 1 にするか、Socket Mode で動かす
+
+### Webhook（GitHub）で受ける
+
+`webhook` トリガーのワークフローは、外のサービスからの配信で動く。今は GitHub だけ。
+
+```yaml
+trigger:
+  type: webhook
+  provider: github
+  events: [push, issues.opened] # 省略すると全部のイベントで動く
+  secretEnv: WF_GITHUB_SECRET # Webhook の secret を入れた環境変数
+```
+
+1. `WEBHOOK_PORT`（と `WEBHOOK_HOST`、既定は 127.0.0.1）を設定すると受け口が開く。配信先は `/webhooks/<ワークフローの id>`
+2. GitHub のリポジトリの設定で、その URL・content type `application/json`・`WF_GITHUB_SECRET` と同じ secret で Webhook を足す
+
+- `X-Hub-Signature-256` が合わない配信は 401 で断る。secret の環境変数が無いワークフローは動かさない（503）
+- `ping` と `events` に無いイベントは、何も動かさずに 202 を返す。`events` にはイベント名（`issues`）か、イベントと action（`issues.opened`）を書く
+- 512 KB を超える本文は断る（payload を Job に載せて積むので、Cloud Tasks のタスクの上限 1 MB に収める）。`WEBHOOK_PORT` は画面の `PORT` とも `SLACK_PORT` とも別にする
+- secret は `WF_` の環境変数に置くので、どのワークフローのテンプレートからも `{{ env.WF_... }}` で読める。ワークフローを書くのは信頼できる人だけにする
+- `X-GitHub-Delivery` で重複を落とさないので、手で再配信するともう一度動く
 
 ### 紹介ページとデモ
 
@@ -84,12 +105,13 @@ steps:
 
 ### トリガー
 
-| type       | 項目                                       | 起動するとき                                             | テンプレートで使える値                                                                       |
-| ---------- | ------------------------------------------ | -------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `command`  | `command`                                  | スラッシュコマンド                                       | `trigger.user` `trigger.channel` `trigger.command` `trigger.text`                            |
-| `message`  | `pattern`（正規表現） `bots`（既定 false） | 本文が pattern に当たるメッセージ                        | `trigger.user` `trigger.channel` `trigger.text` `trigger.ts`（bot の投稿なら `trigger.bot`） |
-| `mention`  | `pattern`（省略可） `bots`（既定 false）   | App へのメンション（本文は先頭のメンションを外したもの） | 同上                                                                                         |
-| `schedule` | `cron` `channel` `timezone`（省略可）      | cron の時刻                                              | `trigger.channel` `trigger.firedAt`                                                          |
+| type       | 項目                                                 | 起動するとき                                              | テンプレートで使える値                                                                       |
+| ---------- | ---------------------------------------------------- | --------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `command`  | `command`                                            | スラッシュコマンド                                        | `trigger.user` `trigger.channel` `trigger.command` `trigger.text`                            |
+| `message`  | `pattern`（正規表現） `bots`（既定 false）           | 本文が pattern に当たるメッセージ                         | `trigger.user` `trigger.channel` `trigger.text` `trigger.ts`（bot の投稿なら `trigger.bot`） |
+| `mention`  | `pattern`（省略可） `bots`（既定 false）             | App へのメンション（本文は先頭のメンションを外したもの）  | 同上                                                                                         |
+| `schedule` | `cron` `channel` `timezone`（省略可）                | cron の時刻                                               | `trigger.channel` `trigger.firedAt`                                                          |
+| `webhook`  | `provider`（`github`）`secretEnv` `events`（省略可） | 署名の合う配信が `/webhooks/<ワークフローの id>` に届いた | `trigger.provider` `trigger.event` `trigger.action` `trigger.delivery` `trigger.payload`     |
 
 ### ステップ
 
@@ -198,6 +220,43 @@ YAML をエディタで直接書き換えても、Slack からの起動と画面
 - 読み取り専用でも認証は無く、外に出す前提ではない。テスト実行では保存されている定義の `http`（GET と `sendInTest: true` のもの）と `llm` が実際に動き、トリガー入力がそこに展開される。読み取り専用にしても、他の端末から開けるようにはしないこと
 - 画面から保存しないので、定期実行の登録はリポジトリの変更を取り込んだあと再起動するまで変わらない
 
+## 部品ごとに分けて動かす
+
+`pnpm dev` / `pnpm start` は全部を 1 プロセスで動かす。本番では部品ごとに別のサービスにできる。
+
+| 部品    | 入口                          | すること                                                                                                                                 |
+| ------- | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| Gateway | `apps/gateway/src/main.ts`    | Slack のイベント・定期実行・Webhook を受け、それぞれを Job（どのワークフローを、どの入力で）にしてキューに積む。ワークフローは動かさない |
+| Worker  | `apps/worker/src/main.ts`     | `POST /jobs` で Job を受け、そのとき保存されている定義で動かす                                                                           |
+| Studio  | （今は 1 プロセス版の中だけ） | 画面とテスト実行                                                                                                                         |
+
+どの受け口も、Job を積み終えてから応答する。`QUEUE=cloud-tasks` で Cloud Tasks を使い、既定の `memory` は同じプロセスの中で動かす。
+
+| 環境変数                      | 使うもの              | 意味                                                                                                    |
+| ----------------------------- | --------------------- | ------------------------------------------------------------------------------------------------------- |
+| `QUEUE`                       | Gateway・1 プロセス版 | `memory`（既定）か `cloud-tasks`。Gateway だけで動かすときは `cloud-tasks` にする                       |
+| `CLOUD_TASKS_QUEUE`           | Gateway               | `projects/<project>/locations/<location>/queues/<queue>`                                                |
+| `WORKER_URL`                  | Gateway               | Worker の `https://.../jobs`                                                                            |
+| `WORKER_TOKEN`                | Gateway・Worker       | 32 文字以上の合言葉。`x-tasuki-token` で送る。Worker はこれが無いと起動しない                           |
+| `CLOUD_TASKS_SERVICE_ACCOUNT` | Gateway               | 設定すると、この service account の OIDC トークンをタスクに付ける（Worker 側の Cloud Run の認証を通す） |
+| `EXTERNAL_SCHEDULER`          | Gateway・1 プロセス版 | `true` でプロセスの中の cron を止める（定期実行を Cloud Scheduler から起こすとき）                      |
+
+- Gateway は Cloud Tasks のアクセストークンをメタデータサーバーから取るので、GCP（Cloud Run など）の上で動かす
+- Worker はワークフローが失敗しても 200 を返す。失敗は実行の結果で、送り直すと副作用が重なるため。キューの最大試行回数はそれを踏まえて決める。Cloud Tasks は Worker の応答を dispatch deadline（既定 10 分）まで待つので、長い `wait` を使うならそれより長くする
+- スラッシュコマンドの失敗は、Worker がコマンドの `response_url` に返す
+- Worker は `PORT`（既定 3200）と `HOST`（既定 127.0.0.1）で待ち受ける。Cloud Run では `HOST=0.0.0.0` にする
+- Cloud Run は 1 サービスに 1 ポートしか通さない。Slack の HTTP と Webhook は別のポートで待ち受けるので、Cloud Run では Webhook の受け口を別の Gateway のサービスにする（Slack の環境変数なし、`WEBHOOK_PORT` をコンテナのポート、`WEBHOOK_HOST=0.0.0.0`）
+- 積んだ実行どうしは互いを待たない。5 分かかるワークフローを毎分の定期実行にすると、5 本が同時に動く
+- 定期実行を Cloud Scheduler で起こすなら、Gateway に `EXTERNAL_SCHEDULER=true` を設定し、Cloud Scheduler から Worker に `x-tasuki-token` ヘッダーと `{"workflowId":"daily-report","source":"schedule","trigger":{"channel":"C0123456789"}}` のような本文で `POST /jobs` を送る
+
+|          | ローカル                           | 本番（例）                                                    |
+| -------- | ---------------------------------- | ------------------------------------------------------------- |
+| Slack    | Socket Mode                        | HTTP（`SLACK_MODE=http`）                                     |
+| キュー   | 同じプロセスの中（`QUEUE=memory`） | Cloud Tasks                                                   |
+| 定期実行 | プロセスの中の croner              | Cloud Scheduler → Worker（`EXTERNAL_SCHEDULER=true`）         |
+| 秘密の値 | `.env`                             | Secret Manager から環境変数で渡す                             |
+| 定義     | `workflows/`                       | イメージに入れた `workflows/`（どのサービスも同じ定義を読む） |
+
 ## 開発
 
 ```sh
@@ -209,13 +268,14 @@ pnpm dev:studio  # 画面のファイルが変わるたびに studio-dist/ へ�
 
 サーバーは Hono（`/api` 以下の JSON の API）、画面は `apps/studio/src/web/` の React（エディタは CodeMirror、グラフは React Flow）で、`pnpm build:studio` が `studio-dist/` にまとめる。`pnpm dev` は先にこれを書き出す。`pnpm start` は書き出し済みの `studio-dist/` を配るだけ（本番のイメージに esbuild を入れなくていいように）なので、デプロイの前に `pnpm build:studio` を通す。ブラウザのデモは、同じ画面をページの中で動く API につないでいる。
 
-リポジトリは pnpm の workspace で、部品ごとに分けてデプロイできるように分けてある。今のところ `pnpm dev` / `pnpm start` で全部を 1 プロセスで動かす。
+リポジトリは pnpm の workspace で、部品ごとのパッケージに分けてある（分けて動かすときは「部品ごとに分けて動かす」を参照）。
 
-| パッケージ        | 中身                                                             |
-| ----------------- | ---------------------------------------------------------------- |
-| `packages/core`   | ワークフローの定義（スキーマ）・エンジン・定義の保存先・実行履歴 |
-| `packages/llm`    | `llm` ステップから呼ぶ Claude API の client と同時実行の上限     |
-| `apps/gateway`    | Slack のイベントと定期実行を受けて、当たったワークフローを動かす |
-| `apps/studio`     | 画面。JSON の API（`src/server/`）と React の画面（`src/web/`）  |
-| `apps/site`       | 紹介ページと、ブラウザだけで動くデモ                             |
-| `apps/standalone` | Slack の受け口・画面・エンジンを 1 プロセスで動かす              |
+| パッケージ        | 中身                                                                           |
+| ----------------- | ------------------------------------------------------------------------------ |
+| `packages/core`   | ワークフローの定義（スキーマ）・エンジン・定義の保存先・実行履歴・Job のキュー |
+| `packages/llm`    | `llm` ステップから呼ぶ Claude API の client と同時実行の上限                   |
+| `apps/gateway`    | Slack・定期実行・Webhook を受けて Job をキューに積む                           |
+| `apps/studio`     | 画面。JSON の API（`src/server/`）と React の画面（`src/web/`）                |
+| `apps/worker`     | キューから届いた Job を受けて、ワークフローを動かす                            |
+| `apps/site`       | 紹介ページと、ブラウザだけで動くデモ                                           |
+| `apps/standalone` | Gateway・Studio・Worker を 1 プロセスで動かす                                  |

@@ -42,3 +42,48 @@ export function workflowEnv(env: NodeJS.ProcessEnv): Record<string, string> {
     }),
   );
 }
+
+/** ポート番号の環境変数。未設定なら fallback、ポート番号でなければ起動を止める */
+export function portEnv(name: string, fallback: number): number;
+export function portEnv(name: string): number | undefined;
+export function portEnv(name: string, fallback?: number): number | undefined {
+  const value = positiveIntEnv(name) ?? fallback;
+  if (value !== undefined && value > 65_535) {
+    throw new Error(`${name} はポート番号にする（${value}）`);
+  }
+  return value;
+}
+
+/** 開くポートが重なっていないか。重なれば起動を止める（片方の受け口が開かないまま動かさない） */
+export function assertDistinctPorts(ports: Record<string, number | undefined>): void {
+  const seen = new Map<number, string>();
+  for (const [name, port] of Object.entries(ports)) {
+    if (port === undefined) {
+      continue;
+    }
+    const other = seen.get(port);
+    if (other !== undefined) {
+      throw new Error(`${name}（${port}）は ${other} と別のポートにする`);
+    }
+    seen.set(port, name);
+  }
+}
+
+/** 停止の合図で stop を呼んで終わる。stop が猶予を過ぎても終わらなければ打ち切る */
+export function onShutdown(stop: () => Promise<void>): void {
+  async function shutdown(): Promise<void> {
+    const timer = setTimeout(function giveUp() {
+      process.exit(1);
+    }, SHUTDOWN_GRACE_MS + 1000);
+    try {
+      await stop();
+    } catch (error) {
+      console.error("[shutdown] 止める途中で失敗した:", error);
+    } finally {
+      clearTimeout(timer);
+    }
+    process.exit(0);
+  }
+  process.on("SIGINT", shutdown);
+  process.on("SIGTERM", shutdown);
+}

@@ -12,6 +12,8 @@ export function describeTrigger(t: Messages, trigger: Trigger): string {
       return t.mention(trigger.pattern);
     case "schedule":
       return t.schedule(trigger.cron, trigger.timezone);
+    case "webhook":
+      return t.webhook(trigger.provider, trigger.events);
   }
 }
 
@@ -23,6 +25,8 @@ export function triggerFields(trigger: Trigger): Field[] {
     case "message":
     case "mention":
       return opt("bots", trigger.bots ? "true" : undefined);
+    case "webhook":
+      return [["secretEnv", trigger.secretEnv]];
     case "command":
       return [];
   }

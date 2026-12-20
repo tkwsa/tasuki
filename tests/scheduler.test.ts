@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { Scheduler } from "../apps/gateway/src/scheduler.ts";
-import type { RunResult } from "../packages/core/src/workflow/engine.ts";
 import type { Workflow } from "../packages/core/src/workflow/schema.ts";
 
 const step = { id: "s", type: "template", text: "x" } as const;
@@ -17,7 +16,7 @@ const workflows: Workflow[] = [
 
 describe("Scheduler", () => {
   it("schedule トリガーだけを登録し、登録し直せる", () => {
-    const scheduler = new Scheduler(async () => ({}) as RunResult);
+    const scheduler = new Scheduler({ enqueue: async () => {} });
     scheduler.reload(workflows);
     const jobs = scheduler.jobs();
     assert.deepEqual(

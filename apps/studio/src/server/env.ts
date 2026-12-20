@@ -1,5 +1,7 @@
+import { portEnv } from "@tasuki/core/env.ts";
+
 // 画面の待ち受け先
-export const PORT = Number(process.env.PORT ?? "3000");
+export const PORT = portEnv("PORT", 3000);
 // 画面に認証が無いので、既定では手元からしか開けないようにする
 export const HOST = process.env.HOST ?? "127.0.0.1";
 

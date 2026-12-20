@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { slackConfigFromEnv } from "../apps/gateway/src/slack/config.ts";
 import { isDuplicateDelivery } from "../apps/gateway/src/slack/match.ts";
+import { assertDistinctPorts } from "../packages/core/src/env.ts";
 
 describe("slackConfigFromEnv", () => {
   it("既定は Socket Mode で、足りない環境変数の名前を返す", () => {
@@ -27,15 +28,22 @@ describe("slackConfigFromEnv", () => {
     });
   });
 
-  it("つなぎ方やポートの書き間違い、画面とのポートの衝突は起動を止める", () => {
+  it("つなぎ方やポートの書き間違いは起動を止める", () => {
     const env = { SLACK_MODE: "http", SLACK_BOT_TOKEN: "x", SLACK_SIGNING_SECRET: "s" };
     assert.throws(() => slackConfigFromEnv({ SLACK_MODE: "https" }), /socket か http/);
     assert.throws(() => slackConfigFromEnv({ ...env, SLACK_PORT: "abc" }), /ポート番号/);
-    assert.throws(() => slackConfigFromEnv({ ...env, SLACK_PORT: "3000" }), /PORT と別/);
+  });
+
+  it("同じプロセスで開くポート（画面・Slack・Webhook）が重なれば起動を止める", () => {
     assert.throws(
-      () => slackConfigFromEnv({ ...env, SLACK_PORT: "8080", PORT: "8080" }),
-      /PORT と別/,
+      () => assertDistinctPorts({ PORT: 3000, SLACK_PORT: 3000 }),
+      /SLACK_PORT（3000）は PORT と別/,
     );
+    assert.throws(
+      () => assertDistinctPorts({ PORT: 3000, SLACK_PORT: 3001, WEBHOOK_PORT: 3001 }),
+      /WEBHOOK_PORT（3001）は SLACK_PORT と別/,
+    );
+    assertDistinctPorts({ PORT: 3000, SLACK_PORT: undefined, WEBHOOK_PORT: 3002 });
   });
 });
 

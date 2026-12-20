@@ -1,4 +1,4 @@
-import type { JsonObject, Trigger } from "./schema.ts";
+import type { JsonObject, JsonValue, Trigger } from "./schema.ts";
 
 type ScheduleTrigger = Extract<Trigger, { type: "schedule" }>;
 
@@ -10,13 +10,24 @@ export function scheduleInput(trigger: ScheduleTrigger, now: Date = new Date()):
   };
 }
 
+/** Webhook で起動したときのトリガー入力。どの provider もこの形にそろえる */
+export function webhookInput(input: {
+  provider: string;
+  event: string;
+  action: string | null;
+  delivery: string;
+  payload: JsonValue;
+}): JsonObject {
+  return { ...input };
+}
+
 const SAMPLE_USER = "U0123456789";
 const SAMPLE_CHANNEL = "C0123456789";
 const SAMPLE_BOT = "B0123456789";
 
 /**
  * 画面からテスト実行するときの、トリガーごとのサンプル入力。
- * Slack から起動したときの入力（slack/handlers.ts）と同じ形にする。
+ * 受け口から起動したときの入力（Slack は gateway の slack/handlers.ts、Webhook は webhook/github.ts）と同じ形にする。
  */
 export function sampleInput(trigger: Trigger, now: Date = new Date()): JsonObject {
   switch (trigger.type) {
@@ -34,5 +45,16 @@ export function sampleInput(trigger: Trigger, now: Date = new Date()): JsonObjec
       };
     case "schedule":
       return scheduleInput(trigger, now);
+    case "webhook": {
+      // 受けるイベントの最初の 1 つ（無ければ push）として試す
+      const [event = "push", action = null] = (trigger.events?.[0] ?? "push").split(".");
+      return webhookInput({
+        provider: trigger.provider,
+        event,
+        action,
+        delivery: "sample",
+        payload: {},
+      });
+    }
   }
 }

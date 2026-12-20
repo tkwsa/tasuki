@@ -36,6 +36,9 @@ export const ja: Messages = {
   schedule(cron, timezone) {
     return `定期実行 ${cron}${timezone === undefined ? "" : ` (${timezone})`}`;
   },
+  webhook(provider, events) {
+    return `Webhook（${provider}）${events === undefined ? "" : ` ${events.join(" / ")}`}`;
+  },
   and: " かつ ",
   or: " または ",
   triggerChannel: "（トリガーのチャンネル）",

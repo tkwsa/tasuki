@@ -209,6 +209,9 @@ importers:
 
   apps/gateway:
     dependencies:
+      '@hono/node-server':
+        specifier: ^2.1.11
+        version: 2.1.11(hono@5.0.2)
       '@slack/bolt':
         specifier: ^5.2.0
         version: 5.2.0(@types/express@5.0.6)(undici@8.14.1)
@@ -218,6 +221,9 @@ importers:
       croner:
         specifier: ^11.1.0
         version: 11.1.0
+      hono:
+        specifier: ^5.0.2
+        version: 5.0.2
 
   apps/site:
     dependencies:
@@ -258,12 +264,12 @@ importers:
       '@tasuki/gateway':
         specifier: workspace:*
         version: link:../gateway
-      '@tasuki/llm':
-        specifier: workspace:*
-        version: link:../../packages/llm
       '@tasuki/studio':
         specifier: workspace:*
         version: link:../studio
+      '@tasuki/worker':
+        specifier: workspace:*
+        version: link:../worker
 
   apps/studio:
     dependencies:
@@ -319,6 +325,21 @@ importers:
       esbuild:
         specifier: ^0.28.2
         version: 0.28.2
+
+  apps/worker:
+    dependencies:
+      '@hono/node-server':
+        specifier: ^2.1.11
+        version: 2.1.11(hono@5.0.2)
+      '@tasuki/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@tasuki/llm':
+        specifier: workspace:*
+        version: link:../../packages/llm
+      hono:
+        specifier: ^5.0.2
+        version: 5.0.2
 
   packages/core:
     dependencies:

@@ -17,6 +17,7 @@ export type Messages = EditMessages &
     message: (pattern: string) => string;
     mention: (pattern: string | undefined) => string;
     schedule: (cron: string, timezone: string | undefined) => string;
+    webhook: (provider: string, events: string[] | undefined) => string;
     and: string;
     or: string;
     triggerChannel: string;

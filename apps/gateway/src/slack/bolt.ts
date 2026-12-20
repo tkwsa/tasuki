@@ -11,7 +11,7 @@ export type BoltApp = {
 
 /**
  * socket: Socket Mode で動かす。公開 URL なしで手元から Slack につながる。
- * http: Events API で受ける。署名を Bolt が検証し、コマンドとイベントは先に ack する（3 秒以内）。
+ * http: Events API で受ける。署名を Bolt が検証し、キューに積み終えてから応答する（3 秒以内）。
  * トークンの検証は init() まで遅らせる（コンストラクタで検証すると、失敗が捕まえられずにプロセスが落ちる）
  */
 export function createBoltApp(config: SlackConfig): BoltApp {
@@ -27,6 +27,8 @@ export function createBoltApp(config: SlackConfig): BoltApp {
       : new App({
           token: config.botToken,
           signingSecret: config.signingSecret,
+          // 積み終えてから応答する（Cloud Run は応答したあと CPU を絞るので、先に応答すると積む前に止まる）
+          processBeforeResponse: true,
           deferInitialization: true,
           logLevel: LogLevel.INFO,
         });

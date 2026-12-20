@@ -78,4 +78,20 @@ describe("テスト実行の http", () => {
     );
     assert.equal(deps.requests.length, 3);
   });
+
+  it("実行履歴を残せなくても、実行の結果は返す", async () => {
+    const broken = {
+      add: async () => {
+        throw new Error("disk full");
+      },
+      list: async () => [],
+      get: async () => undefined,
+    };
+    const run = await createRunner(fakeDeps(), broken)(
+      load(steps),
+      {},
+      { mode: "live", source: "slack" },
+    );
+    assert.ok(run.id);
+  });
 });

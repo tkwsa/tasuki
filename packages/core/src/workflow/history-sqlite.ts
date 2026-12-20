@@ -6,6 +6,17 @@ import { LIST_LIMIT, type RunHistory } from "./history.ts";
 
 // これより古い実行は消す（ファイルが際限なく大きくならないように）
 const KEEP = 1000;
+// ほかのプロセスが書いている間に待つ時間（1 プロセス版と Worker が同じファイルに書くときなど）
+const BUSY_TIMEOUT_MS = 5000;
+
+/** 残した行を読む。壊れた行は読み飛ばす（1 件のせいで一覧が全部出なくならないように） */
+function parseRow(value: unknown): RunResult | undefined {
+  try {
+    return JSON.parse(String(value)) as RunResult;
+  } catch {
+    return undefined;
+  }
+}
 
 /** 実行結果を SQLite のファイルに残す。再起動しても消えない。path が ":memory:" ならメモリの中 */
 export class SqliteRunHistory implements RunHistory {
@@ -16,9 +27,10 @@ export class SqliteRunHistory implements RunHistory {
     if (path !== ":memory:") {
       mkdirSync(dirname(path), { recursive: true });
     }
-    this.#db = new DatabaseSync(path);
+    this.#db = new DatabaseSync(path, { timeout: BUSY_TIMEOUT_MS });
     this.#keep = keep;
     this.#db.exec(`
+      PRAGMA journal_mode = WAL;
       CREATE TABLE IF NOT EXISTS runs (
         seq INTEGER PRIMARY KEY AUTOINCREMENT,
         id TEXT NOT NULL UNIQUE,
@@ -30,12 +42,20 @@ export class SqliteRunHistory implements RunHistory {
   }
 
   async add(run: RunResult): Promise<void> {
-    this.#db
-      .prepare("INSERT OR REPLACE INTO runs (id, workflow_id, result) VALUES (?, ?, ?)")
-      .run(run.id, run.workflowId, JSON.stringify(run));
-    this.#db
-      .prepare("DELETE FROM runs WHERE seq <= (SELECT MAX(seq) FROM runs) - ?")
-      .run(this.#keep);
+    // 足すのと古いものを消すのを 1 つにまとめる（ほかのプロセスの追加と混ざって件数がずれないように）
+    this.#db.exec("BEGIN IMMEDIATE");
+    try {
+      this.#db
+        .prepare("INSERT OR REPLACE INTO runs (id, workflow_id, result) VALUES (?, ?, ?)")
+        .run(run.id, run.workflowId, JSON.stringify(run));
+      this.#db
+        .prepare("DELETE FROM runs WHERE seq <= (SELECT MAX(seq) FROM runs) - ?")
+        .run(this.#keep);
+      this.#db.exec("COMMIT");
+    } catch (error) {
+      this.#db.exec("ROLLBACK");
+      throw error;
+    }
   }
 
   async list(workflowId?: string): Promise<RunResult[]> {
@@ -45,14 +65,15 @@ export class SqliteRunHistory implements RunHistory {
         : this.#db
             .prepare("SELECT result FROM runs WHERE workflow_id = ? ORDER BY seq DESC LIMIT ?")
             .all(workflowId, LIST_LIMIT);
-    return rows.map(function (row) {
-      return JSON.parse(String(row.result)) as RunResult;
+    return rows.flatMap(function (row) {
+      const run = parseRow(row.result);
+      return run === undefined ? [] : [run];
     });
   }
 
   async get(runId: string): Promise<RunResult | undefined> {
     const row = this.#db.prepare("SELECT result FROM runs WHERE id = ?").get(runId);
-    return row === undefined ? undefined : (JSON.parse(String(row.result)) as RunResult);
+    return row === undefined ? undefined : parseRow(row.result);
   }
 
   close(): void {

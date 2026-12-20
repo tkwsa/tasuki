@@ -80,7 +80,10 @@ export function createRunner(deps: EngineDeps, history: RunHistory): Runner {
       options,
       options.mode === "test" ? testDeps : deps,
     );
-    await history.add(run);
+    // 残せなくても実行の結果は返す（投げると Job の失敗になり、キューが送り直して副作用が重なる）
+    await history.add(run).catch(function report(error: unknown) {
+      console.error(`[run] ${workflow.id} の実行履歴を残せなかった:`, error);
+    });
     console.info(
       `[run] ${workflow.id} ${run.mode}/${run.source} ${run.status}` +
         (run.error === undefined ? "" : ` (${run.error.stepId}: ${run.error.message})`) +

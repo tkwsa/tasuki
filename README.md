@@ -52,7 +52,7 @@ Socket Mode keeps a connection open to Slack, so the process has to keep running
 
 ### Landing page and demo
 
-`site/` holds the landing page (in English) and `src/demo/` holds a demo that runs entirely in the browser. The demo embeds `src/demo/workflows/*.yaml` (English samples) and runs the real UI and engine in the browser with the UI in English (engine error messages stay in Japanese). Slack posts, HTTP and LLM calls return simulated replies and never leave the browser. Edits are kept only in memory and are lost on reload.
+`apps/site/pages/` holds the landing page (in English) and `apps/site/src/demo/` holds a demo that runs entirely in the browser. The demo embeds `apps/site/src/demo/workflows/*.yaml` (English samples) and runs the real UI and engine in the browser with the UI in English (engine error messages stay in Japanese). Slack posts, HTTP and LLM calls return simulated replies and never leave the browser. Edits are kept only in memory and are lost on reload.
 
 ```sh
 pnpm build:site   # write to site-dist/
@@ -207,4 +207,15 @@ pnpm test
 pnpm dev:studio  # rebuild the UI into studio-dist/ whenever its files change
 ```
 
-The server is Hono (a JSON API under `/api`), and the UI is a React app in `src/studio/` (CodeMirror for the editor, React Flow for the graph), bundled into `studio-dist/` by `pnpm build:studio`. `pnpm dev` builds it first; `pnpm start` only serves what is already in `studio-dist/` (so production images don't need esbuild), so run `pnpm build:studio` before deploying. The browser demo runs the same UI against the API running inside the page.
+The server is Hono (a JSON API under `/api`), and the UI is a React app in `apps/studio/src/web/` (CodeMirror for the editor, React Flow for the graph), bundled into `studio-dist/` by `pnpm build:studio`. `pnpm dev` builds it first; `pnpm start` only serves what is already in `studio-dist/` (so production images don't need esbuild), so run `pnpm build:studio` before deploying. The browser demo runs the same UI against the API running inside the page.
+
+The repository is a pnpm workspace. Each part can be deployed on its own, and `pnpm dev` / `pnpm start` run them all in one process.
+
+| Package           | What it holds                                                                   |
+| ----------------- | ------------------------------------------------------------------------------- |
+| `packages/core`   | Workflow definitions (schema), the engine, the definition store and run history |
+| `packages/llm`    | The Claude API client for `llm` steps and the concurrency limit                 |
+| `apps/gateway`    | Receives Slack events and schedules, and starts the workflows they match        |
+| `apps/studio`     | The UI: the JSON API (`src/server/`) and the React app (`src/web/`)             |
+| `apps/site`       | The landing page and the in-browser demo                                        |
+| `apps/standalone` | Runs the gateway, the UI and the engine in one process                          |

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { lookup, render } from "../src/workflow/template.ts";
+import { lookup, render } from "../packages/core/src/workflow/template.ts";
 
 const context = {
   trigger: { user: "U1", channel: "C1" },

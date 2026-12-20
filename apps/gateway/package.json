@@ -1,0 +1,16 @@
+{
+  "name": "@tasuki/gateway",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Slack のイベントと定期実行を受けて、当たったワークフローを動かす",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    "./*": "./src/*"
+  },
+  "dependencies": {
+    "@slack/bolt": "^5.2.0",
+    "@tasuki/core": "workspace:*",
+    "croner": "^11.1.0"
+  }
+}

@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { limitConcurrency } from "../src/llm/limit.ts";
-import { evaluate } from "../src/workflow/condition.ts";
+import { evaluate } from "../packages/core/src/workflow/condition.ts";
 import {
   dryRunSleep,
   type LlmClient,
   type LlmRequest,
   runWorkflow,
-} from "../src/workflow/engine.ts";
-import { resolve } from "../src/workflow/template.ts";
+} from "../packages/core/src/workflow/engine.ts";
+import { resolve } from "../packages/core/src/workflow/template.ts";
+import { limitConcurrency } from "../packages/llm/src/limit.ts";
 import { errorsOf, fakeDeps, fakeLlm, load } from "./helpers.ts";
 
 const trigger = { user: "U1", channel: "C1", text: "hello", ts: "1.0" };

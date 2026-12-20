@@ -3,8 +3,8 @@ import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, describe, it } from "node:test";
-import { WorkflowStore } from "../src/workflow/store.ts";
-import { directoryFiles } from "../src/workflow/store-fs.ts";
+import { WorkflowStore } from "../packages/core/src/workflow/store.ts";
+import { directoryFiles } from "../packages/core/src/workflow/store-fs.ts";
 
 const source = (id: string, name = id) => `id: ${id}
 name: ${name}

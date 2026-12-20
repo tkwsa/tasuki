@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { describe, it } from "node:test";
-import { parseWorkflow } from "../src/workflow/schema.ts";
+import { parseWorkflow } from "../packages/core/src/workflow/schema.ts";
 
 const valid = `id: sample
 name: サンプル

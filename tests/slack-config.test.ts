@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { slackConfigFromEnv } from "../src/slack/config.ts";
-import { isDuplicateDelivery } from "../src/slack/match.ts";
+import { slackConfigFromEnv } from "../apps/gateway/src/slack/config.ts";
+import { isDuplicateDelivery } from "../apps/gateway/src/slack/match.ts";
 
 describe("slackConfigFromEnv", () => {
   it("既定は Socket Mode で、足りない環境変数の名前を返す", () => {

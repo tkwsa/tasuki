@@ -1,0 +1,20 @@
+{
+  "name": "@tasuki/site",
+  "version": "0.1.0",
+  "private": true,
+  "description": "紹介ページと、ブラウザだけで動くデモ",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    "./*": "./src/*"
+  },
+  "dependencies": {
+    "@tasuki/core": "workspace:*",
+    "@tasuki/gateway": "workspace:*",
+    "@tasuki/studio": "workspace:*",
+    "@xyflow/react": "^13.1.0",
+    "hono": "^5.0.2",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  }
+}

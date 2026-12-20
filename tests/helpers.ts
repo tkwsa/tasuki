@@ -4,8 +4,12 @@ import type {
   LlmRequest,
   LlmResponse,
   SlackMessage,
-} from "../src/workflow/engine.ts";
-import { type ParseResult, parseWorkflow, type Workflow } from "../src/workflow/schema.ts";
+} from "../packages/core/src/workflow/engine.ts";
+import {
+  type ParseResult,
+  parseWorkflow,
+  type Workflow,
+} from "../packages/core/src/workflow/schema.ts";
 
 export type FakeRequest = { url: string; method: string; body: string | undefined };
 

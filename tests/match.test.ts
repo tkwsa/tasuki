@@ -8,8 +8,8 @@ import {
   matchMessage,
   messageText,
   stripMention,
-} from "../src/slack/match.ts";
-import type { Workflow } from "../src/workflow/schema.ts";
+} from "../apps/gateway/src/slack/match.ts";
+import type { Workflow } from "../packages/core/src/workflow/schema.ts";
 
 const step = { id: "s", type: "template", text: "x" } as const;
 const workflows: Workflow[] = [

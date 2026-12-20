@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { dryRunSlack, runWorkflow } from "../src/workflow/engine.ts";
+import { dryRunSlack, runWorkflow } from "../packages/core/src/workflow/engine.ts";
 import { fakeDeps, loadWorkflow } from "./helpers.ts";
 
 const workflow = loadWorkflow(`id: status

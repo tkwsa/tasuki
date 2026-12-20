@@ -1,15 +1,20 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { dropIndex } from "../src/studio/drag-order.ts";
-import { fromText, toText } from "../src/studio/edit/field-value.ts";
-import { newStep, uniqueId } from "../src/studio/edit/new-step.ts";
-import { STEP_FIELDS, STEP_TYPES } from "../src/studio/edit/step-catalog.ts";
-import { stepIds, variablesAt } from "../src/studio/edit/variables.ts";
-import { rawStep, setStepField, setStepType } from "../src/studio/edit/yaml-fields.ts";
-import { duplicateStep, insertStep, moveStep, removeStep } from "../src/studio/edit/yaml-ops.ts";
-import { buildGraph } from "../src/studio/graph-model.ts";
-import { MESSAGES } from "../src/studio/messages.ts";
-import { parseWorkflow, type Workflow } from "../src/workflow/schema.ts";
+import { dropIndex } from "../apps/studio/src/web/drag-order.ts";
+import { fromText, toText } from "../apps/studio/src/web/edit/field-value.ts";
+import { newStep, uniqueId } from "../apps/studio/src/web/edit/new-step.ts";
+import { STEP_FIELDS, STEP_TYPES } from "../apps/studio/src/web/edit/step-catalog.ts";
+import { stepIds, variablesAt } from "../apps/studio/src/web/edit/variables.ts";
+import { rawStep, setStepField, setStepType } from "../apps/studio/src/web/edit/yaml-fields.ts";
+import {
+  duplicateStep,
+  insertStep,
+  moveStep,
+  removeStep,
+} from "../apps/studio/src/web/edit/yaml-ops.ts";
+import { buildGraph } from "../apps/studio/src/web/graph-model.ts";
+import { MESSAGES } from "../apps/studio/src/web/messages.ts";
+import { parseWorkflow, type Workflow } from "../packages/core/src/workflow/schema.ts";
 
 const source = `# 毎朝の通知
 id: flow

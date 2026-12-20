@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { MAX_STEPS_PER_RUN, MAX_WORKFLOW_DEPTH, runWorkflow } from "../src/workflow/engine.ts";
-import type { Workflow } from "../src/workflow/schema.ts";
+import {
+  MAX_STEPS_PER_RUN,
+  MAX_WORKFLOW_DEPTH,
+  runWorkflow,
+} from "../packages/core/src/workflow/engine.ts";
+import type { Workflow } from "../packages/core/src/workflow/schema.ts";
 import { errorsOf, fakeDeps, load } from "./helpers.ts";
 
 const trigger = { user: "U1", channel: "C1", text: "hello", ts: "1700000000.000100" };

@@ -4,12 +4,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, describe, it } from "node:test";
 import type { Hono } from "hono";
-import { createUiApp } from "../src/ui/app.ts";
-import type { RunResult } from "../src/workflow/engine.ts";
-import { RunHistory } from "../src/workflow/history.ts";
-import { createRunner } from "../src/workflow/runner.ts";
-import { WorkflowStore } from "../src/workflow/store.ts";
-import { directoryFiles } from "../src/workflow/store-fs.ts";
+import { createUiApp } from "../apps/studio/src/server/app.ts";
+import type { RunResult } from "../packages/core/src/workflow/engine.ts";
+import { RunHistory } from "../packages/core/src/workflow/history.ts";
+import { createRunner } from "../packages/core/src/workflow/runner.ts";
+import { WorkflowStore } from "../packages/core/src/workflow/store.ts";
+import { directoryFiles } from "../packages/core/src/workflow/store-fs.ts";
 import { fakeDeps } from "./helpers.ts";
 
 const ORIGIN = "http://localhost";

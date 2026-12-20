@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { runWorkflow } from "../src/workflow/engine.ts";
-import { RunHistory } from "../src/workflow/history.ts";
-import { createRunner } from "../src/workflow/runner.ts";
-import { parseWorkflow, type Workflow } from "../src/workflow/schema.ts";
+import { runWorkflow } from "../packages/core/src/workflow/engine.ts";
+import { RunHistory } from "../packages/core/src/workflow/history.ts";
+import { createRunner } from "../packages/core/src/workflow/runner.ts";
+import { parseWorkflow, type Workflow } from "../packages/core/src/workflow/schema.ts";
 import { fakeDeps } from "./helpers.ts";
 
 const live = { mode: "live", source: "slack" } as const;

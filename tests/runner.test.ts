@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { RunHistory } from "../src/workflow/history.ts";
-import { createRunner } from "../src/workflow/runner.ts";
+import { RunHistory } from "../packages/core/src/workflow/history.ts";
+import { createRunner } from "../packages/core/src/workflow/runner.ts";
 import { fakeDeps, load } from "./helpers.ts";
 
 const steps = `  - id: read

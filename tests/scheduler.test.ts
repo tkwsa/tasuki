@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { Scheduler } from "../src/scheduler.ts";
-import type { RunResult } from "../src/workflow/engine.ts";
-import type { Workflow } from "../src/workflow/schema.ts";
+import { Scheduler } from "../apps/gateway/src/scheduler.ts";
+import type { RunResult } from "../packages/core/src/workflow/engine.ts";
+import type { Workflow } from "../packages/core/src/workflow/schema.ts";
 
 const step = { id: "s", type: "template", text: "x" } as const;
 const workflows: Workflow[] = [

@@ -52,7 +52,7 @@ Socket Mode は Slack と常につながっているので、プロセスを動�
 
 ### 紹介ページとデモ
 
-`site/` に紹介ページ（英語）を、`src/demo/` にブラウザだけで動くデモを置いている。デモは `src/demo/workflows/*.yaml`（英語のサンプル）を埋め込み、画面とエンジンをそのままブラウザで英語表示で動かす（エンジンのエラー文は日本語のまま）。Slack への投稿・HTTP・LLM は作り物の返答にし、外には出ない。編集はメモリにだけ残り、再読み込みで元に戻る。
+`apps/site/pages/` に紹介ページ（英語）を、`apps/site/src/demo/` にブラウザだけで動くデモを置いている。デモは `apps/site/src/demo/workflows/*.yaml`（英語のサンプル）を埋め込み、画面とエンジンをそのままブラウザで英語表示で動かす（エンジンのエラー文は日本語のまま）。Slack への投稿・HTTP・LLM は作り物の返答にし、外には出ない。編集はメモリにだけ残り、再読み込みで元に戻る。
 
 ```sh
 pnpm build:site   # site-dist/ に書き出す
@@ -207,4 +207,15 @@ pnpm test
 pnpm dev:studio  # 画面のファイルが変わるたびに studio-dist/ へ書き出し直す
 ```
 
-サーバーは Hono（`/api` 以下の JSON の API）、画面は `src/studio/` の React（エディタは CodeMirror、グラフは React Flow）で、`pnpm build:studio` が `studio-dist/` にまとめる。`pnpm dev` は先にこれを書き出す。`pnpm start` は書き出し済みの `studio-dist/` を配るだけ（本番のイメージに esbuild を入れなくていいように）なので、デプロイの前に `pnpm build:studio` を通す。ブラウザのデモは、同じ画面をページの中で動く API につないでいる。
+サーバーは Hono（`/api` 以下の JSON の API）、画面は `apps/studio/src/web/` の React（エディタは CodeMirror、グラフは React Flow）で、`pnpm build:studio` が `studio-dist/` にまとめる。`pnpm dev` は先にこれを書き出す。`pnpm start` は書き出し済みの `studio-dist/` を配るだけ（本番のイメージに esbuild を入れなくていいように）なので、デプロイの前に `pnpm build:studio` を通す。ブラウザのデモは、同じ画面をページの中で動く API につないでいる。
+
+リポジトリは pnpm の workspace で、部品ごとに分けてデプロイできるように分けてある。今のところ `pnpm dev` / `pnpm start` で全部を 1 プロセスで動かす。
+
+| パッケージ        | 中身                                                             |
+| ----------------- | ---------------------------------------------------------------- |
+| `packages/core`   | ワークフローの定義（スキーマ）・エンジン・定義の保存先・実行履歴 |
+| `packages/llm`    | `llm` ステップから呼ぶ Claude API の client と同時実行の上限     |
+| `apps/gateway`    | Slack のイベントと定期実行を受けて、当たったワークフローを動かす |
+| `apps/studio`     | 画面。JSON の API（`src/server/`）と React の画面（`src/web/`）  |
+| `apps/site`       | 紹介ページと、ブラウザだけで動くデモ                             |
+| `apps/standalone` | Slack の受け口・画面・エンジンを 1 プロセスで動かす              |

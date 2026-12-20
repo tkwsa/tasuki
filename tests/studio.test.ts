@@ -1,14 +1,14 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { toDiagnostics } from "../src/studio/diagnostics.ts";
-import { draftReducer, initDraft } from "../src/studio/draft.ts";
-import { buildGraph } from "../src/studio/graph-model.ts";
-import { MESSAGES } from "../src/studio/messages.ts";
-import { parseRoute, routeHref } from "../src/studio/route.ts";
-import { runStatuses } from "../src/studio/run-status.ts";
-import { yamlLines } from "../src/studio/yaml-lines.ts";
-import type { RunResult, StepResult } from "../src/workflow/engine.ts";
-import { parseWorkflow, type Workflow } from "../src/workflow/schema.ts";
+import { toDiagnostics } from "../apps/studio/src/web/diagnostics.ts";
+import { draftReducer, initDraft } from "../apps/studio/src/web/draft.ts";
+import { buildGraph } from "../apps/studio/src/web/graph-model.ts";
+import { MESSAGES } from "../apps/studio/src/web/messages.ts";
+import { parseRoute, routeHref } from "../apps/studio/src/web/route.ts";
+import { runStatuses } from "../apps/studio/src/web/run-status.ts";
+import { yamlLines } from "../apps/studio/src/web/yaml-lines.ts";
+import type { RunResult, StepResult } from "../packages/core/src/workflow/engine.ts";
+import { parseWorkflow, type Workflow } from "../packages/core/src/workflow/schema.ts";
 
 const t = MESSAGES.ja;
 

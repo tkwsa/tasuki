@@ -1,0 +1,18 @@
+{
+  "name": "@tasuki/standalone",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Slack の受け口・画面・エンジンを 1 プロセスで動かす",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    "./*": "./src/*"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.1.11",
+    "@tasuki/core": "workspace:*",
+    "@tasuki/gateway": "workspace:*",
+    "@tasuki/llm": "workspace:*",
+    "@tasuki/studio": "workspace:*"
+  }
+}

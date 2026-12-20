@@ -3,13 +3,17 @@ import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
-import { pinsBefore } from "../src/studio/debug/pins.ts";
-import { createUiApp } from "../src/ui/app.ts";
-import { type RunEvent, type RunResult, runWorkflow } from "../src/workflow/engine.ts";
-import { RunHistory } from "../src/workflow/history.ts";
-import { createRunner } from "../src/workflow/runner.ts";
-import { WorkflowStore } from "../src/workflow/store.ts";
-import { directoryFiles } from "../src/workflow/store-fs.ts";
+import { createUiApp } from "../apps/studio/src/server/app.ts";
+import { pinsBefore } from "../apps/studio/src/web/debug/pins.ts";
+import {
+  type RunEvent,
+  type RunResult,
+  runWorkflow,
+} from "../packages/core/src/workflow/engine.ts";
+import { RunHistory } from "../packages/core/src/workflow/history.ts";
+import { createRunner } from "../packages/core/src/workflow/runner.ts";
+import { WorkflowStore } from "../packages/core/src/workflow/store.ts";
+import { directoryFiles } from "../packages/core/src/workflow/store-fs.ts";
 import { fakeDeps, fakeLlm, loadWorkflow } from "./helpers.ts";
 
 const source = `id: debug

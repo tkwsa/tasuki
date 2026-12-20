@@ -1,0 +1,15 @@
+{
+  "name": "@tasuki/llm",
+  "version": "0.1.0",
+  "private": true,
+  "description": "llm ステップから呼ぶ Claude API の client と同時実行の上限",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    "./*": "./src/*"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0",
+    "@tasuki/core": "workspace:*"
+  }
+}

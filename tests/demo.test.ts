@@ -3,14 +3,14 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
 import type { Hono } from "hono";
-import { createDemoApp } from "../src/demo/app.ts";
-import { MESSAGES, type Messages } from "../src/studio/messages.ts";
-import type { RunResult } from "../src/workflow/engine.ts";
-import { WorkflowStore } from "../src/workflow/store.ts";
-import { memoryFiles, readAllFiles } from "../src/workflow/store-files.ts";
-import { directoryFiles } from "../src/workflow/store-fs.ts";
+import { createDemoApp } from "../apps/site/src/demo/app.ts";
+import { MESSAGES, type Messages } from "../apps/studio/src/web/messages.ts";
+import type { RunResult } from "../packages/core/src/workflow/engine.ts";
+import { WorkflowStore } from "../packages/core/src/workflow/store.ts";
+import { memoryFiles, readAllFiles } from "../packages/core/src/workflow/store-files.ts";
+import { directoryFiles } from "../packages/core/src/workflow/store-fs.ts";
 
-const WORKFLOWS = "src/demo/workflows";
+const WORKFLOWS = "apps/site/src/demo/workflows";
 
 const json = (method: string, body: object) => ({
   method,

@@ -1,5 +1,5 @@
 import * as z from "zod";
-import { isValidTimeZone, pathSchema } from "./fields.ts";
+import { isValidTimeZone, jsonObjectSchema, pathSchema } from "./fields.ts";
 import { stepBase } from "./step-base.ts";
 
 // 値を組み立てるステップ
@@ -13,7 +13,7 @@ export const templateStepSchema = z.object({
 export const setStepSchema = z.object({
   ...stepBase,
   type: z.literal("set"),
-  values: z.record(z.string(), z.json()),
+  values: jsonObjectSchema,
 });
 
 export const listStepSchema = z

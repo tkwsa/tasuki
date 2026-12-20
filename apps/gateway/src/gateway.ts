@@ -1,6 +1,6 @@
 import type { Server } from "node:http";
 import { serve } from "@hono/node-server";
-import { booleanEnv, positiveIntEnv, workflowEnv } from "@tasuki/core/env.ts";
+import { assertDistinctPorts, booleanEnv, portEnv, workflowEnv } from "@tasuki/core/env.ts";
 import type { JobQueue } from "@tasuki/core/jobs/job.ts";
 import type { SlackPoster } from "@tasuki/core/workflow/engine.ts";
 import type { WorkflowStore } from "@tasuki/core/workflow/store.ts";
@@ -11,39 +11,37 @@ import { registerHandlers } from "./slack/handlers.ts";
 import { createWebhookApp } from "./webhook/app.ts";
 
 export type Gateway = {
-  /** Slack に投稿する口（Slack の設定が無ければ null） */
-  poster: SlackPoster | null;
+  /** Slack に投稿する口（Slack の設定が無い・Socket Mode でつながらなかったときは null） */
+  poster: () => SlackPoster | null;
   slackConnected: () => boolean;
   jobs: () => ScheduledJob[];
-  /** 受け始める。Socket Mode で Slack につながらなかったら onSlackDown を呼んで続ける */
-  start: (onSlackDown: () => void) => Promise<void>;
+  /** 受け始める。Socket Mode で Slack につながらなくても、ほかの受け口は続ける */
+  start: () => Promise<void>;
   stop: () => Promise<void>;
 };
 
 /**
  * 受け口（Slack・定期実行・Webhook）をまとめる。どれも Job にして queue に積むだけで、ワークフローは動かさない。
- * reservedPorts は同じプロセスで開くほかのポート（Slack の HTTP と Webhook はそれと別にする）
+ * otherPorts は同じプロセスで開くほかのポート（名前 → 番号）。Slack の HTTP と Webhook はどれとも別にする
  */
 export function createGateway(
   store: WorkflowStore,
   queue: JobQueue,
-  reservedPorts: number[],
+  otherPorts: Record<string, number>,
 ): Gateway {
-  const webhookPort = positiveIntEnv("WEBHOOK_PORT");
-  if (webhookPort !== undefined && reservedPorts.includes(webhookPort)) {
-    throw new Error(`WEBHOOK_PORT（${webhookPort}）は画面の PORT と別のポートにする`);
-  }
-  const slackConfig = slackConfigFromEnv(process.env, [
-    ...reservedPorts,
-    ...(webhookPort === undefined ? [] : [webhookPort]),
-  ]);
+  const webhookPort = portEnv("WEBHOOK_PORT");
+  const slackConfig = slackConfigFromEnv(process.env);
+  const slackPort =
+    slackConfig.ok && slackConfig.config.mode === "http" ? slackConfig.config.port : undefined;
+  assertDistinctPorts({ ...otherPorts, SLACK_PORT: slackPort, WEBHOOK_PORT: webhookPort });
   const bolt = slackConfig.ok ? createBoltApp(slackConfig.config) : null;
   // 定期実行を Cloud Scheduler など外から起こすなら、この中では登録しない
   const scheduler = booleanEnv("EXTERNAL_SCHEDULER") ? null : new Scheduler(queue);
   let connected = false;
+  let slackDown = false;
   let webhookServer: Server | null = null;
 
-  async function start(onSlackDown: () => void): Promise<void> {
+  async function start(): Promise<void> {
     if (scheduler !== null) {
       await scheduleFromStore(scheduler, store);
     }
@@ -67,13 +65,15 @@ export function createGateway(
       if (slackConfig.ok && slackConfig.config.mode === "http") {
         throw error;
       }
-      onSlackDown();
+      slackDown = true;
       console.error("[slack] 接続できなかった:", error);
     }
   }
 
   return {
-    poster: bolt?.poster ?? null,
+    poster() {
+      return slackDown ? null : (bolt?.poster ?? null);
+    },
     slackConnected() {
       return connected;
     },

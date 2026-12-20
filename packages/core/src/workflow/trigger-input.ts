@@ -1,4 +1,4 @@
-import type { JsonObject, Trigger } from "./schema.ts";
+import type { JsonObject, JsonValue, Trigger } from "./schema.ts";
 
 type ScheduleTrigger = Extract<Trigger, { type: "schedule" }>;
 
@@ -8,6 +8,17 @@ export function scheduleInput(trigger: ScheduleTrigger, now: Date = new Date()):
     channel: trigger.channel,
     firedAt: now.toISOString(),
   };
+}
+
+/** Webhook で起動したときのトリガー入力。どの provider もこの形にそろえる */
+export function webhookInput(input: {
+  provider: string;
+  event: string;
+  action: string | null;
+  delivery: string;
+  payload: JsonValue;
+}): JsonObject {
+  return { ...input };
 }
 
 const SAMPLE_USER = "U0123456789";
@@ -37,7 +48,13 @@ export function sampleInput(trigger: Trigger, now: Date = new Date()): JsonObjec
     case "webhook": {
       // 受けるイベントの最初の 1 つ（無ければ push）として試す
       const [event = "push", action = null] = (trigger.events?.[0] ?? "push").split(".");
-      return { provider: trigger.provider, event, action, delivery: "sample", payload: {} };
+      return webhookInput({
+        provider: trigger.provider,
+        event,
+        action,
+        delivery: "sample",
+        payload: {},
+      });
     }
   }
 }

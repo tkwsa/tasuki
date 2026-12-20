@@ -1,18 +1,8 @@
-import type { CloudTasksConfig } from "./cloud-tasks.ts";
+import { type Job, type JobQueue, workerTokenFromEnv } from "@tasuki/core/jobs/job.ts";
+import { memoryQueue } from "@tasuki/core/jobs/memory-queue.ts";
+import { type CloudTasksConfig, cloudTasksQueue, metadataAccessToken } from "./cloud-tasks.ts";
 
-export type QueueConfig = { kind: "memory" } | ({ kind: "cloud-tasks" } & CloudTasksConfig);
-
-// 合言葉は総当たりで当てられない長さにする
-const MIN_TOKEN_LENGTH = 32;
-
-/** Worker が受ける合言葉。未設定や短いものは起動を止める（誰でも実行を積めるようにしない） */
-export function workerTokenFromEnv(env: NodeJS.ProcessEnv): string {
-  const token = env.WORKER_TOKEN ?? "";
-  if (token.length < MIN_TOKEN_LENGTH) {
-    throw new Error(`WORKER_TOKEN を ${MIN_TOKEN_LENGTH} 文字以上で設定する`);
-  }
-  return token;
-}
+type QueueConfig = { kind: "memory" } | ({ kind: "cloud-tasks" } & CloudTasksConfig);
 
 /**
  * QUEUE で積み先を選ぶ。未設定か memory なら同じプロセスで動かす。
@@ -42,4 +32,24 @@ export function queueConfigFromEnv(env: NodeJS.ProcessEnv): QueueConfig {
     workerToken: workerTokenFromEnv(env),
     ...(serviceAccount === undefined || serviceAccount === "" ? {} : { serviceAccount }),
   };
+}
+
+/**
+ * QUEUE で選んだキューを作る。memory なら handle を同じプロセスで呼ぶ（handle を持たない Gateway 単独では
+ * cloud-tasks にしないと起動を止める）
+ */
+export function queueFromEnv(
+  env: NodeJS.ProcessEnv,
+  handle: ((job: Job) => Promise<unknown>) | null,
+): JobQueue {
+  const config = queueConfigFromEnv(env);
+  if (config.kind === "cloud-tasks") {
+    return cloudTasksQueue(config, fetch, metadataAccessToken(fetch));
+  }
+  if (handle === null) {
+    throw new Error(
+      "Gateway だけで動かすときは QUEUE=cloud-tasks にする（1 プロセスで動かすなら apps/standalone）",
+    );
+  }
+  return memoryQueue(handle);
 }

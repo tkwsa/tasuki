@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { cloudTasksQueue, metadataAccessToken } from "../packages/core/src/jobs/cloud-tasks.ts";
+import { cloudTasksQueue, metadataAccessToken } from "../apps/gateway/src/queue/cloud-tasks.ts";
+import { queueConfigFromEnv } from "../apps/gateway/src/queue/queue.ts";
 import { createJobHandler } from "../packages/core/src/jobs/handle-job.ts";
 import { type Job, parseJob } from "../packages/core/src/jobs/job.ts";
 import { memoryQueue } from "../packages/core/src/jobs/memory-queue.ts";
-import { queueConfigFromEnv } from "../packages/core/src/jobs/queue-config.ts";
 import type { RunResult } from "../packages/core/src/workflow/engine.ts";
 import { load } from "./helpers.ts";
 
@@ -117,12 +117,12 @@ describe("Cloud Tasks", () => {
     await assert.rejects(cloudTasksQueue(config, send, async () => "a").enqueue(job), /403/);
   });
 
-  it("メタデータサーバーのトークンは切れるまで使い回す", async () => {
+  it("メタデータサーバーのトークンは切れるまで使い回し、同時に来ても 1 回だけ取る", async () => {
     const { calls, send } = recorder(() =>
       Response.json({ access_token: "tok", expires_in: 3600 }),
     );
     const token = metadataAccessToken(send);
-    assert.equal(await token(), "tok");
+    assert.deepEqual(await Promise.all([token(), token()]), ["tok", "tok"]);
     assert.equal(await token(), "tok");
     assert.equal(calls.length, 1);
     assert.equal(

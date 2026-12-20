@@ -7,20 +7,23 @@ import { createAnthropicLlm } from "@tasuki/llm/anthropic.ts";
 import { limitConcurrency } from "@tasuki/llm/limit.ts";
 
 export type WorkerRuntime = {
-  /** 外へ出る口。Slack につながらなかったときに slack を外せるよう、そのまま返す */
-  deps: EngineDeps;
   run: Runner;
   drain: (timeoutMs: number) => Promise<void>;
 };
 
-/** ワークフローを動かす仕組み一式（LLM の上限・環境変数・実行中の数え上げ）。Worker と 1 プロセス版で同じものを使う */
+/**
+ * ワークフローを動かす仕組み一式（LLM の上限・環境変数・実行中の数え上げ）。Worker と 1 プロセス版で同じものを使う。
+ * slack は投稿のたびに引く（1 プロセス版では Slack につながったかどうかが後で決まる）
+ */
 export function createWorkerRuntime(
   store: WorkflowStore,
   history: RunHistory,
-  slack: SlackPoster | null,
+  slack: () => SlackPoster | null,
 ): WorkerRuntime {
   const deps: EngineDeps = {
-    slack,
+    get slack() {
+      return slack();
+    },
     fetch,
     env: workflowEnv(process.env),
     llm: limitConcurrency(createAnthropicLlm(), positiveIntEnv("LLM_MAX_CONCURRENCY")),
@@ -30,5 +33,5 @@ export function createWorkerRuntime(
     },
   };
   const inFlight = trackInFlight(createRunner(deps, history));
-  return { deps, run: inFlight.run, drain: inFlight.drain };
+  return { run: inFlight.run, drain: inFlight.drain };
 }

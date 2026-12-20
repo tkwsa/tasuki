@@ -1,5 +1,6 @@
 import * as z from "zod";
 import type { RunSource } from "../workflow/engine.ts";
+import { jsonObjectSchema } from "../workflow/schema/fields.ts";
 import type { JsonObject } from "../workflow/schema.ts";
 
 /**
@@ -17,11 +18,9 @@ export type Job = {
 /** 積んだら返る。動かすのはキューの向こう側 */
 export type JobQueue = { enqueue: (job: Job) => Promise<void> };
 
-const jsonObject = z.record(z.string(), z.json());
-
 const jobSchema = z.object({
   workflowId: z.string().min(1),
-  trigger: jsonObject,
+  trigger: jsonObjectSchema,
   source: z.enum(["slack", "schedule", "webhook"]),
   replyUrl: z.string().optional(),
 });
@@ -38,4 +37,19 @@ export function parseJob(value: unknown): Job | null {
     trigger: job.trigger as JsonObject,
     ...(replyUrl === undefined ? {} : { replyUrl }),
   };
+}
+
+/** Gateway（キュー）から Worker へ Job を送るときの合言葉のヘッダー */
+export const WORKER_TOKEN_HEADER = "x-tasuki-token";
+
+// 合言葉は総当たりで当てられない長さにする
+const MIN_TOKEN_LENGTH = 32;
+
+/** 合言葉（WORKER_TOKEN）。未設定や短いものは起動を止める（誰でも実行を積めるようにしない） */
+export function workerTokenFromEnv(env: NodeJS.ProcessEnv): string {
+  const token = env.WORKER_TOKEN ?? "";
+  if (token.length < MIN_TOKEN_LENGTH) {
+    throw new Error(`WORKER_TOKEN を ${MIN_TOKEN_LENGTH} 文字以上で設定する`);
+  }
+  return token;
 }

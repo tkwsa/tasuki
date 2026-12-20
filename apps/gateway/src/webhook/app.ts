@@ -3,7 +3,10 @@ import type { JsonValue } from "@tasuki/core/workflow/schema.ts";
 import type { WorkflowStore } from "@tasuki/core/workflow/store.ts";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
-import { acceptsEvent, githubInput, verifyGithubSignature } from "./github.ts";
+import { github } from "./github.ts";
+import { acceptsEvent, type WebhookProvider } from "./provider.ts";
+
+const PROVIDERS: Record<string, WebhookProvider> = { github };
 
 // GitHub の配信の上限（25 MB）より小さく切る。大きな push は受けない
 const MAX_BODY_BYTES = 5 * 1024 * 1024;
@@ -32,20 +35,20 @@ export function createWebhookApp(deps: Deps): Hono {
       console.error(`[webhook] ${workflow.id}: ${trigger.secretEnv} が無いので受けない`);
       return c.json({ error: "not configured" }, 503);
     }
+    const provider = PROVIDERS[trigger.provider];
     const body = await c.req.text();
-    if (!verifyGithubSignature(body, c.req.header("x-hub-signature-256"), secret)) {
+    if (provider === undefined || !provider.verify(body, c.req.raw.headers, secret)) {
       return c.json({ error: "bad signature" }, 401);
     }
-    const event = c.req.header("x-github-event") ?? "";
     let payload: JsonValue;
     try {
       payload = JSON.parse(body) as JsonValue;
     } catch {
       return c.json({ error: "body is not JSON" }, 400);
     }
-    const input = githubInput(event, c.req.header("x-github-delivery") ?? "", payload);
+    const input = provider.toInput(c.req.raw.headers, payload);
     // ping（登録したときの確かめ）と、受けないイベントは動かさずに 2xx を返す（送り直させない）
-    if (event === "ping" || !acceptsEvent(trigger, event, input.action as string | null)) {
+    if (provider.isPing(c.req.raw.headers) || !acceptsEvent(trigger, input)) {
       return c.json({ status: "ignored" }, 202);
     }
     await deps.queue.enqueue({ workflowId: workflow.id, trigger: input, source: "webhook" });

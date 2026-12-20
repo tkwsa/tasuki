@@ -48,3 +48,6 @@ export const idSchema = z.string().regex(ID_PATTERN, "英小文字・数字・�
 export const pathSchema = z
   .string()
   .regex(/^[\w-]+(\.[\w-]+)*$/, "ドット区切りのパスにする（user.name など）");
+
+/** 値が JSON のオブジェクト */
+export const jsonObjectSchema = z.record(z.string(), z.json());

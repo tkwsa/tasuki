@@ -1,5 +1,7 @@
-import { access, readdir, readFile, writeFile } from "node:fs/promises";
+import { access, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { WORKFLOWS_DIR } from "../env.ts";
+import { WorkflowStore } from "./store.ts";
 import type { WorkflowFiles } from "./store-files.ts";
 
 const EXTENSION = ".yaml";
@@ -57,4 +59,10 @@ export function directoryFiles(dir: string): WorkflowFiles {
       return true;
     },
   };
+}
+
+/** WORKFLOWS_DIR の定義を読む保存先（無ければフォルダを作る） */
+export async function openWorkflowStore(): Promise<WorkflowStore> {
+  await mkdir(WORKFLOWS_DIR, { recursive: true });
+  return new WorkflowStore(directoryFiles(WORKFLOWS_DIR));
 }

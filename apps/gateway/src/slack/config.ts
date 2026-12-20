@@ -8,7 +8,6 @@ export type SlackConfigResult =
   { ok: true; config: SlackConfig } | { ok: false; missing: string[] };
 
 const DEFAULT_HTTP_PORT = 3001;
-const DEFAULT_UI_PORT = 3000;
 
 function value(env: Record<string, string | undefined>, name: string): string {
   return env[name] ?? "";
@@ -23,12 +22,9 @@ function missingOf(env: Record<string, string | undefined>, names: string[]): st
 /**
  * 環境変数から Slack の設定を読む。
  * SLACK_MODE やポートの書き間違いは、気づかずに別のつなぎ方で動いたり受け口が開かなかったりしないよう起動を止める。
- * reservedPorts は同じプロセスで開くほかのポート（省略すると画面の PORT）
+ * ポートがほかの受け口と重ならないかは、開く側（gateway）がまとめて確かめる
  */
-export function slackConfigFromEnv(
-  env: Record<string, string | undefined>,
-  reservedPorts?: number[],
-): SlackConfigResult {
+export function slackConfigFromEnv(env: Record<string, string | undefined>): SlackConfigResult {
   const mode = value(env, "SLACK_MODE") === "" ? "socket" : value(env, "SLACK_MODE");
   if (mode === "socket") {
     const missing = missingOf(env, ["SLACK_BOT_TOKEN", "SLACK_APP_TOKEN"]);
@@ -53,10 +49,6 @@ export function slackConfigFromEnv(
     const port = rawPort === "" ? DEFAULT_HTTP_PORT : Number(rawPort);
     if (!Number.isInteger(port) || port <= 0 || port > 65_535) {
       throw new Error(`SLACK_PORT はポート番号にする（${rawPort}）`);
-    }
-    const uiPort = value(env, "PORT") === "" ? DEFAULT_UI_PORT : Number(value(env, "PORT"));
-    if ((reservedPorts ?? [uiPort]).includes(port)) {
-      throw new Error(`SLACK_PORT（${port}）は画面の PORT や WEBHOOK_PORT と別のポートにする`);
     }
     const host = value(env, "SLACK_HOST") === "" ? "0.0.0.0" : value(env, "SLACK_HOST");
     return {

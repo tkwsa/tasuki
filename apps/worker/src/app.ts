@@ -1,13 +1,6 @@
-import { timingSafeEqual } from "node:crypto";
-import { WORKER_TOKEN_HEADER } from "@tasuki/core/jobs/cloud-tasks.ts";
-import { type Job, parseJob } from "@tasuki/core/jobs/job.ts";
+import { type Job, parseJob, WORKER_TOKEN_HEADER } from "@tasuki/core/jobs/job.ts";
+import { safeEqual } from "@tasuki/core/safe-equal.ts";
 import { Hono } from "hono";
-
-function sameToken(actual: string | undefined, expected: string): boolean {
-  const a = Buffer.from(actual ?? "");
-  const b = Buffer.from(expected);
-  return a.length === b.length && timingSafeEqual(a, b);
-}
 
 /**
  * POST /jobs で Job を受けて、動かし終えてから応答する（Cloud Tasks は応答までを 1 件の処理とみなす）。
@@ -19,7 +12,7 @@ export function createWorkerApp(handle: (job: Job) => Promise<unknown>, token: s
     return c.text("ok");
   });
   app.post("/jobs", async function (c) {
-    if (!sameToken(c.req.header(WORKER_TOKEN_HEADER), token)) {
+    if (!safeEqual(c.req.header(WORKER_TOKEN_HEADER), token)) {
       return c.json({ error: "unauthorized" }, 401);
     }
     const job = parseJob(

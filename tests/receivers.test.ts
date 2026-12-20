@@ -5,21 +5,14 @@ import { registerHandlers } from "../apps/gateway/src/slack/handlers.ts";
 import { createWebhookApp } from "../apps/gateway/src/webhook/app.ts";
 import { createWorkerApp } from "../apps/worker/src/app.ts";
 import type { Job } from "../packages/core/src/jobs/job.ts";
-import { parseWorkflow, type Workflow } from "../packages/core/src/workflow/schema.ts";
+import { parseWorkflow } from "../packages/core/src/workflow/schema.ts";
 import { sampleInput } from "../packages/core/src/workflow/trigger-input.ts";
+import { loadWorkflow } from "./helpers.ts";
 
 const TOKEN = "t".repeat(32);
 const job: Job = { workflowId: "wf", trigger: {}, source: "schedule" };
 
-const parse = (yaml: string): Workflow => {
-  const result = parseWorkflow(yaml);
-  if (!result.ok) {
-    throw new Error(result.errors.join(", "));
-  }
-  return result.workflow;
-};
-
-const hook = parse(`id: hook
+const hook = loadWorkflow(`id: hook
 name: hook
 trigger:
   type: webhook
@@ -121,7 +114,7 @@ const hookYaml = (secretEnv: string) =>
 
 describe("Slack の受け口", () => {
   type Listener = (args: Record<string, unknown>) => Promise<void>;
-  const command = parse(`id: cmd
+  const command = loadWorkflow(`id: cmd
 name: cmd
 trigger:
   type: command

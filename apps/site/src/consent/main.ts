@@ -46,7 +46,7 @@ function setup(): void {
   }
 
   const settings = document.querySelector<HTMLElement>("[data-cookie-settings]");
-  const opener = settings?.querySelector("button");
+  const opener = settings?.querySelector<HTMLButtonElement>("button.cookie-settings");
   if (settings && opener) {
     settings.hidden = false;
     opener.addEventListener("click", function () {

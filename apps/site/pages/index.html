@@ -10,6 +10,8 @@
     >
     <link rel="stylesheet" href="/theme.css">
     <link rel="stylesheet" href="/style.css">
+    <link rel="stylesheet" href="/consent.css">
+    <script type="module" src="/consent.js"></script>
   </head>
   <body>
     <header class="top">
@@ -85,7 +87,11 @@ pnpm dev   # http://127.0.0.1:3000</code></pre>
     <footer>
       <p>
         tasuki is an experimental prototype, MIT licensed. &middot;
-        <a href="https://tkwsa.dev">tkwsa.dev</a>
+        <a href="https://tkwsa.dev">tkwsa.dev</a> &middot;
+        <a href="https://tkwsa.dev/privacy/">Privacy Policy</a>
+        <span data-cookie-settings hidden>
+          &middot; <button type="button" class="cookie-settings">Cookie settings</button>
+        </span>
       </p>
     </footer>
   </body>

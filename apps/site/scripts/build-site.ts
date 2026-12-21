@@ -59,6 +59,14 @@ await build({
 });
 // LP とデモの読み込み中の画面が使う wanoiro のテーマ（画面と同じトークン）
 await writeFile(join(OUT, "theme.css"), `${THEME_CSS}\n`);
+// LP とデモが共通で読む Cookie 同意バナーと GA4（tasuki.tkwsa.dev で開いたときだけ動く）
+await build({
+  entryPoints: [join("apps", "site", "src", "consent", "main.ts")],
+  outfile: join(OUT, "consent.js"),
+  bundle: true,
+  format: "esm",
+  minify: true,
+});
 
 const serve = process.argv.includes("--serve");
 const options = studioBuildOptions(

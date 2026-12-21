@@ -1,0 +1,65 @@
+/* Cookie 同意バナー（src/consent/）。LP とデモの両方が読むので、style.css にまとめずに単独で配る */
+.cookie-consent {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 1000;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  padding: 0.9rem max(1.25rem, calc((100% - 64rem) / 2 + 1.25rem));
+  border-top: 1px solid var(--wanoiro-border);
+  background: var(--wanoiro-surface);
+  color: var(--wanoiro-muted);
+  font:
+    0.9rem / 1.6 system-ui,
+    -apple-system,
+    "Segoe UI",
+    sans-serif;
+}
+.cookie-consent[hidden] {
+  display: none;
+}
+.cookie-consent:focus {
+  outline: none;
+}
+.cookie-consent p {
+  margin: 0;
+}
+.cookie-consent a {
+  color: var(--wanoiro-foreground);
+}
+.cookie-consent-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+.cookie-consent button {
+  padding: 0.35rem 0.9rem;
+  border: 1px solid var(--wanoiro-border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--wanoiro-foreground);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.cookie-consent .cookie-consent-accept {
+  border-color: var(--wanoiro-accent);
+  background: var(--wanoiro-accent);
+  color: var(--wanoiro-on-accent);
+}
+.cookie-consent button:hover {
+  filter: brightness(1.08);
+}
+
+/* フッターの「Cookie settings」。リンクと同じ見た目のボタン */
+.cookie-settings {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}

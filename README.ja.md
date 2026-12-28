@@ -24,6 +24,27 @@ cp .env.example .env   # Slack につなぐときだけトークンを書く
 pnpm dev               # http://127.0.0.1:3000
 ```
 
+### 自分のリポジトリから使う
+
+1 つの CLI パッケージにまとめられるので、使う側のリポジトリには定義と設定だけを置ける。レジストリにはまだ公開していないので、ここで tgz を作り、そのファイルを入れる。
+
+```sh
+pnpm pack:cli                       # apps/cli/tasuki-<version>.tgz に書き出す
+
+cd ../my-workflows
+pnpm add ../tasuki/apps/cli/tasuki-0.1.0.tgz
+```
+
+使う側の `package.json` の `scripts` にコマンドを足す。
+
+```json
+{ "scripts": { "dev": "tasuki dev", "start": "tasuki start" } }
+```
+
+- どちらも、実行したフォルダの `workflows/` と `.env` を使う。環境変数は `.env.example` と同じ
+- `tasuki dev` は `workflows/` を見張り、ファイルを直接書き換えたときも定期実行を登録し直す。`tasuki start` では、直接書き換えたら再起動する（画面での保存はどちらでも反映される）
+- 実行履歴は `.tasuki/` に残る。`.env` と一緒に `.gitignore` に足す
+
 ### Slack につなぐ
 
 1. [Slack API](https://api.slack.com/apps) で「Create New App」→「From an app manifest」を選び、`slack-app-manifest.yaml` を貼り付ける
@@ -209,7 +230,7 @@ onError:
 
 実行履歴は SQLite（`.tasuki/runs.sqlite`、`RUNS_DB` で変えられる）に残すので、再起動しても消えない。画面には直近 50 件を出し、残すのは直近 1000 件まで。`RUNS_DB=memory` ならメモリにだけ持つ。Cloud Run のファイルはメモリの上にあるので、別に動かす Worker はたいてい `RUNS_DB=memory` でいい
 
-YAML をエディタで直接書き換えても、Slack からの起動と画面にはすぐ反映される。定期実行の登録だけは画面から保存したときに更新されるので、直接書き換えたら再起動する。
+YAML をエディタで直接書き換えても、Slack からの起動と画面にはすぐ反映される。定期実行の登録だけは画面から保存したときに更新されるので、直接書き換えたら再起動する（`tasuki dev` はフォルダを見張るので要らない）。
 
 画面には認証が無い。既定では `127.0.0.1` でだけ待ち受ける。他の端末から開けるようにはしないこと。
 
@@ -264,6 +285,7 @@ YAML をエディタで直接書き換えても、Slack からの起動と画面
 pnpm check       # Biome（format と lint）
 pnpm typecheck
 pnpm test
+pnpm test:cli    # パッケージを作り、一時フォルダに入れて起動まで確かめる
 pnpm dev:studio  # 画面のファイルが変わるたびに studio-dist/ へ書き出し直す
 ```
 
@@ -280,3 +302,4 @@ pnpm dev:studio  # 画面のファイルが変わるたびに studio-dist/ へ�
 | `apps/worker`     | キューから届いた Job を受けて、ワークフローを動かす                            |
 | `apps/site`       | 紹介ページと、ブラウザだけで動くデモ                                           |
 | `apps/standalone` | Gateway・Studio・Worker を 1 プロセスで動かす                                  |
+| `apps/cli`        | `tasuki` コマンド。上の全部を 1 つのパッケージにまとめる                       |

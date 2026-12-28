@@ -3,3 +3,5 @@ node_modules/
 site-dist/
 studio-dist/
 .tasuki/
+apps/cli/dist/
+*.tgz

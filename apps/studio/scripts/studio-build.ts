@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import type { BuildOptions } from "esbuild";
 
 /** Studio（React の画面）を 1 本の JS と CSS にまとめる共通の設定。entry・出力先・埋め込む値は呼ぶ側で決める */
@@ -24,4 +25,10 @@ export function studioBuildOptions(
     },
     logLevel: "warning",
   };
+}
+
+/** サーバーが配る Studio（server/shell.ts が読む studio.js と studio.css）を outDir に書き出す設定 */
+export function serverStudioOptions(outDir: string, dev: boolean): BuildOptions {
+  const entry = join(import.meta.dirname, "..", "src", "web", "main.tsx");
+  return studioBuildOptions(entry, join(outDir, "studio.js"), dev);
 }

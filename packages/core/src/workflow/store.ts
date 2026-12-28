@@ -70,7 +70,7 @@ export class WorkflowStore {
     if (!(await this.#files.update(id, source))) {
       return { ok: false, errors: [`ワークフロー「${id}」が見つからない`] };
     }
-    await this.#notify();
+    await this.notify();
     return parsed;
   }
 
@@ -80,11 +80,10 @@ export class WorkflowStore {
     if (!parsed.ok) {
       return parsed;
     }
-    const { id } = parsed.workflow;
-    if (!(await this.#files.create(id, source))) {
-      return { ok: false, errors: [`ワークフロー「${id}」はすでにある`] };
+    if (!(await this.#files.create(parsed.workflow.id, source))) {
+      return { ok: false, errors: [`ワークフロー「${parsed.workflow.id}」はすでにある`] };
     }
-    await this.#notify();
+    await this.notify();
     return parsed;
   }
 
@@ -92,7 +91,8 @@ export class WorkflowStore {
     this.#listeners.push(listener);
   }
 
-  async #notify(): Promise<void> {
+  /** 定義が変わったことを知らせる。置き場所が外から書き換わったときにも呼ぶ（読むのは毎回なので、知らせるだけでよい） */
+  async notify(): Promise<void> {
     for (const listener of this.#listeners) {
       await listener();
     }

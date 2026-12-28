@@ -1,5 +1,5 @@
 {
-  "name": "tasuki",
+  "name": "tasuki-monorepo",
   "version": "0.1.0",
   "private": true,
   "description": "Slack (Bolt) workflows defined in YAML, with a web UI to view, edit and test-run them",
@@ -10,6 +10,9 @@
     "dev:studio": "node apps/studio/scripts/build-studio.ts --watch",
     "start": "node --env-file-if-exists=.env apps/standalone/src/main.ts",
     "build:studio": "node apps/studio/scripts/build-studio.ts",
+    "build:cli": "node apps/cli/scripts/build-cli.ts",
+    "pack:cli": "pnpm build:cli && pnpm --dir apps/cli pack",
+    "test:cli": "pnpm build:cli && node apps/cli/scripts/smoke-cli.ts",
     "typecheck": "tsc -p tsconfig.json",
     "lint": "biome lint .",
     "format": "biome format --write .",

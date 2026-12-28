@@ -24,6 +24,27 @@ cp .env.example .env   # add tokens only when connecting to Slack
 pnpm dev               # http://127.0.0.1:3000
 ```
 
+### Using it from your own repository
+
+tasuki can be built into a single CLI package, so your repository holds only its workflows and settings. It is not on a registry yet, so build the tarball here and install that file.
+
+```sh
+pnpm pack:cli                       # writes apps/cli/tasuki-<version>.tgz
+
+cd ../my-workflows
+pnpm add ../tasuki/apps/cli/tasuki-0.1.0.tgz
+```
+
+Add the commands to the `scripts` in your `package.json`.
+
+```json
+{ "scripts": { "dev": "tasuki dev", "start": "tasuki start" } }
+```
+
+- Both use `workflows/` and `.env` in the folder where you run them. The variables are the same as in `.env.example`
+- `tasuki dev` also watches `workflows/` and re-registers scheduled runs when you edit a file directly. With `tasuki start`, restart it after such an edit (saving in the UI works with either)
+- Run history goes to `.tasuki/`. Add it to `.gitignore` along with `.env`
+
 ### Connecting to Slack
 
 1. On [Slack API](https://api.slack.com/apps), choose "Create New App" → "From an app manifest" and paste `slack-app-manifest.yaml`
@@ -209,7 +230,7 @@ The UI (Studio) is split into panes that can be resized and collapsed.
 
 Run history is saved to SQLite (`.tasuki/runs.sqlite`, change it with `RUNS_DB`), so it survives restarts. The UI lists the last 50 runs, and only the last 1,000 are kept. `RUNS_DB=memory` keeps it in memory only. On Cloud Run the file system lives in memory, so `RUNS_DB=memory` is usually the better choice for a separately deployed Worker
 
-Edits made to the YAML directly in an editor take effect immediately for Slack and the UI. Only the scheduled run registrations are updated when saving from the UI, so restart after editing files directly.
+Edits made to the YAML directly in an editor take effect immediately for Slack and the UI. Only the scheduled run registrations are updated when saving from the UI, so restart after editing files directly (`tasuki dev` watches the folder and does this for you).
 
 The UI has no authentication. By default it listens only on `127.0.0.1`. Don't make it reachable from other machines.
 
@@ -264,6 +285,7 @@ Every receiver acknowledges only after the job is queued. Set `QUEUE=cloud-tasks
 pnpm check       # Biome (format and lint)
 pnpm typecheck
 pnpm test
+pnpm test:cli    # build the package, install it in a temporary folder and start it
 pnpm dev:studio  # rebuild the UI into studio-dist/ whenever its files change
 ```
 
@@ -280,3 +302,4 @@ The repository is a pnpm workspace with one package per part (see "Running the p
 | `apps/worker`     | Receives queued jobs and runs the workflows                                                     |
 | `apps/site`       | The landing page and the in-browser demo                                                        |
 | `apps/standalone` | Runs the Gateway, the Studio and the Worker in one process                                      |
+| `apps/cli`        | The `tasuki` command. Bundles all of the above into one package                                 |

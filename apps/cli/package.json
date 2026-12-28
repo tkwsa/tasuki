@@ -26,6 +26,7 @@
   },
   "devDependencies": {
     "@tasuki/standalone": "workspace:*",
-    "@tasuki/studio": "workspace:*"
+    "@tasuki/studio": "workspace:*",
+    "esbuild": "^0.28.2"
   }
 }

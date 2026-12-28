@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parseCommand } from "../apps/cli/src/command.ts";
-import { watchDirectory } from "../packages/core/src/workflow/store-fs.ts";
+import { watchDirectory } from "../packages/core/src/workflow/watch-directory.ts";
 
 const ROOT = join(import.meta.dirname, "..");
 
@@ -62,6 +62,19 @@ describe("watchDirectory", () => {
       await writeFile(join(dir, "a.yaml"), "y");
       await sleep(300);
       assert.equal(calls, 1);
+    } finally {
+      stop();
+    }
+  });
+
+  it("フォルダが無くなったら、見張りが止まったことを知らせる", async (t) => {
+    const warn = t.mock.method(console, "warn", () => undefined);
+    const dir = await mkdtemp(join(tmpdir(), "tasuki-watch-"));
+    const stop = watchDirectory(dir, async () => undefined);
+    try {
+      await rm(dir, { recursive: true });
+      await sleep(300);
+      assert.equal(warn.mock.callCount(), 1);
     } finally {
       stop();
     }

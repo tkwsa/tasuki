@@ -61,12 +61,17 @@ async function check(dir: string, command: "dev" | "start"): Promise<void> {
   const exited = once(child, "exit");
   try {
     const base = `http://127.0.0.1:${port}`;
-    assert.equal((await waitFor(base)).status, 200);
+    const early = exited.then(function fail(): never {
+      throw new Error(`tasuki ${command} が開く前に終わった（コード ${child.exitCode}）`);
+    });
+    assert.equal((await Promise.race([waitFor(base), early])).status, 200);
     assert.equal((await fetch(`${base}/studio/studio.js`)).status, 200);
     assert.equal((await fetch(`${base}/studio/studio.css`)).status, 200);
     assert.match(await (await fetch(`${base}/api/workflows/smoke`)).text(), /Smoke/);
   } finally {
-    process.kill(-child.pid, "SIGTERM");
+    if (child.exitCode === null && child.signalCode === null) {
+      process.kill(-child.pid, "SIGTERM");
+    }
     await exited;
   }
   console.info(`[smoke] tasuki ${command} は動いた`);

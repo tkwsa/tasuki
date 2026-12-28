@@ -2,7 +2,8 @@ import { serve } from "@hono/node-server";
 import { booleanEnv, onShutdown, SHUTDOWN_GRACE_MS, WORKFLOWS_DIR } from "@tasuki/core/env.ts";
 import { createJobHandler } from "@tasuki/core/jobs/handle-job.ts";
 import { runHistoryFromEnv } from "@tasuki/core/workflow/history-sqlite.ts";
-import { openWorkflowStore, watchDirectory } from "@tasuki/core/workflow/store-fs.ts";
+import { openWorkflowStore } from "@tasuki/core/workflow/store-fs.ts";
+import { watchDirectory } from "@tasuki/core/workflow/watch-directory.ts";
 import { createGateway, type Gateway } from "@tasuki/gateway/gateway.ts";
 import { queueFromEnv } from "@tasuki/gateway/queue/queue.ts";
 import { createUiApp } from "@tasuki/studio/server/app.ts";
@@ -44,12 +45,13 @@ export async function startStandalone(options: StandaloneOptions = {}): Promise<
   const server = serve({ fetch: ui.fetch, port: PORT, hostname: HOST }, function (info) {
     console.info(`[ui] http://${HOST}:${info.port} （定義: ${WORKFLOWS_DIR}）`);
   });
-  await gateway.start();
+  // Slack につながるまで待たされることがあるので、見張りは先に始める
   const unwatch = options.watch
     ? watchDirectory(WORKFLOWS_DIR, function reload() {
         return store.notify();
       })
     : null;
+  await gateway.start();
 
   onShutdown(async function stop() {
     unwatch?.();

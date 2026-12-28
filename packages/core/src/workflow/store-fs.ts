@@ -1,11 +1,10 @@
-import { watch } from "node:fs";
 import { access, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { WORKFLOWS_DIR } from "../env.ts";
 import { WorkflowStore } from "./store.ts";
 import type { WorkflowFiles } from "./store-files.ts";
 
-const EXTENSION = ".yaml";
+export const EXTENSION = ".yaml";
 
 function hasCode(error: unknown, code: string): boolean {
   return (error as NodeJS.ErrnoException).code === code;
@@ -59,29 +58,6 @@ export function directoryFiles(dir: string): WorkflowFiles {
       await writeFile(path(id), source, "utf8");
       return true;
     },
-  };
-}
-
-// エディタの保存は 1 回でも通知が続けて来るので、落ち着くまで待つ
-const WATCH_DELAY_MS = 100;
-
-/** dir の定義が書き換わったら onChange を呼ぶ。返り値で見張りをやめる */
-export function watchDirectory(dir: string, onChange: () => Promise<void>): () => void {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const watcher = watch(dir, function (_event, file) {
-    if (file !== null && !file.endsWith(EXTENSION)) {
-      return;
-    }
-    clearTimeout(timer);
-    timer = setTimeout(function () {
-      onChange().catch(function report(error: unknown) {
-        console.error("[workflows] 読み直せなかった:", error);
-      });
-    }, WATCH_DELAY_MS);
-  });
-  return function stop() {
-    clearTimeout(timer);
-    watcher.close();
   };
 }
 

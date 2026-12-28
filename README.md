@@ -43,6 +43,7 @@ Add the commands to the `scripts` in your `package.json`.
 
 - Both use `workflows/` and `.env` in the folder where you run them. The variables are the same as in `.env.example`
 - `tasuki dev` also watches `workflows/` and re-registers scheduled runs when you edit a file directly. With `tasuki start`, restart it after such an edit (saving in the UI works with either)
+- If other people or CI install your repository, copy the tarball into it and commit it; a path outside the repository does not exist for them
 - Run history goes to `.tasuki/`. Add it to `.gitignore` along with `.env`
 
 ### Connecting to Slack
@@ -239,7 +240,7 @@ To manage definitions in a repository and change them only through pull requests
 - Create and save actions are hidden, and create and save requests to the API are refused with 403. The editor is read-only
 - Test runs are still available, but they use the saved definition, not the submitted one (so the UI can't be used to run arbitrary definitions). Only the trigger input can be changed
 - Even read-only, there is no authentication, and it isn't meant to be exposed. Test runs actually execute the saved definition's `http` steps (GET and `sendInTest: true`) and `llm` steps, with the trigger input expanded into them. Even when read-only, don't make it reachable from other machines
-- Since nothing is saved from the UI, scheduled run registrations don't change until you restart after pulling the repository changes
+- Since nothing is saved from the UI, scheduled run registrations don't change until you restart after pulling the repository changes (`tasuki dev` watches the folder, so there they change right away)
 
 ## Running the parts separately
 

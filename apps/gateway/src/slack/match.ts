@@ -63,7 +63,7 @@ export function createBotRateLimit({ max, windowMs }: { max: number; windowMs: n
   };
 }
 
-type AttachmentText = { pretext?: string; title?: string; text?: string; fallback?: string };
+export type AttachmentText = { pretext?: string; title?: string; text?: string; fallback?: string };
 
 /**
  * 本文と添付（attachments）の文をつなげる。監視ツールのアラートは本文が空で、

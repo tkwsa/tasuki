@@ -1,0 +1,30 @@
+// Cloudflare の binding のうち使うところだけの型。@cloudflare/workers-types は DOM の型とぶつかるので入れない
+
+export type D1Statement = {
+  bind: (...values: (string | number)[]) => D1Statement;
+  all: () => Promise<{ results: { result: string }[] }>;
+};
+
+export type D1 = {
+  prepare: (sql: string) => D1Statement;
+  batch: (statements: D1Statement[]) => Promise<unknown>;
+};
+
+export type JobsBinding = {
+  create: (options: { id?: string; params: object }) => Promise<unknown>;
+};
+
+export type RateLimitBinding = {
+  limit: (options: { key: string }) => Promise<{ success: boolean }>;
+};
+
+export type ExecutionContext = { waitUntil: (promise: Promise<unknown>) => void };
+
+/** wrangler.jsonc で付ける binding と、secret に置く値 */
+export type TasukiEnv = {
+  DB: D1;
+  JOBS: JobsBinding;
+  BOT_RUNS: RateLimitBinding;
+  SLACK_BOT_TOKEN?: string;
+  SLACK_SIGNING_SECRET?: string;
+};

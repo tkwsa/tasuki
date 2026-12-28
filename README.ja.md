@@ -72,6 +72,46 @@ Socket Mode は Slack と常につながっているので、プロセスを動�
 - 画面（`PORT` / `HOST`）は別のポートのままで、認証が無いので公開しない
 - 定期実行（`schedule` トリガー）はプロセスの中の時計で動くので、インスタンスが 0 台の間は動かない。定期実行を使うなら最小インスタンス数を 1 にするか、Socket Mode で動かす
 
+### Cloudflare Workers で動かす
+
+使う側のリポジトリから、Slack の受け口・定期実行・Webhook を Cloudflare にデプロイできる（「自分のリポジトリから使う」の続き）。画面はまだ載らない。
+
+| 役割                    | 使うもの                                      |
+| ----------------------- | --------------------------------------------- |
+| Slack・Webhook を受ける | Worker（`/slack/events`、`/webhooks/<id>`）   |
+| ワークフローを動かす    | Workflows（失敗しても自動では動かし直さない） |
+| 定期実行                | 毎分の Cron Trigger                           |
+| 実行履歴                | D1（テーブルは最初に使うときに作る）          |
+| 定義                    | デプロイのときに `workflows/` を同梱          |
+
+1. `pnpm-workspace.yaml` に下を書いてから `pnpm add -D wrangler` で足し（書かないと、未承認のビルドスクリプトがあるとして pnpm が止まる）、[`apps/cloudflare/wrangler.example.jsonc`](apps/cloudflare/wrangler.example.jsonc) を `wrangler.jsonc` として置く
+
+   ```yaml
+   allowBuilds:
+     esbuild: false
+     workerd: false
+     sharp: false
+   ```
+
+2. `package.json` の `scripts` に足す
+
+   ```json
+   { "scripts": { "dev:cf": "wrangler dev", "deploy": "wrangler deploy", "secret": "wrangler secret put" } }
+   ```
+
+3. `pnpm run deploy` でデプロイする。先に `tasuki build-cloudflare` が動き、読めない定義があれば止まる
+4. `pnpm secret SLACK_SIGNING_SECRET` と `pnpm secret SLACK_BOT_TOKEN` で値を入れる。`llm` ステップを使うなら `ANTHROPIC_API_KEY`、ワークフローから引く `WF_*` も同じように入れる
+5. Slack App を HTTP に切り替える（「HTTP（Events API）で受ける」の 3）。URL は `https://<Worker の URL>/slack/events`
+
+- 手元で試すときは、secret を `.dev.vars` に書いて `pnpm dev:cf`。`.dev.vars` と `.wrangler/` は `.gitignore` に足す
+- 定義を変えたらデプロイし直す
+- 定期実行には `timezone` を書く（Workers の時刻は UTC なので、無ければデプロイを止める）。cron に秒は書けない（毎分しか起きないため）
+- 1 回の実行は 6 時間まで。途中で切れたら、履歴に失敗として残る（`onError` は動かない）
+- ほかの bot の投稿での起動の上限（1 分 5 回）は、Cloudflare の拠点ごとに数えるおおよその値になる
+- `LLM_MAX_CONCURRENCY` は 1 回の実行の中だけで効く（実行ごとに別々に動くため）
+- 結果が大きすぎて D1 の 1 行（2 MB）に収まらない実行は、入力と出力を落として成否だけを残す
+- 無料プランは 1 回の CPU 時間が 10 ms まで、外への通信は 1 回の起動で 50 件までなので、足りずに失敗するなら有料プランにする
+
 ### Webhook（GitHub）で受ける
 
 `webhook` トリガーのワークフローは、外のサービスからの配信で動く。今は GitHub だけ。
@@ -286,7 +326,8 @@ YAML をエディタで直接書き換えても、Slack からの起動と画面
 pnpm check       # Biome（format と lint）
 pnpm typecheck
 pnpm test
-pnpm test:cli    # パッケージを作り、一時フォルダに入れて起動まで確かめる
+pnpm build:cli && pnpm test:cli    # パッケージを作り、一時フォルダに入れて起動まで確かめる
+pnpm test:cloudflare  # 同じパッケージを手元の Workers の環境で動かす
 pnpm dev:studio  # 画面のファイルが変わるたびに studio-dist/ へ書き出し直す
 ```
 
@@ -303,4 +344,5 @@ pnpm dev:studio  # 画面のファイルが変わるたびに studio-dist/ へ�
 | `apps/worker`     | キューから届いた Job を受けて、ワークフローを動かす                            |
 | `apps/site`       | 紹介ページと、ブラウザだけで動くデモ                                           |
 | `apps/standalone` | Gateway・Studio・Worker を 1 プロセスで動かす                                  |
+| `apps/cloudflare` | Cloudflare Workers で受け、Workflows で動かす入口                              |
 | `apps/cli`        | `tasuki` コマンド。上の全部を 1 つのパッケージにまとめる                       |

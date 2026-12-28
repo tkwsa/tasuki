@@ -11,6 +11,15 @@ export type RunHistory = {
 /** 一覧で返す件数 */
 export const LIST_LIMIT = 50;
 
+/** 残した行を読む。壊れた行は読み飛ばす（1 件のせいで一覧が全部出なくならないように） */
+export function parseRow(value: unknown): RunResult | undefined {
+  try {
+    return JSON.parse(String(value)) as RunResult;
+  } catch {
+    return undefined;
+  }
+}
+
 /** 直近の実行結果をメモリに持つ（デモとテスト）。プロセスを止めると消える */
 export class MemoryRunHistory implements RunHistory {
   readonly #limit: number;

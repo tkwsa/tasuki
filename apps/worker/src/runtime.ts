@@ -16,7 +16,7 @@ export type WorkerRuntime = {
  * slack は投稿のたびに引く（1 プロセス版では Slack につながったかどうかが後で決まる）
  */
 export function createWorkerRuntime(
-  store: WorkflowStore,
+  store: Pick<WorkflowStore, "workflow">,
   history: RunHistory,
   slack: () => SlackPoster | null,
 ): WorkerRuntime {
@@ -24,7 +24,10 @@ export function createWorkerRuntime(
     get slack() {
       return slack();
     },
-    fetch,
+    // Cloudflare Workers の fetch は、オブジェクトのメソッドとして呼ぶと失敗する
+    fetch(input, init) {
+      return fetch(input, init);
+    },
     env: workflowEnv(process.env),
     llm: limitConcurrency(createAnthropicLlm(), positiveIntEnv("LLM_MAX_CONCURRENCY")),
     llmMaxCallsPerRun: positiveIntEnv("LLM_MAX_CALLS_PER_RUN"),

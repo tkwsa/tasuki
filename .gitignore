@@ -5,3 +5,5 @@ studio-dist/
 .tasuki/
 apps/cli/dist/
 *.tgz
+.wrangler/
+.dev.vars

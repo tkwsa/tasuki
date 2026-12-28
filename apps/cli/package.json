@@ -8,6 +8,9 @@
   "bin": {
     "tasuki": "./dist/cli.js"
   },
+  "exports": {
+    "./cloudflare": "./dist/cloudflare.js"
+  },
   "files": [
     "dist"
   ],
@@ -25,8 +28,11 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@tasuki/cloudflare": "workspace:*",
+    "@tasuki/core": "workspace:*",
     "@tasuki/standalone": "workspace:*",
     "@tasuki/studio": "workspace:*",
-    "esbuild": "^0.28.2"
+    "esbuild": "^0.28.2",
+    "wrangler": "^4.177.0"
   }
 }

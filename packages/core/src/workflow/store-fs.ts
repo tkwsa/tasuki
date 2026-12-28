@@ -4,7 +4,7 @@ import { WORKFLOWS_DIR } from "../env.ts";
 import { WorkflowStore } from "./store.ts";
 import type { WorkflowFiles } from "./store-files.ts";
 
-const EXTENSION = ".yaml";
+export const EXTENSION = ".yaml";
 
 function hasCode(error: unknown, code: string): boolean {
   return (error as NodeJS.ErrnoException).code === code;

@@ -1,0 +1,63 @@
+import { serve } from "@hono/node-server";
+import { booleanEnv, onShutdown, SHUTDOWN_GRACE_MS, WORKFLOWS_DIR } from "@tasuki/core/env.ts";
+import { createJobHandler } from "@tasuki/core/jobs/handle-job.ts";
+import { runHistoryFromEnv } from "@tasuki/core/workflow/history-sqlite.ts";
+import { openWorkflowStore } from "@tasuki/core/workflow/store-fs.ts";
+import { watchDirectory } from "@tasuki/core/workflow/watch-directory.ts";
+import { createGateway, type Gateway } from "@tasuki/gateway/gateway.ts";
+import { queueFromEnv } from "@tasuki/gateway/queue/queue.ts";
+import { createUiApp } from "@tasuki/studio/server/app.ts";
+import { allowedHosts, HOST, PORT } from "@tasuki/studio/server/env.ts";
+import { createWorkerRuntime } from "@tasuki/worker/runtime.ts";
+
+export type StandaloneOptions = {
+  /** 画面のファイルの置き場所。省略時は studio-dist */
+  assetsDir?: string;
+  /** 定義のフォルダを見張り、エディタで書き換えられたら定期実行を登録し直す */
+  watch?: boolean;
+};
+
+/** Gateway・Studio・Worker を 1 プロセスで動かす。キューは既定で同じプロセスの中 */
+export async function startStandalone(options: StandaloneOptions = {}): Promise<void> {
+  const store = await openWorkflowStore();
+  const history = runHistoryFromEnv(process.env);
+
+  // 受け口が積んだ Job も、画面のテスト実行も、同じ runtime で動かす（停止のときにまとめて待てる）。
+  // Slack に投稿する口は gateway が持ち、つながったかどうかは後で決まるので、投稿のたびに引く
+  let gateway: Gateway | null = null;
+  const { run, drain } = createWorkerRuntime(store, history, function slack() {
+    return gateway?.poster() ?? null;
+  });
+  const queue = queueFromEnv(process.env, createJobHandler({ store, run, fetch }));
+  gateway = createGateway(store, queue, { PORT });
+
+  // 画面は Slack の接続を待たずに起動する（Slack に出られなくても画面とテスト実行は使える）
+  const ui = createUiApp({
+    store,
+    history,
+    run,
+    jobs: gateway.jobs,
+    slackConnected: gateway.slackConnected,
+    allowedHosts: allowedHosts(HOST, PORT),
+    assetsDir: options.assetsDir,
+    readOnly: booleanEnv("UI_READ_ONLY"),
+  });
+  const server = serve({ fetch: ui.fetch, port: PORT, hostname: HOST }, function (info) {
+    console.info(`[ui] http://${HOST}:${info.port} （定義: ${WORKFLOWS_DIR}）`);
+  });
+  // Slack につながるまで待たされることがあるので、見張りは先に始める
+  const unwatch = options.watch
+    ? watchDirectory(WORKFLOWS_DIR, function reload() {
+        return store.notify();
+      })
+    : null;
+  await gateway.start();
+
+  onShutdown(async function stop() {
+    unwatch?.();
+    server.close();
+    await gateway?.stop();
+    // 動いているワークフローを、基盤が強制終了するまでの猶予の中で待つ
+    await drain(SHUTDOWN_GRACE_MS);
+  });
+}

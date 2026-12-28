@@ -2,44 +2,45 @@
 // 署名付きのリクエスト → Workflows → D1 まで通ることを確かめる（Cloudflare にはつながない）
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { createHmac } from "node:crypto";
 import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { setTimeout as sleep } from "node:timers/promises";
 import { freePort, withServer, withTarball } from "./smoke-helpers.ts";
+import { slackCommand } from "./smoke-slack.ts";
 
 const CLI = join(import.meta.dirname, "..");
 const SECRET = "smoke-secret";
-const WORKFLOW = `id: smoke
-name: Smoke
-trigger:
-  type: command
-  command: /smoke
+const RUNS_TIMEOUT_MS = 30_000;
+
+function definition(id: string, trigger: string): string {
+  return `id: ${id}
+name: ${id}
+trigger: ${trigger}
 steps:
   - id: text
     type: template
     text: "got {{ trigger.text }}"
 `;
+}
 
-async function slackCommand(base: string, secret: string): Promise<Response> {
-  const body = new URLSearchParams({
-    command: "/smoke",
-    text: "hi",
-    user_id: "U1",
-    channel_id: "C1",
-    response_url: "",
-  }).toString();
-  const timestamp = String(Math.floor(Date.now() / 1000));
-  const digest = createHmac("sha256", secret).update(`v0:${timestamp}:${body}`).digest("hex");
-  return fetch(`${base}/slack/events`, {
-    method: "POST",
-    headers: {
-      "content-type": "application/x-www-form-urlencoded",
-      "x-slack-request-timestamp": timestamp,
-      "x-slack-signature": `v0=${digest}`,
-    },
-    body,
-  });
+/** 履歴が count 件になるまで待ち、余分に増えないことも確かめて、id → 結果で返す */
+async function waitForRuns(dir: string, count: number): Promise<Record<string, string>> {
+  const deadline = Date.now() + RUNS_TIMEOUT_MS;
+  let previous = -1;
+  while (Date.now() < deadline) {
+    const output = execFileSync("pnpm", ["--silent", "runs"], { cwd: dir, encoding: "utf8" });
+    const [{ results }] = JSON.parse(output) as [
+      { results: { workflow_id: string; result: string }[] },
+    ];
+    if (results.length === count && previous === count) {
+      return Object.fromEntries(
+        results.map(function (row) {
+          return [row.workflow_id, row.result];
+        }),
+      );
+    }
+    previous = results.length;
+  }
+  throw new Error(`実行が ${count} 件にならない（${previous} 件）`);
 }
 
 await withTarball(async function (dir, tarball) {
@@ -49,7 +50,7 @@ await withTarball(async function (dir, tarball) {
   };
   const scripts = {
     dev: `wrangler dev --port ${port}`,
-    runs: "wrangler d1 execute tasuki --local --json --command 'SELECT result FROM runs'",
+    runs: "wrangler d1 execute tasuki --local --json --command 'SELECT workflow_id, result FROM runs'",
   };
   await writeFile(join(dir, "package.json"), JSON.stringify({ private: true, scripts }));
   await writeFile(
@@ -64,17 +65,23 @@ await withTarball(async function (dir, tarball) {
   );
   await writeFile(join(dir, ".dev.vars"), `SLACK_SIGNING_SECRET=${SECRET}\n`);
   await mkdir(join(dir, "workflows"));
-  await writeFile(join(dir, "workflows", "smoke.yaml"), WORKFLOW);
+  const schedule = '{ type: schedule, cron: "0 9 * * 1-5", timezone: Asia/Tokyo, channel: C1 }';
+  const definitions = { command: "{ type: command, command: /smoke }", report: schedule };
+  for (const [id, trigger] of Object.entries(definitions)) {
+    await writeFile(join(dir, "workflows", `${id}.yaml`), definition(id, trigger));
+  }
 
   const base = `http://127.0.0.1:${port}`;
   await withServer(dir, "dev", base, async function () {
     assert.equal((await slackCommand(base, "wrong")).status, 401);
     assert.equal((await slackCommand(base, SECRET)).status, 200);
-    // Workflows が動かし終えて D1 に書くのを待つ
-    await sleep(3000);
+    // 同じ分が 2 回届いても、定期実行は 1 回だけ動く
+    const cron = `${base}/cdn-cgi/handler/scheduled?time=${Date.parse("2026-12-28T00:00:00Z")}`;
+    assert.equal((await fetch(cron)).status, 200);
+    assert.equal((await fetch(cron)).status, 200);
+    const runs = await waitForRuns(dir, 2);
+    assert.match(runs.command ?? "", /got hi/);
+    assert.match(runs.report ?? "", /"source":"schedule"/);
   });
-  const rows = execFileSync("pnpm", ["--silent", "runs"], { cwd: dir, encoding: "utf8" });
-  assert.match(rows, /got hi/);
-  assert.match(rows, /succeeded/);
   console.info("[smoke] Cloudflare Workers（手元の環境）で動いた");
 });

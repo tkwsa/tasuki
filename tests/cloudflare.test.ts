@@ -4,6 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import { describe, it } from "node:test";
 import { d1History } from "../apps/cloudflare/src/history-d1.ts";
 import type { D1, D1Statement } from "../apps/cloudflare/src/platform.ts";
+import { runJob } from "../apps/cloudflare/src/run-job.ts";
 import { dueJobs } from "../apps/cloudflare/src/schedule.ts";
 import { staticStore } from "../apps/cloudflare/src/static-store.ts";
 import { createDispatch } from "../apps/gateway/src/slack/dispatch.ts";
@@ -132,10 +133,14 @@ describe("Cloudflare の定期実行", () => {
     const daily = loadWorkflow(
       yaml("daily", '{ type: schedule, cron: "0 9 * * 1-5", timezone: Asia/Tokyo, channel: C1 }'),
     );
-    const due = (at: string) => dueJobs([daily], Date.parse(at)).map((job) => job.trigger);
+    const due = (at: string) =>
+      dueJobs([daily], Date.parse(at)).map(({ id, params }) => ({ id, trigger: params.trigger }));
     // 月曜の 9:00（日本時間）。起動が数秒ずれても同じ分として扱う
     assert.deepEqual(due("2026-12-28T00:00:07Z"), [
-      { channel: "C1", firedAt: "2026-12-28T00:00:00.000Z" },
+      {
+        id: `cron-${Date.parse("2026-12-28T00:00:00Z") / 60_000}-daily`,
+        trigger: { channel: "C1", firedAt: "2026-12-28T00:00:00.000Z" },
+      },
     ]);
     assert.deepEqual(due("2026-12-28T00:01:00Z"), []);
     assert.deepEqual(due("2026-12-27T00:00:00Z"), []);
@@ -194,5 +199,42 @@ describe("D1 の実行履歴", () => {
     const saved = await history.get("big");
     assert.equal(saved?.status, "succeeded");
     assert.equal(saved?.steps[0]?.output, undefined);
+  });
+});
+
+describe("Workflows で動かす Job", () => {
+  const store = staticStore({ cmd: yaml("cmd", "{ type: command, command: /hello }") });
+  const job: Job = { workflowId: "cmd", trigger: {}, source: "slack" };
+  const setupEnv = () => ({
+    DB: fakeD1(),
+    JOBS: { create: async () => undefined },
+    BOT_RUNS: { limit: async () => ({ success: true }) },
+  });
+
+  it("動かした結果を履歴に 1 件残す", async () => {
+    const env = setupEnv();
+    await runJob(env, store, job, { do: (_name, _config, callback) => callback() });
+    const runs = await d1History(env.DB).list();
+    assert.deepEqual(
+      runs.map(({ status }) => status),
+      ["succeeded"],
+    );
+  });
+
+  it("途中で切れたら、失敗を履歴に残してから失敗にする", async (t) => {
+    t.mock.method(console, "error", () => undefined);
+    const env = setupEnv();
+    const step = {
+      do: async (name: string, _config: object, callback: () => Promise<string>) => {
+        if (name === "run") {
+          throw new Error("timed out");
+        }
+        return callback();
+      },
+    };
+    await assert.rejects(runJob(env, store, job, step), /timed out/);
+    const [run] = await d1History(env.DB).list();
+    assert.equal(run?.status, "failed");
+    assert.match(run?.error?.message ?? "", /timed out/);
   });
 });

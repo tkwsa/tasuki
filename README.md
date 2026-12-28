@@ -84,7 +84,15 @@ From your own repository you can deploy the Slack receiver, scheduled runs and w
 | Run history                  | D1 (the table is created on first use)                |
 | Definitions                  | `workflows/` is bundled at deploy time                |
 
-1. Add `wrangler` as a dev dependency and copy [`apps/cloudflare/wrangler.example.jsonc`](apps/cloudflare/wrangler.example.jsonc) to `wrangler.jsonc`
+1. Put the settings below in `pnpm-workspace.yaml`, then run `pnpm add -D wrangler` (without them pnpm stops because of unapproved build scripts). Copy [`apps/cloudflare/wrangler.example.jsonc`](apps/cloudflare/wrangler.example.jsonc) to `wrangler.jsonc`
+
+   ```yaml
+   allowBuilds:
+     esbuild: false
+     workerd: false
+     sharp: false
+   ```
+
 2. Add the `scripts` to your `package.json`
 
    ```json
@@ -97,10 +105,12 @@ From your own repository you can deploy the Slack receiver, scheduled runs and w
 
 - To try it locally, put the secrets in `.dev.vars` and run `pnpm dev:cf`. Add `.dev.vars` and `.wrangler/` to `.gitignore`
 - Redeploy after changing a definition
-- Cron expressions can't include seconds, because the Worker only wakes up every minute
+- Set `timezone` on scheduled workflows. Workers run in UTC, so the build stops when it is missing. Cron expressions can't include seconds, because the Worker only wakes up every minute
+- A run can take up to 6 hours. If it is cut off, the history records it as failed (`onError` does not run)
+- The limit on runs triggered by other bots (5 per minute) is approximate, because Cloudflare counts it per location
 - `LLM_MAX_CONCURRENCY` applies within a single run only, since each run executes separately
 - If a result is too large for one D1 row (2 MB), its inputs and outputs are dropped and only the outcome is kept
-- The free plan allows 10 ms of CPU time per invocation; move to the paid plan if runs fail because of it
+- The free plan allows 10 ms of CPU time and 50 outgoing requests per invocation; move to the paid plan if runs fail because of it
 
 ### Receiving webhooks (GitHub)
 

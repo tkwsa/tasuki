@@ -2,21 +2,12 @@ import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import type { RunResult } from "./engine.ts";
-import { LIST_LIMIT, type RunHistory } from "./history.ts";
+import { LIST_LIMIT, parseRow, type RunHistory } from "./history.ts";
 
 // これより古い実行は消す（ファイルが際限なく大きくならないように）
 const KEEP = 1000;
 // ほかのプロセスが書いている間に待つ時間（1 プロセス版と Worker が同じファイルに書くときなど）
 const BUSY_TIMEOUT_MS = 5000;
-
-/** 残した行を読む。壊れた行は読み飛ばす（1 件のせいで一覧が全部出なくならないように） */
-function parseRow(value: unknown): RunResult | undefined {
-  try {
-    return JSON.parse(String(value)) as RunResult;
-  } catch {
-    return undefined;
-  }
-}
 
 /** 実行結果を SQLite のファイルに残す。再起動しても消えない。path が ":memory:" ならメモリの中 */
 export class SqliteRunHistory implements RunHistory {

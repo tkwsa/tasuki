@@ -10,11 +10,15 @@ export type D1 = {
   batch: (statements: D1Statement[]) => Promise<unknown>;
 };
 
-export type JobsBinding = { create: (options: { params: object }) => Promise<unknown> };
+export type JobsBinding = {
+  create: (options: { id?: string; params: object }) => Promise<unknown>;
+};
 
 export type RateLimitBinding = {
   limit: (options: { key: string }) => Promise<{ success: boolean }>;
 };
+
+export type ExecutionContext = { waitUntil: (promise: Promise<unknown>) => void };
 
 /** wrangler.jsonc で付ける binding と、secret に置く値 */
 export type TasukiEnv = {

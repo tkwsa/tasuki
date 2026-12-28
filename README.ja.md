@@ -84,7 +84,15 @@ Socket Mode は Slack と常につながっているので、プロセスを動�
 | 実行履歴                | D1（テーブルは最初に使うときに作る）          |
 | 定義                    | デプロイのときに `workflows/` を同梱          |
 
-1. `wrangler` を開発用の依存に足し、[`apps/cloudflare/wrangler.example.jsonc`](apps/cloudflare/wrangler.example.jsonc) を `wrangler.jsonc` として置く
+1. `pnpm-workspace.yaml` に下を書いてから `pnpm add -D wrangler` で足し（書かないと、未承認のビルドスクリプトがあるとして pnpm が止まる）、[`apps/cloudflare/wrangler.example.jsonc`](apps/cloudflare/wrangler.example.jsonc) を `wrangler.jsonc` として置く
+
+   ```yaml
+   allowBuilds:
+     esbuild: false
+     workerd: false
+     sharp: false
+   ```
+
 2. `package.json` の `scripts` に足す
 
    ```json
@@ -97,10 +105,12 @@ Socket Mode は Slack と常につながっているので、プロセスを動�
 
 - 手元で試すときは、secret を `.dev.vars` に書いて `pnpm dev:cf`。`.dev.vars` と `.wrangler/` は `.gitignore` に足す
 - 定義を変えたらデプロイし直す
-- cron に秒は書けない（毎分しか起きないため）
+- 定期実行には `timezone` を書く（Workers の時刻は UTC なので、無ければデプロイを止める）。cron に秒は書けない（毎分しか起きないため）
+- 1 回の実行は 6 時間まで。途中で切れたら、履歴に失敗として残る（`onError` は動かない）
+- ほかの bot の投稿での起動の上限（1 分 5 回）は、Cloudflare の拠点ごとに数えるおおよその値になる
 - `LLM_MAX_CONCURRENCY` は 1 回の実行の中だけで効く（実行ごとに別々に動くため）
 - 結果が大きすぎて D1 の 1 行（2 MB）に収まらない実行は、入力と出力を落として成否だけを残す
-- 無料プランは 1 回の CPU 時間が 10 ms までなので、足りずに失敗するなら有料プランにする
+- 無料プランは 1 回の CPU 時間が 10 ms まで、外への通信は 1 回の起動で 50 件までなので、足りずに失敗するなら有料プランにする
 
 ### Webhook（GitHub）で受ける
 

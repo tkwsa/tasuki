@@ -1,25 +1,41 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { WORKFLOWS_DIR } from "@tasuki/core/env.ts";
+import type { Workflow } from "@tasuki/core/workflow/schema.ts";
 import { WorkflowStore } from "@tasuki/core/workflow/store.ts";
 import { directoryFiles } from "@tasuki/core/workflow/store-fs.ts";
 
 const OUT = ".tasuki/cloudflare/worker.js";
 
-/** 定義を同梱した Worker の入口を作る。読めない定義があれば作らずに止める（デプロイしてから気づかないように） */
+// 定期実行の id（cron-<分>-<ワークフローの id>）を、Workflows の上限の 100 文字に収める
+const MAX_ID_LENGTH = 80;
+
+/** 定義としては正しくても、Cloudflare では書いたとおりに動かないもの */
+function cloudflareProblems({ id, trigger }: Workflow): string[] {
+  if (trigger.type !== "schedule") {
+    return [];
+  }
+  return [
+    // 毎分しか起きないので、秒は効かない
+    ...(trigger.cron.trim().split(/\s+/).length > 5
+      ? [`cron に秒を書けない（${trigger.cron}）`]
+      : []),
+    // 手元ではマシンの時刻で動くが、Cloudflare では UTC になり、黙ってずれる
+    ...(trigger.timezone === undefined ? ["timezone を書く（省略すると UTC で動く）"] : []),
+    ...(id.length > MAX_ID_LENGTH ? [`id を ${MAX_ID_LENGTH} 文字までにする`] : []),
+  ];
+}
+
+/** 定義を同梱した Worker の入口を作る。直すところがあれば作らずに止める（デプロイしてから気づかないように） */
 export async function buildCloudflare(): Promise<void> {
   const entries = await new WorkflowStore(directoryFiles(WORKFLOWS_DIR)).list();
+  if (entries.length === 0) {
+    throw new Error(`${WORKFLOWS_DIR} に定義（*.yaml）が無い`);
+  }
   const errors = entries.flatMap(function (entry) {
-    if (!entry.ok) {
-      return entry.errors.map(function (error) {
-        return `${entry.id}.yaml: ${error}`;
-      });
-    }
-    const { trigger } = entry.workflow;
-    // 毎分しか起きないので、秒まで書いた cron は書いたとおりに動かない
-    return trigger.type === "schedule" && trigger.cron.trim().split(/\s+/).length > 5
-      ? [`${entry.id}.yaml: Cloudflare では cron に秒を書けない（${trigger.cron}）`]
-      : [];
+    return (entry.ok ? cloudflareProblems(entry.workflow) : entry.errors).map(function (error) {
+      return `${entry.id}.yaml: ${error}`;
+    });
   });
   if (errors.length > 0) {
     throw new Error(`定義を直してからデプロイする:\n${errors.join("\n")}`);

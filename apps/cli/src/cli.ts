@@ -9,11 +9,15 @@ function packageVersion(): string {
   return (JSON.parse(manifest) as { version: string }).version;
 }
 
-async function run(watch: boolean): Promise<void> {
+/** 設定は読み込んだ時点の環境変数で決まるので、設定を使うものを import する前に呼ぶ */
+function loadEnv(): void {
   if (existsSync(".env")) {
     process.loadEnvFile(".env");
   }
-  // 設定は読み込んだ時点の環境変数で決まるので、.env のあとに読む
+}
+
+async function run(watch: boolean): Promise<void> {
+  loadEnv();
   const { startStandalone } = await import("@tasuki/standalone/start.ts");
   await startStandalone({ watch, assetsDir: join(import.meta.dirname, "studio") });
 }
@@ -22,6 +26,7 @@ const command = parseCommand(process.argv.slice(2));
 if (command.kind === "run") {
   await run(command.watch);
 } else if (command.kind === "build-cloudflare") {
+  loadEnv();
   const { buildCloudflare } = await import("./build-cloudflare.ts");
   await buildCloudflare().catch(function report(error: Error) {
     console.error(error.message);

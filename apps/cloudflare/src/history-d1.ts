@@ -1,5 +1,5 @@
 import type { RunResult, StepResult } from "@tasuki/core/workflow/engine.ts";
-import { LIST_LIMIT, type RunHistory } from "@tasuki/core/workflow/history.ts";
+import { LIST_LIMIT, parseRow, type RunHistory } from "@tasuki/core/workflow/history.ts";
 import type { D1 } from "./platform.ts";
 
 // これより古い実行は消す（SQLite 版と同じ）
@@ -50,8 +50,9 @@ export function d1History(db: D1): RunHistory {
   }
   async function select(sql: string, ...values: (string | number)[]): Promise<RunResult[]> {
     const { results } = await (await prepare(sql)).bind(...values).all();
-    return results.map(function (row) {
-      return JSON.parse(row.result) as RunResult;
+    return results.flatMap(function (row) {
+      const run = parseRow(row.result);
+      return run === undefined ? [] : [run];
     });
   }
   return {

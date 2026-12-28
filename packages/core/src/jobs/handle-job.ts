@@ -18,6 +18,8 @@ type Deps = {
  * replyUrl があれば、失敗を本人に返す（onError が知らせ終えた失敗は返さない）
  */
 export function createJobHandler(deps: Deps): (job: Job) => Promise<RunResult | null> {
+  // Cloudflare Workers の fetch は、オブジェクトのメソッドとして呼ぶと失敗する
+  const { fetch: send } = deps;
   return async function handle(job) {
     const workflow = await deps.store.workflow(job.workflowId);
     if (workflow === null) {
@@ -28,15 +30,13 @@ export function createJobHandler(deps: Deps): (job: Job) => Promise<RunResult | 
     if (job.replyUrl?.startsWith(REPLY_URL_PREFIX) === true) {
       for (const text of failureReplies([run])) {
         // 返せなくても投げない（Job の失敗にすると、キューが送り直してワークフローがもう一度動く）
-        await deps
-          .fetch(job.replyUrl, {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({ response_type: "ephemeral", text }),
-          })
-          .catch(function report(error: unknown) {
-            console.error(`[job] ${job.workflowId} の失敗を返せなかった:`, error);
-          });
+        await send(job.replyUrl, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ response_type: "ephemeral", text }),
+        }).catch(function report(error: unknown) {
+          console.error(`[job] ${job.workflowId} の失敗を返せなかった:`, error);
+        });
       }
     }
     return run;

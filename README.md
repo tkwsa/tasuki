@@ -72,6 +72,36 @@ Socket Mode keeps a connection open to Slack, so the process has to keep running
 - The UI (`PORT` / `HOST`) stays on its own port and has no authentication, so don't expose it
 - Scheduled runs (the `schedule` trigger) use a clock inside the process, so they don't run while there are 0 instances. If you use them, set the minimum instances to 1 or run in Socket Mode
 
+### Running on Cloudflare Workers
+
+From your own repository you can deploy the Slack receiver, scheduled runs and webhooks to Cloudflare (this continues "Using it from your own repository"). The UI is not included yet.
+
+| Role                         | Uses                                                  |
+| ---------------------------- | ----------------------------------------------------- |
+| Receiving Slack and webhooks | A Worker (`/slack/events`, `/webhooks/<id>`)          |
+| Running workflows            | Workflows (failed runs are not retried automatically) |
+| Scheduled runs               | A Cron Trigger that fires every minute                |
+| Run history                  | D1 (the table is created on first use)                |
+| Definitions                  | `workflows/` is bundled at deploy time                |
+
+1. Add `wrangler` as a dev dependency and copy [`apps/cloudflare/wrangler.example.jsonc`](apps/cloudflare/wrangler.example.jsonc) to `wrangler.jsonc`
+2. Add the `scripts` to your `package.json`
+
+   ```json
+   { "scripts": { "dev:cf": "wrangler dev", "deploy": "wrangler deploy", "secret": "wrangler secret put" } }
+   ```
+
+3. Deploy with `pnpm run deploy`. It runs `tasuki build-cloudflare` first and stops if a definition is invalid
+4. Set the values with `pnpm secret SLACK_SIGNING_SECRET` and `pnpm secret SLACK_BOT_TOKEN`. Do the same for `ANTHROPIC_API_KEY` if you use `llm` steps, and for any `WF_*` your workflows read
+5. Switch the Slack app to HTTP (step 3 of "Receiving over HTTP (Events API)"). The URL is `https://<your Worker>/slack/events`
+
+- To try it locally, put the secrets in `.dev.vars` and run `pnpm dev:cf`. Add `.dev.vars` and `.wrangler/` to `.gitignore`
+- Redeploy after changing a definition
+- Cron expressions can't include seconds, because the Worker only wakes up every minute
+- `LLM_MAX_CONCURRENCY` applies within a single run only, since each run executes separately
+- If a result is too large for one D1 row (2 MB), its inputs and outputs are dropped and only the outcome is kept
+- The free plan allows 10 ms of CPU time per invocation; move to the paid plan if runs fail because of it
+
 ### Receiving webhooks (GitHub)
 
 Workflows with the `webhook` trigger are started by deliveries from other services. GitHub is the only provider for now.
@@ -286,7 +316,8 @@ Every receiver acknowledges only after the job is queued. Set `QUEUE=cloud-tasks
 pnpm check       # Biome (format and lint)
 pnpm typecheck
 pnpm test
-pnpm test:cli    # build the package, install it in a temporary folder and start it
+pnpm build:cli && pnpm test:cli    # build the package, install it in a temporary folder and start it
+pnpm test:cloudflare  # run the same package in the local Workers environment
 pnpm dev:studio  # rebuild the UI into studio-dist/ whenever its files change
 ```
 
@@ -303,4 +334,5 @@ The repository is a pnpm workspace with one package per part (see "Running the p
 | `apps/worker`     | Receives queued jobs and runs the workflows                                                     |
 | `apps/site`       | The landing page and the in-browser demo                                                        |
 | `apps/standalone` | Runs the Gateway, the Studio and the Worker in one process                                      |
+| `apps/cloudflare` | The entry point that receives on Cloudflare Workers and runs on Workflows                       |
 | `apps/cli`        | The `tasuki` command. Bundles all of the above into one package                                 |

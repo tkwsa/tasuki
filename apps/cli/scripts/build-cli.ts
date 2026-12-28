@@ -14,13 +14,16 @@ const manifest = JSON.parse(await readFile(join(CLI, "package.json"), "utf8")) a
 await rm(OUT, { recursive: true, force: true });
 const [server] = await Promise.all([
   build({
-    entryPoints: [join(CLI, "src", "cli.ts")],
-    outfile: join(OUT, "cli.js"),
+    entryPoints: {
+      cli: join(CLI, "src", "cli.ts"),
+      cloudflare: join(CLI, "..", "cloudflare", "src", "index.ts"),
+    },
+    outdir: OUT,
     bundle: true,
     format: "esm",
     platform: "node",
     target: "node24",
-    external: Object.keys(manifest.dependencies),
+    external: [...Object.keys(manifest.dependencies), "cloudflare:workers"],
     metafile: true,
     logLevel: "warning",
   }),

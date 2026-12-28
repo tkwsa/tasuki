@@ -1,0 +1,18 @@
+// 使う側のリポジトリに wrangler.jsonc として置く
+{
+  "name": "tasuki",
+  // `tasuki build-cloudflare` が workflows/ から作る
+  "main": ".tasuki/cloudflare/worker.js",
+  "build": { "command": "tasuki build-cloudflare", "watch_dir": "workflows" },
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  // 毎分起こし、時刻が来た定期実行だけを動かす
+  "triggers": { "crons": ["* * * * *"] },
+  "workflows": [{ "name": "tasuki-jobs", "binding": "JOBS", "class_name": "JobWorkflow" }],
+  "d1_databases": [{ "binding": "DB", "database_name": "tasuki" }],
+  // ほかの bot の投稿での起動は、ワークフローとチャンネルの組ごとに 1 分 5 回まで
+  "ratelimits": [
+    { "name": "BOT_RUNS", "namespace_id": "1001", "simple": { "limit": 5, "period": 60 } }
+  ],
+  "observability": { "enabled": true }
+}

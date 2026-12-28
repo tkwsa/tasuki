@@ -24,4 +24,6 @@ jobs:
       - run: pnpm test
       - run: pnpm build:studio
       - run: pnpm build:site
+      - run: pnpm build:cli
       - run: pnpm test:cli
+      - run: pnpm test:cloudflare

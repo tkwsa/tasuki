@@ -21,6 +21,12 @@ async function run(watch: boolean): Promise<void> {
 const command = parseCommand(process.argv.slice(2));
 if (command.kind === "run") {
   await run(command.watch);
+} else if (command.kind === "build-cloudflare") {
+  const { buildCloudflare } = await import("./build-cloudflare.ts");
+  await buildCloudflare().catch(function report(error: Error) {
+    console.error(error.message);
+    process.exitCode = 1;
+  });
 } else if (command.kind === "version") {
   console.info(packageVersion());
 } else if (command.kind === "help") {

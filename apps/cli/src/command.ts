@@ -1,5 +1,6 @@
 export type Command =
   | { kind: "run"; watch: boolean }
+  | { kind: "build-cloudflare" }
   | { kind: "help" }
   | { kind: "version" }
   | { kind: "unknown"; input: string };
@@ -8,6 +9,8 @@ export const USAGE = `使い方: tasuki <コマンド>
 
   dev      画面・Slack の受け口・定期実行を動かす。workflows/ の変更を見張り、定期実行を登録し直す
   start    同じものを、見張らずに動かす
+  build-cloudflare
+           workflows/ を同梱した Cloudflare Workers の入口を .tasuki/cloudflare/ に作る
 
 コマンドを実行したフォルダの workflows/ と .env を使う。
 `;
@@ -23,6 +26,9 @@ export function parseCommand(args: string[]): Command {
   }
   if ((name === "dev" || name === "start") && rest.length === 0) {
     return { kind: "run", watch: name === "dev" };
+  }
+  if (name === "build-cloudflare" && rest.length === 0) {
+    return { kind: "build-cloudflare" };
   }
   return { kind: "unknown", input: args.join(" ") };
 }

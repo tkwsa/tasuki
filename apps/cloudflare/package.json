@@ -1,0 +1,18 @@
+{
+  "name": "@tasuki/cloudflare",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Cloudflare Workers で受けて Workflows で動かす入口",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    "./*": "./src/*"
+  },
+  "dependencies": {
+    "@tasuki/core": "workspace:*",
+    "@tasuki/gateway": "workspace:*",
+    "@tasuki/worker": "workspace:*",
+    "croner": "^11.1.0",
+    "hono": "^5.0.2"
+  }
+}

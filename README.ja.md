@@ -99,7 +99,7 @@ Socket Mode は Slack と常につながっているので、プロセスを動�
    { "scripts": { "dev:cf": "wrangler dev", "deploy": "wrangler deploy", "secret": "wrangler secret put" } }
    ```
 
-3. `pnpm run deploy` でデプロイする。先に `tasuki build-cloudflare` が動き、読めない定義があれば止まる
+3. `pnpm run deploy` でデプロイする。先に `tasuki build-cloudflare` が動き、読めない定義があれば止まる。push で自動でデプロイするなら「GitHub とつないでデプロイする」
 4. `pnpm secret SLACK_SIGNING_SECRET` と `pnpm secret SLACK_BOT_TOKEN` で値を入れる。`llm` ステップを使うなら `ANTHROPIC_API_KEY`、ワークフローから引く `WF_*` も同じように入れる
 5. Slack App を HTTP に切り替える（「HTTP（Events API）で受ける」の 3）。URL は `https://<Worker の URL>/slack/events`
 
@@ -118,11 +118,35 @@ Socket Mode は Slack と常につながっているので、プロセスを動�
 
 1. [`apps/cloudflare/wrangler.studio.example.jsonc`](apps/cloudflare/wrangler.studio.example.jsonc) を `wrangler.studio.jsonc` として置き、`database_id` に受け口の Worker が使っている D1 の ID を書く（Cloudflare の画面の D1 で見る）
 2. `package.json` の `scripts` に `"deploy:studio": "wrangler deploy -c wrangler.studio.jsonc"` を足し、`pnpm run deploy:studio` でデプロイする。この時点では 503 を返す
-3. Cloudflare の画面で、この Worker を Access で守り、見てよい人だけを許可する
-4. `wrangler.studio.jsonc` の `ACCESS_TEAM_DOMAIN`（`https://<チーム名>.cloudflareaccess.com`）と `ACCESS_AUD`（Access のアプリの Application Audience (AUD) Tag）を書き、デプロイし直す
+3. Cloudflare の画面でこの Worker の「Access」→「Protect this Worker behind Access」を開き、「All traffic」を選んで、見てよい人だけを許可する
+4. `wrangler.studio.jsonc` の `ACCESS_TEAM_DOMAIN`（`https://<チーム名>.cloudflareaccess.com`）と `ACCESS_AUD`（Zero Trust の「Access controls」→「Applications」→ このアプリの「Edit」→「Additional settings」にある Application Audience (AUD) Tag）を書き、デプロイし直す
 
 - 定義はこちらにも同梱するので、変えたら両方をデプロイし直す
 - 503 なら `ACCESS_TEAM_DOMAIN` か `ACCESS_AUD` が無いか読めない、またはチーム名の違いや一時的な障害で Access の鍵を取れない（理由は Worker のログに出る）。ログインしたのに 403 なら、値が違うか、Access がこの URL を守っていない
+
+### GitHub とつないでデプロイする
+
+Cloudflare の Workers Builds で使う側のリポジトリをつなぐと、main に push するたびにデプロイされ、手元での `wrangler login` は要らない。設定ファイルと `scripts` は上の 2 つの節と同じものを使う。
+
+1. tasuki の tgz をリポジトリの中（`vendor/` など）に置き、`package.json` からそのパスで参照して、lockfile と一緒にコミットする
+2. GitHub に push してから、Cloudflare の「Workers & Pages」→「Create application」→「GitHub」でリポジトリを選ぶ
+3. Worker ごとに 1 回ずつ、下の値でつなぐ。Worker の名前は設定ファイルの `name` と揃え、Build command は空のままにする
+
+   | Worker         | Deploy command           | Preview command                    |
+   | -------------- | ------------------------ | ---------------------------------- |
+   | Slack の受け口 | `pnpm run deploy`        | `pnpm run deploy --dry-run`        |
+   | 画面           | `pnpm run deploy:studio` | `pnpm run deploy:studio --dry-run` |
+
+4. `SLACK_SIGNING_SECRET` などは、Worker の「Settings」→「Variables and Secrets」に種類「Secret」で足し、デプロイする
+
+- D1 は受け口の最初のデプロイで作られる。画面の `database_id` は、その後で書く
+- tgz を新しくするときは、ファイル名も変える（同じ名前のままだと、中身が変わったことが分かりにくい）
+
+うまくいかないとき:
+
+- `Fetching repository failed` でビルドが止まる: リポジトリが空でないか、GitHub 側で Cloudflare にこのリポジトリへのアクセスを許可しているかを見る
+- Slack の Request URL が Verified にならない: `/slack/events` に署名なしで POST し、503 なら secret が Worker に届いていない、401 なら届いている（401 でも Verified にならないなら Signing Secret の値が違う）
+- 入れたはずの secret が届かない: ビルド用の変数の欄に入れていないか、種類が「Text」になっていないかを見る。前者は動いている Worker に渡らず、後者は次のデプロイで消える
 
 ### Webhook（GitHub）で受ける
 

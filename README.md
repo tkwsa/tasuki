@@ -99,7 +99,7 @@ From your own repository you can deploy the Slack receiver, scheduled runs and w
    { "scripts": { "dev:cf": "wrangler dev", "deploy": "wrangler deploy", "secret": "wrangler secret put" } }
    ```
 
-3. Deploy with `pnpm run deploy`. It runs `tasuki build-cloudflare` first and stops if a definition is invalid
+3. Deploy with `pnpm run deploy`. It runs `tasuki build-cloudflare` first and stops if a definition is invalid. To deploy automatically on push, see "Deploying from GitHub"
 4. Set the values with `pnpm secret SLACK_SIGNING_SECRET` and `pnpm secret SLACK_BOT_TOKEN`. Do the same for `ANTHROPIC_API_KEY` if you use `llm` steps, and for any `WF_*` your workflows read
 5. Switch the Slack app to HTTP (step 3 of "Receiving over HTTP (Events API)"). The URL is `https://<your Worker>/slack/events`
 
@@ -118,11 +118,35 @@ You can deploy a view-only UI for definitions and run history as a separate Work
 
 1. Copy [`apps/cloudflare/wrangler.studio.example.jsonc`](apps/cloudflare/wrangler.studio.example.jsonc) to `wrangler.studio.jsonc`, and set `database_id` to the ID of the D1 database the receiver uses (shown under D1 in the Cloudflare dashboard)
 2. Add `"deploy:studio": "wrangler deploy -c wrangler.studio.jsonc"` to the `scripts` in `package.json` and run `pnpm run deploy:studio`. It returns 503 at this point
-3. In the Cloudflare dashboard, protect this Worker with Access and allow only the people who may see it
-4. Set `ACCESS_TEAM_DOMAIN` (`https://<your team>.cloudflareaccess.com`) and `ACCESS_AUD` (the Application Audience (AUD) Tag of the Access application) in `wrangler.studio.jsonc`, then deploy again
+3. In the Cloudflare dashboard, open this Worker's "Access" tab → "Protect this Worker behind Access", choose "All traffic", and allow only the people who may see it
+4. Set `ACCESS_TEAM_DOMAIN` (`https://<your team>.cloudflareaccess.com`) and `ACCESS_AUD` (the Application Audience (AUD) Tag, found in Zero Trust under "Access controls" → "Applications" → "Edit" on this application → "Additional settings") in `wrangler.studio.jsonc`, then deploy again
 
 - Definitions are bundled here too, so redeploy both Workers after changing one
 - A 503 means `ACCESS_TEAM_DOMAIN` or `ACCESS_AUD` is missing or invalid, or that the Access keys can't be fetched because of a wrong team name or a temporary outage (the Worker logs show the reason). A 403 after signing in means a value is wrong or Access isn't protecting this URL
+
+### Deploying from GitHub
+
+If you connect your own repository through Cloudflare Workers Builds, every push to main is deployed and you don't need `wrangler login` locally. The configuration files and `scripts` are the same as in the two sections above.
+
+1. Put the tasuki tgz inside the repository (for example in `vendor/`), reference that path from `package.json`, and commit it together with the lockfile
+2. Push to GitHub, then pick the repository in the Cloudflare dashboard under "Workers & Pages" → "Create application" → "GitHub"
+3. Connect it once per Worker with the values below. The Worker name must match `name` in its configuration file. Leave the build command empty
+
+   | Worker         | Deploy command           | Preview command                    |
+   | -------------- | ------------------------ | ---------------------------------- |
+   | Slack receiver | `pnpm run deploy`        | `pnpm run deploy --dry-run`        |
+   | UI             | `pnpm run deploy:studio` | `pnpm run deploy:studio --dry-run` |
+
+4. Add `SLACK_SIGNING_SECRET` and the other values under the Worker's "Settings" → "Variables and Secrets" with the type "Secret", then deploy
+
+- The receiver's first deploy creates the D1 database. Fill in the UI's `database_id` after that
+- When you update the tgz, change its file name too, so that it is clear the contents changed
+
+Troubleshooting:
+
+- The build stops with `Fetching repository failed`: check that the repository isn't empty and that Cloudflare has been given access to it on GitHub
+- Slack's Request URL doesn't become Verified: send an unsigned POST to `/slack/events`. A 503 means the secret hasn't reached the Worker; a 401 means it has (if it still isn't Verified, the Signing Secret value is wrong)
+- A secret you added doesn't arrive: check that you didn't put it in the build variables, which the running Worker never sees, or save it as "Text", which the next deploy removes
 
 ### Receiving webhooks (GitHub)
 

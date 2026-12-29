@@ -85,7 +85,8 @@ export function createRunner(deps: EngineDeps, history: RunHistory): Runner {
     const id = options.id ?? crypto.randomUUID();
     const { mode, source } = options;
     // 始まりのログだけがあって終わりが無ければ、途中で切れている
-    logEvent("info", "run.started", { runId: id, workflowId: workflow.id, mode, source });
+    const { id: workflowId, version } = workflow;
+    logEvent("info", "run.started", { runId: id, workflowId, version, mode, source });
     const run = await runWorkflow(workflow, trigger, { ...options, id }, depsFor(options));
     await recordRun(history, run);
     return run;

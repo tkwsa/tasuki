@@ -5,12 +5,14 @@ import type { JsonObject } from "../workflow/schema.ts";
 
 /**
  * 受け口（Slack・定期実行・Webhook）が作る、共通のイベントの形。どのワークフローを、どの入力で動かすか。
- * 定義そのものは持たず、動かす側がそのときの定義を読む（積んでから動くまでに保存された内容で動かす）
+ * 定義そのものは持たず、動かす側がそのときの定義を読む。version があれば、同じ版かどうかを確かめてから動かす
  */
 export type Job = {
   /** イベントとワークフローの組で決まる（job-id.ts）。同じ id の Job は 1 回だけ動かす */
   id: string;
   workflowId: string;
+  /** 積むときに見た定義の版。Cloud Scheduler など、版を知らないものが積んだときは無い */
+  version?: string;
   trigger: JsonObject;
   source: Exclude<RunSource, "ui">;
   /** 失敗を本人に返す先（Slack のコマンドの response_url） */
@@ -32,6 +34,10 @@ const jobSchema = z.object({
     .regex(/^[A-Za-z0-9_-]{1,100}$/)
     .optional(),
   workflowId: z.string().min(1),
+  version: z
+    .string()
+    .regex(/^[0-9a-f]{40}$/)
+    .optional(),
   trigger: jsonObjectSchema,
   source: z.enum(["slack", "schedule", "webhook"]),
   replyUrl: z.string().optional(),
@@ -43,11 +49,12 @@ export function parseJob(value: unknown): ReceivedJob | null {
   if (!parsed.success) {
     return null;
   }
-  const { id, replyUrl, ...job } = parsed.data;
+  const { id, version, replyUrl, ...job } = parsed.data;
   return {
     ...job,
     trigger: job.trigger as JsonObject,
     ...(id === undefined ? {} : { id }),
+    ...(version === undefined ? {} : { version }),
     ...(replyUrl === undefined ? {} : { replyUrl }),
   };
 }

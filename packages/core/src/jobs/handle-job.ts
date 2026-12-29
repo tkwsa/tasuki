@@ -8,6 +8,7 @@ import type { WorkflowStore } from "../workflow/store.ts";
 import type { ClaimJob } from "./claims-sqlite.ts";
 import { failedRun } from "./failed-run.ts";
 import type { Job } from "./job.ts";
+import { checkDefinition } from "./job-problem.ts";
 import { failureReplies } from "./replies.ts";
 
 // 失敗を返してよい先。積まれた内容が偽物でも、ほかの宛先へは送らない
@@ -21,10 +22,12 @@ type Deps = {
   fetch: typeof fetch;
   /** 同じ Job を二度動かさないための確かめ。キューが同じ Job を 1 回しか渡さないなら要らない */
   claim?: ClaimJob;
+  /** true なら、積んだあとに定義が変わっていても、今の定義で動かす。既定は動かさずに失敗にする */
+  runOtherVersion?: boolean;
 };
 
 /**
- * キューから届いた 1 件を動かす。定義はそのとき保存されているものを読み、無ければ失敗として履歴に残す。
+ * キューから届いた 1 件を動かす。定義はそのとき保存されているものを読み、無いか、積んだときと版が違えば、失敗として履歴に残す。
  * もう動かした Job なら null を返す。
  * 動かす前に claim で id を押さえるので、途中で落ちた Job が届き直しても動かし直さない（投稿などの副作用が重なるため）。
  * replyUrl があれば、失敗を本人に返す（onError が知らせ終えた失敗は返さない）
@@ -33,12 +36,17 @@ export function createJobHandler(deps: Deps): (job: Job) => Promise<RunResult | 
   // Cloudflare Workers の fetch は、オブジェクトのメソッドとして呼ぶと失敗する
   const { fetch: send } = deps;
   async function start(job: Job, workflow: Workflow | null): Promise<RunResult> {
-    if (workflow !== null) {
-      return deps.run(workflow, job.trigger, { id: job.id, mode: "live", source: job.source });
+    const checked = checkDefinition(job, workflow, deps.runOtherVersion ?? false);
+    if (checked.ok) {
+      const options = { id: job.id, mode: "live", source: job.source } as const;
+      return deps.run(checked.workflow, job.trigger, options);
     }
-    const message = "ワークフローの定義が無いか読めない";
     const startedAt = new Date().toISOString();
-    const run = failedRun(job, "missing-definition", message, { startedAt });
+    const run = failedRun(job, checked.cause, checked.message, {
+      startedAt,
+      workflowName: workflow?.name,
+      version: job.version,
+    });
     await recordRun(deps.history, run);
     return run;
   }

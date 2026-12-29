@@ -1,4 +1,5 @@
 import type { ReactNode, RefObject } from "react";
+import { DefinitionVersion } from "./definition-version.tsx";
 import type { EditorCommands } from "./editor-actions.ts";
 import type { Messages } from "./messages.ts";
 import { UndoButtons } from "./undo-buttons.tsx";
@@ -7,6 +8,8 @@ import type { ViewMode } from "./use-view-mode.ts";
 type Props = {
   t: Messages;
   title: string;
+  /** 保存されている定義の版 */
+  version: string | undefined;
   errors: string[];
   dirty: boolean;
   notice: string | null;
@@ -34,6 +37,7 @@ export function WorkspaceBar(props: Props) {
       <span className={valid ? "chip ok" : "chip error"} role="status">
         {valid ? t.valid : `${t.invalidDefinition} (${errors.length})`}
       </span>
+      {props.version === undefined ? null : <DefinitionVersion t={t} version={props.version} />}
       {props.dirty ? <span className="chip">{t.unsaved}</span> : null}
       {props.notice === null ? null : <span className="chip ok">{props.notice}</span>}
       {props.readOnly ? (

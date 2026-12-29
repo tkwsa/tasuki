@@ -237,6 +237,7 @@ Each event is one line. `jobId` (receiving and queueing) and `runId` (the run an
 | `job.duplicate` / `job.already_ran` | The same event arrived again, so it didn't run                                                                                                                       |
 | `job.enqueue_failed`                | It couldn't be queued. Slack resends it over HTTP, and scheduled runs are tried once more (a later `job.queued` with the same ID means it was queued)                |
 | `job.throttled`                     | Too many runs triggered by a bot's posts, so it didn't run                                                                                                           |
+| `job.version_changed`               | The definition changed after the job was queued (warn). `queuedVersion` is the version when it was queued, `version` the current one                                 |
 | `run.started` / `run.finished`      | The start and end of a run. When `status` is `failed`, `stepId` and `error` say why                                                                                  |
 | `run.history_failed`                | The run finished but couldn't be saved to the history. `status` is the run's result                                                                                  |
 | `run.interrupted`                   | The run was cut off partway (Cloudflare only)                                                                                                                        |
@@ -247,6 +248,15 @@ Each event is one line. `jobId` (receiving and queueing) and `runId` (the run an
 - The default is readable text. `LOG_FORMAT=json` writes one-line JSON, which services such as Cloud Logging can filter by field. On Cloudflare the default is JSON
 - There are no fields for trigger input or step input and output, but values inside error messages (up to 500 characters) do appear. If a `fail` step's `message` contains `{{ trigger.text }}`, the post's text is logged
 - `WF_` and `WEBHOOK_SECRET_` variables and the Slack, Anthropic and other tokens become `***` even inside error messages. Logs written directly by libraries such as Bolt aren't covered
+
+### Definition versions
+
+Every run records the version of the definition it used, in the history and in the logs (`version` in `run.started` / `run.finished`). For `workflow` steps, the version of the called workflow is recorded on the step.
+
+- The version depends only on the YAML's content and equals `git hash-object workflows/<id>.yaml`. `git log --find-object=<version>` finds the commits that contain that definition (commit the files with LF line endings). The UI shows the first 7 characters, and the full value on hover
+- **If the definition changes between receiving an event and running it, the run fails without doing anything** ("Definition changed" in the UI; for commands the user is told too). This avoids posting and the like without knowing which definition is used. The history then records the version from when the event was received. Trigger it with a new event to run the new definition (GitHub's "Redeliver" is the same delivery, so it won't run, and a scheduled run waits for its next time). To run the current definition anyway, set `RUN_OTHER_VERSION=true`
+- Only the first workflow is checked. Workflows called by `workflow` steps use the definition at the time they run. Scheduled runs queued by your own server's cron or by Cloud Scheduler carry no version, so they use the current definition
+- The UI shows the saved definition's version in the bar and each run's version in its result. A run of another version is pointed out and isn't shown on the graph. Runs from before versions were recorded show "version not recorded" and still appear on the graph as before
 
 ## UI
 

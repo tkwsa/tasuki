@@ -35,6 +35,7 @@ export const DEBUG_MESSAGES: Record<"ja" | "en", DebugMessages> = {
     runCause: {
       interrupted: "途中で切れた",
       "missing-definition": "定義が無い",
+      "version-mismatch": "定義が変わった",
       cancelled: "途中で止めた",
     },
     viewOnlyNote: "見るだけの画面。定義の変更はリポジトリ（PR）で行う。",
@@ -64,6 +65,7 @@ export const DEBUG_MESSAGES: Record<"ja" | "en", DebugMessages> = {
     runCause: {
       interrupted: "Interrupted",
       "missing-definition": "No definition",
+      "version-mismatch": "Definition changed",
       cancelled: "Cancelled",
     },
     viewOnlyNote: "This UI is view-only. Change definitions in the repository (by pull request).",

@@ -110,11 +110,13 @@ describe("Slack の HTTP の受け口（Bolt なし）", () => {
       {
         id: await jobId("slack", "T1", "cmd"),
         workflowId: "cmd",
+        version: jobs[0]?.version,
         source: "slack",
         trigger: { user: "U1", channel: "C1", command: "/hello", text: "a b" },
         replyUrl: "https://hooks.slack.com/r",
       },
     ]);
+    assert.match(jobs[0]?.version ?? "", /^[0-9a-f]{40}$/);
     const missing = await post(body("/none"), { headers: form });
     assert.match(await missing.text(), /対応するワークフローが無い/);
   });
@@ -323,6 +325,38 @@ describe("Workflows で動かす Job", () => {
     assert.equal(run?.status, "failed");
     assert.deepEqual([run?.id, run?.cause], ["job-1", "interrupted"]);
     assert.match(run?.error?.message ?? "", /timed out/);
+  });
+
+  it("途中で切れた実行には、積んだときではなく動かした版を残す", async (t) => {
+    for (const level of ["error", "warn", "info"] as const) {
+      t.mock.method(console, level, () => undefined);
+    }
+    t.after(() => {
+      delete process.env.RUN_OTHER_VERSION;
+    });
+    const interrupted = async (reaches: boolean) => {
+      const env = setupEnv();
+      const step = {
+        do: async (name: string, _config: object, callback: () => Promise<string>) => {
+          if (name !== "run") {
+            return callback();
+          }
+          if (reaches) {
+            await callback();
+            // 履歴に残す前に切れたことにする
+            await env.DB.prepare("DELETE FROM runs").all();
+          }
+          throw new Error("lost");
+        },
+      };
+      await assert.rejects(runJob(env, store, { ...job, version: "a".repeat(40) }, step), /lost/);
+      return (await d1History(env.DB).list())[0]?.workflowVersion;
+    };
+    process.env.RUN_OTHER_VERSION = "true";
+    assert.equal(await interrupted(true), (await store.workflow("cmd"))?.version);
+    assert.equal(await interrupted(false), undefined);
+    delete process.env.RUN_OTHER_VERSION;
+    assert.equal(await interrupted(false), "a".repeat(40));
   });
 
   it("結果を残し終えてから切れたら、残っている結果を失敗で書き換えない", async (t) => {

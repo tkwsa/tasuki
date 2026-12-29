@@ -41,6 +41,7 @@ export function Workspace(props: Props) {
       <WorkspaceBar
         t={t}
         title={id === null ? t.newWorkflow : `${id}.yaml`}
+        version={ws.shown.version}
         errors={ws.errors}
         dirty={ws.draft.source !== ws.draft.saved}
         notice={ws.notice}
@@ -98,7 +99,7 @@ export function Workspace(props: Props) {
             payloadError={ws.payloadError}
             onPayload={ws.setPayload}
             note={testMode.simulate ? t.simulateNote : props.testRunNote}
-            run={ws.run}
+            shown={ws.shown}
             live={ws.live}
             runs={ws.runs}
             onOpenRun={ws.openRun}

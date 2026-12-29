@@ -10,6 +10,7 @@ import { MemoryRunHistory } from "../packages/core/src/workflow/history.ts";
 import { createRunner } from "../packages/core/src/workflow/runner.ts";
 import { WorkflowStore } from "../packages/core/src/workflow/store.ts";
 import { directoryFiles } from "../packages/core/src/workflow/store-fs.ts";
+import { definitionVersion } from "../packages/core/src/workflow/version.ts";
 import { fakeDeps } from "./helpers.ts";
 
 const ORIGIN = "http://localhost";
@@ -94,7 +95,10 @@ describe("Studio の API", () => {
     const updated = hello.replace("name: Hello", "name: Hello 2");
     const response = await send(ctx.app, "PUT", "/api/workflows/hello", { source: updated });
     assert.equal(response.status, 200);
-    assert.deepEqual(await response.json(), { id: "hello" });
+    assert.deepEqual(await response.json(), {
+      id: "hello",
+      version: await definitionVersion(updated),
+    });
     assert.equal(await readFile(join(ctx.dir, "hello.yaml"), "utf8"), updated);
   });
 
@@ -119,7 +123,10 @@ describe("Studio の API", () => {
     const created = hello.replaceAll("hello", "greet");
     const response = await send(ctx.app, "POST", "/api/workflows", { source: created });
     assert.equal(response.status, 201);
-    assert.deepEqual(await response.json(), { id: "greet" });
+    assert.deepEqual(await response.json(), {
+      id: "greet",
+      version: await definitionVersion(created),
+    });
     assert.equal(await readFile(join(ctx.dir, "greet.yaml"), "utf8"), created);
   });
 

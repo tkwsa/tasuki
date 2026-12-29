@@ -237,6 +237,7 @@ trigger:
 | `job.duplicate` / `job.already_ran` | 同じイベントがもう一度届いたので、動かさなかった                                                                          |
 | `job.enqueue_failed`                | 積めなかった。Slack の HTTP では再送され、定期実行は 1 回やり直す（あとに同じ id の `job.queued` があれば積めている）     |
 | `job.throttled`                     | bot の投稿での起動が上限を超えたので、動かさなかった                                                                      |
+| `job.version_changed`               | 積んだあとに定義が変わっていた（warn）。`queuedVersion` は積んだときの版、`version` は今の版                              |
 | `run.started` / `run.finished`      | 実行の始まりと終わり。`status` が `failed` なら `stepId` と `error` に理由が出る                                          |
 | `run.history_failed`                | 実行は終わったが、履歴に残せなかった。`status` は実行の結果                                                               |
 | `run.interrupted`                   | 実行が途中で切れた（Cloudflare だけ）                                                                                     |
@@ -247,6 +248,15 @@ trigger:
 - 既定は読みやすい文で、`LOG_FORMAT=json` なら 1 行の JSON にする（Cloud Logging などで項目ごとに絞れる）。Cloudflare では既定が JSON
 - トリガーの入力とステップの入出力の項目は無い。ただし、エラーの文（500 文字まで）に入った値は出る。`fail` の `message` に `{{ trigger.text }}` を書けば、投稿の本文がログに出る
 - `WF_` と `WEBHOOK_SECRET_` の環境変数、Slack・Anthropic などのトークンは、エラーの文に入っていても `***` にする。Bolt などのライブラリが直接出すログは対象外
+
+### 定義の版
+
+実行ごとに、動かした定義の版を履歴とログ（`run.started` / `run.finished` の `version`）に残す。`workflow` ステップで呼んだ先の版も、そのステップに残る。
+
+- 版は YAML の中身だけで決まり、`git hash-object workflows/<id>.yaml` と同じ値になる。`git log --find-object=<版>` で、その定義が入ったコミットを探せる（リポジトリには LF の改行で入れておく）。画面には先頭の 7 文字を出し、カーソルを合わせると全体が出る
+- **受けてから動かすまでに定義が変わっていたら、動かさずに失敗にする**（画面では「定義が変わった」、コマンドなら本人にも返す）。どちらの定義で動くのか分からないまま投稿などをしないため。このとき履歴に残るのは、受けたときの版。新しいイベントで起動し直せば、新しい定義で動く（GitHub の「Redeliver」は同じ配信なので動かず、定期実行は次の予定まで動かない）。今の定義で動かしてよければ `RUN_OTHER_VERSION=true` にする
+- 確かめるのは最初のワークフローだけ。`workflow` で呼ぶ先は、動かすときの定義を使う。自分のサーバーの cron や Cloud Scheduler が積む定期実行には版が無いので、今の定義で動く
+- 画面では、バーに保存されている定義の版、実行結果にその実行の版を出す。版が違う実行はそのことを知らせ、グラフには重ねない。この記録が付く前の実行は「版の記録なし」と出し、今までどおりグラフに重ねる
 
 ## 画面
 

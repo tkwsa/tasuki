@@ -1,4 +1,5 @@
 import type { RunResult } from "@tasuki/core/workflow/engine.ts";
+import { queuedVersion } from "@tasuki/core/workflow/version.ts";
 import type { Failure, StudioApi } from "./api-client.ts";
 import type { Messages } from "./messages.ts";
 import type { Route } from "./route.ts";
@@ -11,6 +12,8 @@ export type Opened =
       kind: "workspace";
       id: string | null;
       source: string;
+      /** 保存されている定義の版。新しい定義や、読めない定義には無い */
+      version?: string;
       errors: string[];
       run: RunResult | null;
     }
@@ -39,5 +42,7 @@ export async function loadRoute(api: StudioApi, t: Messages, route: OpenRoute): 
   }
   // ファイル名と id の食い違いなど、サーバーでしか分からないエラーは開いた時点で出す
   const errors = entry.value.ok ? [] : entry.value.errors;
-  return { kind: "workspace", id, source: entry.value.source, errors, run: run?.value ?? null };
+  const version = entry.value.ok ? queuedVersion(entry.value.workflow) : {};
+  const { source } = entry.value;
+  return { kind: "workspace", id, source, ...version, errors, run: run?.value ?? null };
 }

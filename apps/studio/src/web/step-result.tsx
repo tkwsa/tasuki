@@ -1,4 +1,5 @@
 import type { StepResult } from "@tasuki/core/workflow/engine.ts";
+import { DefinitionVersion } from "./definition-version.tsx";
 import { formatJson } from "./format.ts";
 import type { Messages } from "./messages.ts";
 
@@ -46,7 +47,12 @@ export function StepResultView({ t, step }: { t: Messages; step: StepResult }) {
       )}
       {step.calls === undefined ? null : (
         <details>
-          <summary>{t.calls(step.calls.length)}</summary>
+          <summary>
+            {t.calls(step.calls.length)}{" "}
+            {step.workflowVersion === undefined ? null : (
+              <DefinitionVersion t={t} version={step.workflowVersion} />
+            )}
+          </summary>
           <div className="iteration">
             <StepList t={t} steps={step.calls} />
           </div>

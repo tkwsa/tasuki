@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import type { StudioApi } from "./api-client.ts";
 import type { Messages } from "./messages.ts";
 import { navigate } from "./route.ts";
-import { RunList } from "./run-view.tsx";
+import { RunList } from "./run-list.tsx";
 
 type Props = {
   api: StudioApi;

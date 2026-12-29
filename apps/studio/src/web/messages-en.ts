@@ -2,6 +2,7 @@ import type { Messages } from "./messages.ts";
 import { DEBUG_MESSAGES } from "./messages-debug.ts";
 import { EDIT_MESSAGES } from "./messages-edit.ts";
 import { TEST_MODE_MESSAGES } from "./messages-test-mode.ts";
+import { VERSION_MESSAGES } from "./messages-version.ts";
 
 /** 新規作成画面に最初から入れておく定義 */
 const NEW_WORKFLOW_SOURCE = `id: my-workflow
@@ -21,6 +22,7 @@ export const en: Messages = {
   ...EDIT_MESSAGES.en,
   ...DEBUG_MESSAGES.en,
   ...TEST_MODE_MESSAGES.en,
+  ...VERSION_MESSAGES.en,
   lang: "en",
   dateLocale: "en-US",
   slackStatus(connected) {

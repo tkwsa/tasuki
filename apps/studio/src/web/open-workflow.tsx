@@ -61,6 +61,7 @@ export function OpenWorkflow({ api, t, route, onOpened, ...rest }: Props) {
       t={t}
       id={opened.id}
       source={opened.source}
+      version={opened.version}
       initialErrors={opened.errors}
       initialRun={opened.run}
       {...rest}

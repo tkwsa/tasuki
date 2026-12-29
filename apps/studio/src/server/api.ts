@@ -2,6 +2,7 @@ import type { ParseResult } from "@tasuki/core/workflow/schema.ts";
 import type { WorkflowEntry } from "@tasuki/core/workflow/store.ts";
 import { Hono } from "hono";
 import { readJsonBody, type SourceBody, sourceOf } from "./api-body.ts";
+import { savedAs } from "./api-saved.ts";
 import { createTestRun } from "./api-test-run.ts";
 import type { Locale, UiRoutesDeps } from "./routes-deps.ts";
 
@@ -75,7 +76,7 @@ export function createStudioApi(deps: UiRoutesDeps): Hono {
     }
     const result = await store.create(source);
     return result.ok
-      ? c.json({ id: result.workflow.id }, 201)
+      ? c.json(savedAs(result.workflow), 201)
       : c.json({ errors: result.errors }, 422);
   });
 
@@ -85,7 +86,7 @@ export function createStudioApi(deps: UiRoutesDeps): Hono {
       return c.json({ errors: ["source"] }, 422);
     }
     const result = await store.update(c.req.param("id"), source);
-    return result.ok ? c.json({ id: result.workflow.id }) : c.json({ errors: result.errors }, 422);
+    return result.ok ? c.json(savedAs(result.workflow)) : c.json({ errors: result.errors }, 422);
   });
 
   api.post("/test", createTestRun(deps));

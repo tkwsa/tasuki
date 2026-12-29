@@ -3,6 +3,7 @@ import type { Job, JobQueue } from "@tasuki/core/jobs/job.ts";
 import { jobId } from "@tasuki/core/jobs/job-id.ts";
 import type { Workflow } from "@tasuki/core/workflow/schema.ts";
 import { scheduleInput } from "@tasuki/core/workflow/trigger-input.ts";
+import { queuedVersion } from "@tasuki/core/workflow/version.ts";
 import { Cron } from "croner";
 
 const MINUTE_MS = 60_000;
@@ -11,7 +12,8 @@ const MINUTE_MS = 60_000;
 export async function dueJobs(workflows: Workflow[], scheduledTime: number): Promise<Job[]> {
   const at = new Date(Math.floor(scheduledTime / MINUTE_MS) * MINUTE_MS);
   const jobs: Job[] = [];
-  for (const { id, trigger } of workflows) {
+  for (const workflow of workflows) {
+    const { id, trigger } = workflow;
     if (trigger.type !== "schedule") {
       continue;
     }
@@ -20,6 +22,7 @@ export async function dueJobs(workflows: Workflow[], scheduledTime: number): Pro
       jobs.push({
         id: await jobId("schedule", at.toISOString(), id),
         workflowId: id,
+        ...queuedVersion(workflow),
         trigger: scheduleInput(trigger, at),
         source: "schedule",
       });

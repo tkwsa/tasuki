@@ -2,7 +2,9 @@ import type { RunResult } from "@tasuki/core/workflow/engine.ts";
 import type { LiveRun } from "./debug/live-run.ts";
 import { LiveView } from "./live-view.tsx";
 import type { Messages } from "./messages.ts";
-import { RunList, RunView } from "./run-view.tsx";
+import { RunList } from "./run-list.tsx";
+import { RunView } from "./run-view.tsx";
+import type { ShownRun } from "./use-shown-run.ts";
 
 export type BottomTab = "input" | "result" | "runs";
 
@@ -16,7 +18,7 @@ type Props = {
   payloadError: string | null;
   onPayload: (payload: string) => void;
   note: string;
-  run: RunResult | null;
+  shown: ShownRun;
   live: LiveRun;
   runs: RunResult[] | null;
   onOpenRun: (run: RunResult) => void;
@@ -24,7 +26,8 @@ type Props = {
 
 /** 下のペイン。テスト用の入力・実行結果・実行の一覧を切り替える */
 export function BottomPanel(props: Props) {
-  const { t, tab, run } = props;
+  const { t, tab } = props;
+  const { run, version, otherVersion } = props.shown;
   const labels: Partial<Record<BottomTab, string>> = {
     ...(props.canTest ? { input: t.testInput } : {}),
     result: t.testResult,
@@ -70,12 +73,18 @@ export function BottomPanel(props: Props) {
             {props.live.running ? null : run === null ? (
               <p className="muted">{t.noRuns}</p>
             ) : (
-              <RunView t={t} run={run} />
+              <RunView t={t} run={run} current={otherVersion ? version : undefined} />
             )}
           </>
         ) : null}
         {tab === "runs" ? (
-          <RunList t={t} runs={props.runs} selected={run?.id} onSelect={props.onOpenRun} />
+          <RunList
+            t={t}
+            runs={props.runs}
+            version={version}
+            selected={run?.id}
+            onSelect={props.onOpenRun}
+          />
         ) : null}
       </div>
     </section>

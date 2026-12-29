@@ -1,6 +1,7 @@
 import type { JobQueue } from "@tasuki/core/jobs/job.ts";
 import { jobId } from "@tasuki/core/jobs/job-id.ts";
 import type { JsonObject, Workflow } from "@tasuki/core/workflow/schema.ts";
+import { queuedVersion } from "@tasuki/core/workflow/version.ts";
 
 /**
  * 当たったワークフローを全部積む。1 件が積めなくてもほかは積み、積めなかった数を返す（理由は loggedQueue がログに残す）。
@@ -19,6 +20,7 @@ export async function enqueueAll(
       return queue.enqueue({
         id: await jobId("slack", eventKey, workflow.id),
         workflowId: workflow.id,
+        ...queuedVersion(workflow),
         trigger,
         source: "slack",
         ...reply,

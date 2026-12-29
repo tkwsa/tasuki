@@ -11,22 +11,21 @@ const NARROW_VIEW_MODES: ViewMode[] = ["visual", "yaml"];
 /** 上の段の割合（%）。キーは Panel の id */
 type Layout = { editor: number; graph: number; inspector: number };
 
-const SPLIT_LAYOUT: Layout = { editor: 38, graph: 38, inspector: 24 };
+const WIDE_LAYOUTS: Record<ViewMode, Layout> = {
+  visual: { editor: 0, graph: 76, inspector: 24 },
+  split: { editor: 38, graph: 38, inspector: 24 },
+  yaml: { editor: 100, graph: 0, inspector: 0 },
+};
 
-/** split はそのときの割合。visual はエディタの分をグラフに足す */
-function wideLayout(mode: ViewMode, split: Layout): Layout {
-  if (mode === "yaml") {
-    return { editor: 100, graph: 0, inspector: 0 };
-  }
-  return mode === "split"
-    ? split
-    : { editor: 0, graph: split.editor + split.graph, inspector: split.inspector };
-}
-
-/** 畳まれたペインがあれば、split に戻したときに全部が出るように最初の割合にする */
-function toSplitLayout(current: Record<string, number>): Layout {
+/** 覚えておく割合。出すはずのペインが畳まれているなど、見せ方と合わなければ最初の割合にする */
+function toRemember(mode: ViewMode, current: Record<string, number>): Layout {
+  const initial = WIDE_LAYOUTS[mode];
   const { editor = 0, graph = 0, inspector = 0 } = current;
-  return Math.min(editor, graph, inspector) > 0 ? { editor, graph, inspector } : SPLIT_LAYOUT;
+  const matches =
+    editor > 0 === initial.editor > 0 &&
+    graph > 0 === initial.graph > 0 &&
+    inspector > 0 === initial.inspector > 0;
+  return matches ? { editor, graph, inspector } : initial;
 }
 
 function narrowLayout(mode: ViewMode, selected: string | null): Layout {
@@ -47,21 +46,21 @@ export function useViewMode(narrow: boolean, selected: string | null) {
   const [chosen, setMode] = useState<ViewMode>("split");
   const mode = narrow && chosen === "split" ? "visual" : chosen;
   const group = useGroupRef();
-  const split = useRef(SPLIT_LAYOUT);
-  const wasSplit = useRef(false);
+  const layouts = useRef(WIDE_LAYOUTS);
+  /** 直前の広い画面での見せ方。狭い画面だったときは null */
+  const left = useRef<ViewMode | null>(null);
   // 広い画面では、選び直しても利用者が動かした割合を変えない
   const opened = narrow ? selected : null;
   useEffect(
     function applyMode() {
       // 1 枚ずつ開閉すると、空いた幅の配り方がライブラリ任せになって元の割合に戻らない。
-      // split を離れるときの割合を覚えておき、いつも 3 枚まとめて決める
-      if (wasSplit.current && !narrow && group.current !== null) {
-        split.current = toSplitLayout(group.current.getLayout());
+      // 離れるときの割合を見せ方ごとに覚えておき、いつも 3 枚まとめて決める
+      if (left.current !== null && group.current !== null) {
+        const remembered = toRemember(left.current, group.current.getLayout());
+        layouts.current = { ...layouts.current, [left.current]: remembered };
       }
-      wasSplit.current = !narrow && mode === "split";
-      group.current?.setLayout(
-        narrow ? narrowLayout(mode, opened) : wideLayout(mode, split.current),
-      );
+      left.current = narrow ? null : mode;
+      group.current?.setLayout(narrow ? narrowLayout(mode, opened) : layouts.current[mode]);
     },
     [mode, narrow, opened, group],
   );

@@ -76,13 +76,23 @@ describe("tasuki init", () => {
     await writeFile(join(dir, "wrangler.jsonc"), "mine");
     await mkdir(join(dir, "workflows"));
     await writeFile(join(dir, "workflows", "own.yaml"), "x");
-    await init(true);
+    const log = await init(true);
+    assert.match(log.join("\n"), /scripts\.dev は別の内容がある/);
     const { scripts } = JSON.parse(await read("package.json"));
     assert.equal(scripts.dev, "mine");
     assert.equal(scripts["deploy:studio"], "wrangler deploy -c wrangler.studio.jsonc");
     assert.equal(await read("wrangler.jsonc"), "mine");
     assert.match(await read("wrangler.studio.jsonc"), /^\{/);
     assert.deepEqual(await readdir(join(dir, "workflows")), ["own.yaml"]);
+  });
+
+  it("読めないファイルがあれば、何も書き換えずに断る", async () => {
+    const { dir, read, init } = await setup();
+    await writeFile(join(dir, "package.json"), "{}");
+    await writeFile(join(dir, "pnpm-workspace.yaml"), "a: [");
+    await assert.rejects(init(true), /pnpm-workspace.yaml を YAML として読めない/);
+    assert.deepEqual((await readdir(dir)).sort(), ["package.json", "pnpm-workspace.yaml"]);
+    assert.equal(await read("package.json"), "{}");
   });
 
   it("package.json が無ければ、何も置かずに断る", async () => {
@@ -100,6 +110,7 @@ describe("tasuki init", () => {
       mergeAllowBuilds("# memo\nallowBuilds:\n  esbuild: true\n", ["esbuild", "sharp"]),
       "# memo\nallowBuilds:\n  esbuild: true\n  sharp: false\n",
     );
+    assert.equal(mergeAllowBuilds("allowBuilds:\n", ["sharp"]), "allowBuilds:\n  sharp: false\n");
     assert.equal(mergeAllowBuilds("", ["sharp"]), "allowBuilds:\n  sharp: false\n");
   });
 });

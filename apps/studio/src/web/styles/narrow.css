@@ -60,3 +60,8 @@
 .narrow .run-meta {
   flex-wrap: wrap;
 }
+
+.close-inspector {
+  align-self: flex-end;
+  margin: 6px 12px 0;
+}

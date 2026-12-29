@@ -20,7 +20,7 @@ export function Workspace(props: Props) {
   const workflow = ws.draft.parsed.ok ? ws.draft.parsed.workflow : null;
   const gui = useGuiEdit({ source: ws.draft.source, workflow, readOnly, edit: ws.edit });
   const narrow = useNarrow();
-  const view = useViewMode(narrow, gui.selected !== null);
+  const view = useViewMode(narrow, gui.selected);
   const commands = useRef<EditorCommands | null>(null);
   const pins = usePins(id);
   const debug = { workflow, run: ws.run, pins, busy: ws.busy, onRun: ws.testRun };
@@ -62,6 +62,7 @@ export function Workspace(props: Props) {
             gui={gui}
             variables={variables}
             commands={commands}
+            group={view.group}
             panels={view.panels}
             narrow={narrow}
             debug={canTest ? debug : null}

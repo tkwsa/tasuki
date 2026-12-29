@@ -1,5 +1,12 @@
 import type { RefObject } from "react";
-import { Group, Panel, type PanelImperativeHandle, Separator } from "react-resizable-panels";
+import {
+  Group,
+  type GroupImperativeHandle,
+  Panel,
+  type PanelImperativeHandle,
+  Separator,
+} from "react-resizable-panels";
+import { CloseInspector } from "./close-inspector.tsx";
 import type { DebugProps } from "./debug-section.tsx";
 import type { EditorCommands } from "./editor-actions.ts";
 import { GraphView } from "./graph-view.tsx";
@@ -19,6 +26,7 @@ type Props = {
   gui: GuiEdit;
   variables: string[];
   commands: RefObject<EditorCommands | null>;
+  group: RefObject<GroupImperativeHandle | null>;
   panels: Panels;
   /** 狭い画面では縦に積む */
   narrow: boolean;
@@ -36,6 +44,7 @@ export function TopPanes({
   gui,
   variables,
   commands,
+  group,
   panels,
   narrow,
   onSelect,
@@ -47,8 +56,9 @@ export function TopPanes({
     ? { editor: "0%", inspector: "0%" }
     : { editor: "38%", inspector: "24%" };
   return (
-    <Group orientation={narrow ? "vertical" : "horizontal"}>
+    <Group groupRef={group} orientation={narrow ? "vertical" : "horizontal"}>
       <Panel
+        id="editor"
         panelRef={panels.editor}
         defaultSize={startSize.editor}
         minSize="15%"
@@ -73,7 +83,7 @@ export function TopPanes({
         )}
       </Panel>
       <Separator className="separator" />
-      <Panel panelRef={panels.graph} minSize="20%" collapsible className="pane">
+      <Panel id="graph" panelRef={panels.graph} minSize="20%" collapsible className="pane">
         <h2 className="pane-title">
           {t.graph}
           {stale ? <span className="stale">{t.staleGraph}</span> : null}
@@ -96,12 +106,14 @@ export function TopPanes({
       </Panel>
       <Separator className="separator" />
       <Panel
+        id="inspector"
         panelRef={panels.inspector}
         defaultSize={startSize.inspector}
-        minSize={narrow ? "50%" : "15%"}
+        minSize="15%"
         collapsible
         className="pane"
       >
+        {narrow ? <CloseInspector t={t} gui={gui} /> : null}
         <Inspector t={t} source={ws.draft.source} gui={gui} variables={variables} debug={debug} />
       </Panel>
     </Group>

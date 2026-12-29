@@ -60,7 +60,7 @@ export function GraphView(props: Props) {
   return (
     <div className="graph-view">
       <ReactFlow
-        key={fitKey}
+        key={`${fitKey}:${narrow}`}
         nodes={nodes}
         edges={edges}
         nodeTypes={NODE_TYPES}

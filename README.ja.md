@@ -8,177 +8,93 @@
 
 駅伝の襷のように、ステップが前の結果を次へ渡していく Slack のワークフロー。
 
-Slack App（[Bolt for JavaScript](https://docs.slack.dev/tools/bolt-js/)）で動くワークフローを YAML で定義し、ブラウザで閲覧・編集・テスト実行できるようにした手元用の試作。
+YAML で定義したワークフローを Slack App で動かし、ブラウザで閲覧・編集・テスト実行できる。手元のほか、Cloudflare Workers などに載せて常時動かすこともできる。
 
 - ワークフローは `workflows/*.yaml` に 1 ファイル 1 本で置く。画面で保存すると、このファイルが書き換わる
 - Slack とは既定では Socket Mode でつなぐので、公開 URL は要らない（HTTP の Events API でも受けられる）
 - Slack のトークンが無くても、画面とテスト実行は動く
 
-## 動かし方
+## 手元で試す
 
-Node.js 24 以上と pnpm が要る。
+Node.js 24 以上と pnpm が要る。Slack のトークンは無くていい。
 
 ```sh
+git clone https://github.com/tkwsa/tasuki.git
+cd tasuki
 pnpm install
-cp .env.example .env   # Slack につなぐときだけトークンを書く
 pnpm dev               # http://127.0.0.1:3000
 ```
 
-### 自分のリポジトリから使う
+`workflows/` に入っているサンプルを、画面で見たりテスト実行したりできる。インストールせずに見るだけなら[デモ](https://tasuki.tkwsa.dev/demo/)がある。
 
-1 つの CLI パッケージにまとめられるので、使う側のリポジトリには定義と設定だけを置ける。レジストリにはまだ公開していないので、ここで tgz を作り、そのファイルを入れる。
+## 自分のリポジトリで使う
 
-```sh
-pnpm pack:cli                       # apps/cli/tasuki-<version>.tgz に書き出す
+使う側のリポジトリには、定義と設定だけを置く。レジストリにはまだ公開していないので、tasuki のリポジトリで tgz を作り、それを入れる。
 
-cd ../my-workflows
-pnpm add ../tasuki/apps/cli/tasuki-0.1.0.tgz
-```
+1. tasuki のリポジトリで tgz を作る（`apps/cli/tasuki-<version>.tgz` に書き出される）
 
-使う側の `package.json` の `scripts` にコマンドを足す。
+   ```sh
+   pnpm pack:cli
+   ```
 
-```json
-{ "scripts": { "dev": "tasuki dev", "start": "tasuki start" } }
-```
+2. 隣に自分のリポジトリを作り、tgz を中に置いて入れる
+
+   ```sh
+   mkdir ../my-workflows && cd ../my-workflows
+   git init
+   pnpm init
+   mkdir workflows vendor
+   cp ../tasuki/apps/cli/tasuki-0.1.0.tgz vendor/
+   pnpm add ./vendor/tasuki-0.1.0.tgz
+   ```
+
+3. `package.json` の `scripts` にコマンドを足す
+
+   ```json
+   { "scripts": { "dev": "tasuki dev", "start": "tasuki start" } }
+   ```
+
+4. `workflows/hello.yaml` を置く（書き方は「[ワークフローの書き方](#ワークフローの書き方)」）
+
+   ```yaml
+   id: hello
+   name: hello に返事する
+   trigger:
+     type: message
+     pattern: "^[Hh]ello"
+   steps:
+     - id: reply
+       type: slack.post
+       text: "<@{{ trigger.user }}> こんにちは"
+       thread: true
+   ```
+
+5. `.gitignore` に `node_modules/`・`.tasuki/`（実行履歴）・`.env` を書く
+6. `pnpm dev` で起動し、http://127.0.0.1:3000 を開く
 
 - どちらも、実行したフォルダの `workflows/` と `.env` を使う。環境変数は `.env.example` と同じ
 - `tasuki dev` は `workflows/` を見張り、ファイルを直接書き換えたときも定期実行を登録し直す。`tasuki start` では、直接書き換えたら再起動する（画面での保存はどちらでも反映される）
-- 使う側のリポジトリをほかの人や CI でも入れるなら、tgz をその中に置いてコミットする（リポジトリの外のパスは相手の環境に無い）
-- 実行履歴は `.tasuki/` に残る。`.env` と一緒に `.gitignore` に足す
+- tgz もコミットする（リポジトリの外のパスは、ほかの人や CI の環境に無い）
 
-### Slack につなぐ
+## Slack につなぐ
 
-1. [Slack API](https://api.slack.com/apps) で「Create New App」→「From an app manifest」を選び、`slack-app-manifest.yaml` を貼り付ける
-2. 「Basic Information」→「App-Level Tokens」で `connections:write` のトークン（`xapp-`）を作り、`SLACK_APP_TOKEN` に書く
-3. ワークスペースにインストールし、「OAuth & Permissions」の Bot User OAuth Token（`xoxb-`）を `SLACK_BOT_TOKEN` に書く
-4. 使うチャンネルに App を招待する
+1. [Slack API](https://api.slack.com/apps) で「Create New App」→「From an app manifest」を選び、[`slack-app-manifest.yaml`](slack-app-manifest.yaml) を貼り付ける（`slash_commands` はサンプル用なので、自分のワークフローのコマンドに書き換える）
+2. 「Basic Information」→「App-Level Tokens」で `connections:write` のトークン（`xapp-`）を作り、`.env` の `SLACK_APP_TOKEN` に書く
+3. ワークスペースにインストールし、「OAuth & Permissions」の Bot User OAuth Token（`xoxb-`）を `.env` の `SLACK_BOT_TOKEN` に書く
+4. 使うチャンネルに App を招待し、`pnpm dev` を起動し直す
 
 スラッシュコマンドは Slack 側にも登録が要る。ワークフローでコマンドを増やしたら、マニフェストにも足して App を更新する。
 
 応答が遅れて Slack が同じイベントを送り直したとき（理由が `http_timeout`）は、二重に動かさないよう捨てる。接続エラーなどで最初の配信が届かなかった送り直しは動かす。Socket Mode と HTTP のどちらでも同じ。
 
-### HTTP（Events API）で受ける
+## 常時動かす
 
-Socket Mode は Slack と常につながっているので、プロセスを動かし続ける必要がある。リクエストが来たときだけ起動する環境（Cloud Run の最小インスタンス数 0 など）で動かすときは、HTTP で受ける。
+`pnpm dev` を動かしている間だけ Slack に応答する。常時動かすなら、次のどちらかにする。
 
-1. `.env` に `SLACK_MODE=http` と `SLACK_SIGNING_SECRET`（「Basic Information」の Signing Secret）を書く。`SLACK_APP_TOKEN` は要らない
-2. Slack からのリクエストは `SLACK_PORT`（既定 3001）・`SLACK_HOST`（既定 0.0.0.0）の `/slack/events` で受ける。公開 URL をここへ向ける
-3. マニフェストの `settings.socket_mode_enabled` を `false` にし、`settings.event_subscriptions.request_url` と各スラッシュコマンドの `url` に `https://<公開 URL>/slack/events` を書いて App を更新する
-
-- リクエストの署名は Bolt が検証する。コマンドとイベントは先に応答（ack）してからワークフローを動かすので、インスタンスが動いている間は Slack の 3 秒の制限に収まる。0 台から起動するときは起動に 3 秒を超えることがあり、スラッシュコマンドは Slack にタイムアウトと表示される（ワークフロー自体は後で動く）
-- `SLACK_PORT` は画面の `PORT` と別にする（同じなら起動を止める）。HTTP では受け口を開けなかったら起動を止める。Cloud Run のように `PORT` を基盤が決める環境では、コンテナのポートを `SLACK_PORT` に合わせ、画面の `PORT` は別の値にする
-- 既定の `QUEUE=memory` では、応答の後もワークフローは動き続ける。応答を返すと CPU を絞る環境では、リクエストの処理中以外も CPU を割り当てる設定にする（Cloud Run なら「CPU を常に割り当てる」）。そうしないと長いワークフローが途中で止まる。`QUEUE=cloud-tasks` なら Worker がリクエストの中で動かすので要らない
-- 停止の合図（SIGTERM）を受けると、実行中のワークフローを 8 秒まで待ってから終わる。それより長いものは途中で切れる
-- 画面（`PORT` / `HOST`）は別のポートのままで、認証が無いので公開しない
-- 定期実行（`schedule` トリガー）はプロセスの中の時計で動くので、インスタンスが 0 台の間は動かない。定期実行を使うなら最小インスタンス数を 1 にするか、Socket Mode で動かす
-
-### Cloudflare Workers で動かす
-
-使う側のリポジトリから、Slack の受け口・定期実行・Webhook を Cloudflare にデプロイできる（「自分のリポジトリから使う」の続き）。画面は別の Worker で載せる（次の節）。
-
-| 役割                    | 使うもの                                      |
-| ----------------------- | --------------------------------------------- |
-| Slack・Webhook を受ける | Worker（`/slack/events`、`/webhooks/<id>`）   |
-| ワークフローを動かす    | Workflows（失敗しても自動では動かし直さない） |
-| 定期実行                | 毎分の Cron Trigger                           |
-| 実行履歴                | D1（テーブルは最初に使うときに作る）          |
-| 定義                    | デプロイのときに `workflows/` を同梱          |
-
-1. `pnpm-workspace.yaml` に下を書いてから `pnpm add -D wrangler` で足し（書かないと、未承認のビルドスクリプトがあるとして pnpm が止まる）、[`apps/cloudflare/wrangler.example.jsonc`](apps/cloudflare/wrangler.example.jsonc) を `wrangler.jsonc` として置く
-
-   ```yaml
-   allowBuilds:
-     esbuild: false
-     workerd: false
-     sharp: false
-   ```
-
-2. `package.json` の `scripts` に足す
-
-   ```json
-   { "scripts": { "dev:cf": "wrangler dev", "deploy": "wrangler deploy", "secret": "wrangler secret put" } }
-   ```
-
-3. `pnpm run deploy` でデプロイする。先に `tasuki build-cloudflare` が動き、読めない定義があれば止まる。push で自動でデプロイするなら「GitHub とつないでデプロイする」
-4. `pnpm secret SLACK_SIGNING_SECRET` と `pnpm secret SLACK_BOT_TOKEN` で値を入れる。`llm` ステップを使うなら `ANTHROPIC_API_KEY`、ワークフローから引く `WF_*` も同じように入れる
-5. Slack App を HTTP に切り替える（「HTTP（Events API）で受ける」の 3）。URL は `https://<Worker の URL>/slack/events`
-
-- 手元で試すときは、secret を `.dev.vars` に書いて `pnpm dev:cf`。`.dev.vars` と `.wrangler/` は `.gitignore` に足す
-- 定義を変えたらデプロイし直す
-- 定期実行には `timezone` を書く（Workers の時刻は UTC なので、無ければデプロイを止める）。cron に秒は書けない（毎分しか起きないため）
-- 1 回の実行は 6 時間まで。途中で切れたら、履歴に失敗として残る（`onError` は動かない）
-- ほかの bot の投稿での起動の上限（1 分 5 回）は、Cloudflare の拠点ごとに数えるおおよその値になる
-- `LLM_MAX_CONCURRENCY` は 1 回の実行の中だけで効く（実行ごとに別々に動くため）
-- 結果が大きすぎて D1 の 1 行（2 MB）に収まらない実行は、入力と出力を落として成否だけを残す
-- 無料プランは 1 回の CPU 時間が 10 ms まで、外への通信は 1 回の起動で 50 件までなので、足りずに失敗するなら有料プランにする
-
-### Cloudflare で画面を見る
-
-定義と実行履歴を見るだけの画面を、受け口とは別の Worker で載せられる。編集とテスト実行はできない。[Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/access-controls/) でログインした人だけが開ける。Access の設定が外れても中身が見えないよう、Worker でも Access の JWT を確かめる。
-
-1. [`apps/cloudflare/wrangler.studio.example.jsonc`](apps/cloudflare/wrangler.studio.example.jsonc) を `wrangler.studio.jsonc` として置き、`database_id` に受け口の Worker が使っている D1 の ID を書く（Cloudflare の画面の D1 で見る）
-2. `package.json` の `scripts` に `"deploy:studio": "wrangler deploy -c wrangler.studio.jsonc"` を足し、`pnpm run deploy:studio` でデプロイする。この時点では 503 を返す
-3. Cloudflare の画面でこの Worker の「Access」→「Protect this Worker behind Access」を開き、「All traffic」を選んで、見てよい人だけを許可する
-4. `wrangler.studio.jsonc` の `ACCESS_TEAM_DOMAIN`（`https://<チーム名>.cloudflareaccess.com`）と `ACCESS_AUD`（Zero Trust の「Access controls」→「Applications」→ このアプリの「Edit」→「Additional settings」にある Application Audience (AUD) Tag）を書き、デプロイし直す
-
-- 定義はこちらにも同梱するので、変えたら両方をデプロイし直す
-- 503 なら `ACCESS_TEAM_DOMAIN` か `ACCESS_AUD` が無いか読めない、またはチーム名の違いや一時的な障害で Access の鍵を取れない（理由は Worker のログに出る）。ログインしたのに 403 なら、値が違うか、Access がこの URL を守っていない
-
-### GitHub とつないでデプロイする
-
-Cloudflare の Workers Builds で使う側のリポジトリをつなぐと、main に push するたびにデプロイされ、手元での `wrangler login` は要らない。設定ファイルと `scripts` は上の 2 つの節と同じものを使う。
-
-1. tasuki の tgz をリポジトリの中（`vendor/` など）に置き、`package.json` からそのパスで参照して、lockfile と一緒にコミットする
-2. GitHub に push してから、Cloudflare の「Workers & Pages」→「Create application」→「GitHub」でリポジトリを選ぶ
-3. Worker ごとに 1 回ずつ、下の値でつなぐ。Worker の名前は設定ファイルの `name` と揃え、Build command は空のままにする
-
-   | Worker         | Deploy command           | Preview command                    |
-   | -------------- | ------------------------ | ---------------------------------- |
-   | Slack の受け口 | `pnpm run deploy`        | `pnpm run deploy --dry-run`        |
-   | 画面           | `pnpm run deploy:studio` | `pnpm run deploy:studio --dry-run` |
-
-4. `SLACK_SIGNING_SECRET` などは、Worker の「Settings」→「Variables and Secrets」に種類「Secret」で足し、デプロイする
-
-- D1 は受け口の最初のデプロイで作られる。画面の `database_id` は、その後で書く
-- tgz を新しくするときは、ファイル名も変える（同じ名前のままだと、中身が変わったことが分かりにくい）
-
-うまくいかないとき:
-
-- `Fetching repository failed` でビルドが止まる: リポジトリが空でないか、GitHub 側で Cloudflare にこのリポジトリへのアクセスを許可しているかを見る
-- Slack の Request URL が Verified にならない: `/slack/events` に署名なしで POST し、503 なら secret が Worker に届いていない、401 なら届いている（401 でも Verified にならないなら Signing Secret の値が違う）
-- 入れたはずの secret が届かない: ビルド用の変数の欄に入れていないか、種類が「Text」になっていないかを見る。前者は動いている Worker に渡らず、後者は次のデプロイで消える
-
-### Webhook（GitHub）で受ける
-
-`webhook` トリガーのワークフローは、外のサービスからの配信で動く。今は GitHub だけ。
-
-```yaml
-trigger:
-  type: webhook
-  provider: github
-  events: [push, issues.opened] # 省略すると全部のイベントで動く
-  secretEnv: WF_GITHUB_SECRET # Webhook の secret を入れた環境変数
-```
-
-1. `WEBHOOK_PORT`（と `WEBHOOK_HOST`、既定は 127.0.0.1）を設定すると受け口が開く。配信先は `/webhooks/<ワークフローの id>`
-2. GitHub のリポジトリの設定で、その URL・content type `application/json`・`WF_GITHUB_SECRET` と同じ secret で Webhook を足す
-
-- `X-Hub-Signature-256` が合わない配信は 401 で断る。secret の環境変数が無いワークフローは動かさない（503）
-- `ping` と `events` に無いイベントは、何も動かさずに 202 を返す。`events` にはイベント名（`issues`）か、イベントと action（`issues.opened`）を書く
-- 512 KB を超える本文は断る（payload を Job に載せて積むので、Cloud Tasks のタスクの上限 1 MB に収める）。`WEBHOOK_PORT` は画面の `PORT` とも `SLACK_PORT` とも別にする
-- secret は `WF_` の環境変数に置くので、どのワークフローのテンプレートからも `{{ env.WF_... }}` で読める。ワークフローを書くのは信頼できる人だけにする
-- `X-GitHub-Delivery` で重複を落とさないので、手で再配信するともう一度動く
-
-### 紹介ページとデモ
-
-`apps/site/pages/` に紹介ページ（英語）を、`apps/site/src/demo/` にブラウザだけで動くデモを置いている。デモは `apps/site/src/demo/workflows/*.yaml`（英語のサンプル）を埋め込み、画面とエンジンをそのままブラウザで英語表示で動かす（エンジンのエラー文は日本語のまま）。Slack への投稿・HTTP・LLM は作り物の返答にし、外には出ない。編集はメモリにだけ残り、再読み込みで元に戻る。
-
-```sh
-pnpm build:site   # site-dist/ に書き出す
-pnpm dev:site     # 書き出して http://127.0.0.1:8000 で配る（デモは /demo/）
-```
-
-Cloudflare Pages に置くときは、ビルドコマンドを `pnpm build:site`、出力先を `site-dist` にする。デモの中の画面は `/demo/#/workflows/hello` のように URL のハッシュで表すので、配信側の書き換え設定は要らない。
+| 置き場所           | 向いているとき                                                                | 手順                                               |
+| ------------------ | ----------------------------------------------------------------------------- | -------------------------------------------------- |
+| Cloudflare Workers | サーバーを管理したくない。push でデプロイし、画面はログインした人にだけ見せる | [docs/cloudflare.ja.md](docs/cloudflare.ja.md)     |
+| 自分のサーバー     | 常駐できるサーバーか、Cloud Run などのコンテナの環境がある                    | [docs/self-hosting.ja.md](docs/self-hosting.ja.md) |
 
 ## ワークフローの書き方
 
@@ -290,6 +206,27 @@ onError:
 - bot の投稿（監視ツールのアラートなど）では、既定では起動しない。`message` / `mention` トリガーに `bots: true` を書くと起動し、`trigger.bot` に投稿元の bot id が入る。tasuki 自身の投稿では、無限ループを防ぐため `bots` に関わらず起動しない。ただし `bots: true` のワークフローが Webhook や別の bot を経由して同じチャンネルに投稿すると、自分の投稿としては捨てられずにループしうる。そのため bot の投稿での起動は、ワークフローとチャンネルの組ごとに 1 分 5 回までにしている（超えた分は起動せずログに残す）
 - bot の投稿では、`message` の pattern を本文に添付（attachments）の pretext / title / text（無ければ fallback）をつなげた文に当てる。アラートは本文が空で添付にだけ中身があることが多いため。`trigger.text` もこの文になる。人の投稿と `mention` は今までどおり本文だけ
 
+### Webhook（GitHub）で受ける
+
+`webhook` トリガーのワークフローは、外のサービスからの配信で動く。今は GitHub だけ。
+
+```yaml
+trigger:
+  type: webhook
+  provider: github
+  events: [push, issues.opened] # 省略すると全部のイベントで動く
+  secretEnv: WF_GITHUB_SECRET # Webhook の secret を入れた環境変数
+```
+
+1. `WEBHOOK_PORT`（と `WEBHOOK_HOST`、既定は 127.0.0.1）を設定すると受け口が開く。配信先は `/webhooks/<ワークフローの id>`
+2. GitHub のリポジトリの設定で、その URL・content type `application/json`・`WF_GITHUB_SECRET` と同じ secret で Webhook を足す
+
+- `X-Hub-Signature-256` が合わない配信は 401 で断る。secret の環境変数が無いワークフローは動かさない（503）
+- `ping` と `events` に無いイベントは、何も動かさずに 202 を返す。`events` にはイベント名（`issues`）か、イベントと action（`issues.opened`）を書く
+- 512 KB を超える本文は断る（payload を Job に載せて積むので、Cloud Tasks のタスクの上限 1 MB に収める）。`WEBHOOK_PORT` は画面の `PORT` とも `SLACK_PORT` とも別にする
+- secret は `WF_` の環境変数に置くので、どのワークフローのテンプレートからも `{{ env.WF_... }}` で読める。ワークフローを書くのは信頼できる人だけにする
+- `X-GitHub-Delivery` で重複を落とさないので、手で再配信するともう一度動く
+
 ## 画面
 
 画面（Studio）はペインに分かれていて、大きさを変えたり折りたたんだりできる。
@@ -318,44 +255,6 @@ YAML をエディタで直接書き換えても、Slack からの起動と画面
 - 読み取り専用でも認証は無く、外に出す前提ではない。テスト実行では保存されている定義の `http`（GET と `sendInTest: true` のもの）と `llm` が実際に動き、トリガー入力がそこに展開される。読み取り専用にしても、他の端末から開けるようにはしないこと
 - 画面から保存しないので、定期実行の登録はリポジトリの変更を取り込んだあと再起動するまで変わらない（`tasuki dev` はフォルダを見張るので、すぐ変わる）
 
-## 部品ごとに分けて動かす
-
-`pnpm dev` / `pnpm start` は全部を 1 プロセスで動かす。本番では部品ごとに別のサービスにできる。
-
-| 部品    | 入口                          | すること                                                                                                                                 |
-| ------- | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| Gateway | `apps/gateway/src/main.ts`    | Slack のイベント・定期実行・Webhook を受け、それぞれを Job（どのワークフローを、どの入力で）にしてキューに積む。ワークフローは動かさない |
-| Worker  | `apps/worker/src/main.ts`     | `POST /jobs` で Job を受け、そのとき保存されている定義で動かす                                                                           |
-| Studio  | （今は 1 プロセス版の中だけ） | 画面とテスト実行（見るだけの画面は Cloudflare に別の Worker で出せる）                                                                   |
-
-どの受け口も、Job を積み終えてから応答する。`QUEUE=cloud-tasks` で Cloud Tasks を使い、既定の `memory` は同じプロセスの中で動かす。
-
-| 環境変数                      | 使うもの              | 意味                                                                                                    |
-| ----------------------------- | --------------------- | ------------------------------------------------------------------------------------------------------- |
-| `QUEUE`                       | Gateway・1 プロセス版 | `memory`（既定）か `cloud-tasks`。Gateway だけで動かすときは `cloud-tasks` にする                       |
-| `CLOUD_TASKS_QUEUE`           | Gateway               | `projects/<project>/locations/<location>/queues/<queue>`                                                |
-| `WORKER_URL`                  | Gateway               | Worker の `https://.../jobs`                                                                            |
-| `WORKER_TOKEN`                | Gateway・Worker       | 32 文字以上の合言葉。`x-tasuki-token` で送る。Worker はこれが無いと起動しない                           |
-| `CLOUD_TASKS_SERVICE_ACCOUNT` | Gateway               | 設定すると、この service account の OIDC トークンをタスクに付ける（Worker 側の Cloud Run の認証を通す） |
-| `EXTERNAL_SCHEDULER`          | Gateway・1 プロセス版 | `true` でプロセスの中の cron を止める（定期実行を Cloud Scheduler から起こすとき）                      |
-
-- Gateway は Cloud Tasks のアクセストークンをメタデータサーバーから取るので、GCP（Cloud Run など）の上で動かす
-- Worker はワークフローが失敗しても 200 を返す。失敗は実行の結果で、送り直すと副作用が重なるため。キューの最大試行回数はそれを踏まえて決める。Cloud Tasks は Worker の応答を dispatch deadline（既定 10 分）まで待つので、長い `wait` を使うならそれより長くする
-- スラッシュコマンドの失敗は、Worker がコマンドの `response_url` に返す
-- Worker は `PORT`（既定 3200）と `HOST`（既定 127.0.0.1）で待ち受ける。Cloud Run では `HOST=0.0.0.0` にする
-- Cloud Run は 1 サービスに 1 ポートしか通さない。Slack の HTTP と Webhook は別のポートで待ち受けるので、Cloud Run では Webhook の受け口を別の Gateway のサービスにする（Slack の環境変数なし、`WEBHOOK_PORT` をコンテナのポート、`WEBHOOK_HOST=0.0.0.0`）
-- 積んだ実行どうしは互いを待たない。5 分かかるワークフローを毎分の定期実行にすると、5 本が同時に動く
-- 定期実行を Cloud Scheduler で起こすなら、Gateway に `EXTERNAL_SCHEDULER=true` を設定し、Cloud Scheduler から Worker に `x-tasuki-token` ヘッダーと `{"workflowId":"daily-report","source":"schedule","trigger":{"channel":"C0123456789"}}` のような本文で `POST /jobs` を送る
-
-|          | ローカル                           | 本番（例）                                                                                                                |
-| -------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| Slack    | Socket Mode                        | HTTP（`SLACK_MODE=http`）                                                                                                 |
-| キュー   | 同じプロセスの中（`QUEUE=memory`） | Cloud Tasks                                                                                                               |
-| 定期実行 | プロセスの中の croner              | Cloud Scheduler → Worker（`EXTERNAL_SCHEDULER=true`）                                                                     |
-| 秘密の値 | `.env`                             | Secret Manager から環境変数で渡す                                                                                         |
-| 定義     | `workflows/`                       | イメージに入れた `workflows/`（どのサービスも同じ定義を読む）                                                             |
-| 実行履歴 | SQLite のファイル（`RUNS_DB`）     | Worker はそれぞれ自分の SQLite に書くので、別に動かした Worker の実行は画面に出ない。共有の保存先（Cloud SQL など）は今後 |
-
 ## 開発
 
 ```sh
@@ -369,7 +268,7 @@ pnpm dev:studio  # 画面のファイルが変わるたびに studio-dist/ へ�
 
 サーバーは Hono（`/api` 以下の JSON の API）、画面は `apps/studio/src/web/` の React（エディタは CodeMirror、グラフは React Flow）で、`pnpm build:studio` が `studio-dist/` にまとめる。`pnpm dev` は先にこれを書き出す。`pnpm start` は書き出し済みの `studio-dist/` を配るだけ（本番のイメージに esbuild を入れなくていいように）なので、デプロイの前に `pnpm build:studio` を通す。ブラウザのデモは、同じ画面をページの中で動く API につないでいる。
 
-リポジトリは pnpm の workspace で、部品ごとのパッケージに分けてある（分けて動かすときは「部品ごとに分けて動かす」を参照）。
+リポジトリは pnpm の workspace で、部品ごとのパッケージに分けてある（分けて動かすときは[docs/self-hosting.ja.md](docs/self-hosting.ja.md) を参照）。
 
 | パッケージ        | 中身                                                                           |
 | ----------------- | ------------------------------------------------------------------------------ |
@@ -382,3 +281,14 @@ pnpm dev:studio  # 画面のファイルが変わるたびに studio-dist/ へ�
 | `apps/standalone` | Gateway・Studio・Worker を 1 プロセスで動かす                                  |
 | `apps/cloudflare` | Cloudflare Workers で受け、Workflows で動かす入口                              |
 | `apps/cli`        | `tasuki` コマンド。上の全部を 1 つのパッケージにまとめる                       |
+
+### 紹介ページとデモ
+
+`apps/site/pages/` に紹介ページ（英語）を、`apps/site/src/demo/` にブラウザだけで動くデモを置いている。デモは `apps/site/src/demo/workflows/*.yaml`（英語のサンプル）を埋め込み、画面とエンジンをそのままブラウザで英語表示で動かす（エンジンのエラー文は日本語のまま）。Slack への投稿・HTTP・LLM は作り物の返答にし、外には出ない。編集はメモリにだけ残り、再読み込みで元に戻る。
+
+```sh
+pnpm build:site   # site-dist/ に書き出す
+pnpm dev:site     # 書き出して http://127.0.0.1:8000 で配る（デモは /demo/）
+```
+
+Cloudflare Pages に置くときは、ビルドコマンドを `pnpm build:site`、出力先を `site-dist` にする。デモの中の画面は `/demo/#/workflows/hello` のように URL のハッシュで表すので、配信側の書き換え設定は要らない。

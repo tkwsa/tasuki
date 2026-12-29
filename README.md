@@ -8,177 +8,93 @@ English | [日本語](README.ja.md)
 
 Slack workflows whose steps hand their results to the next, like the _tasuki_ sash that runners pass along in an ekiden relay.
 
-A local prototype that runs workflows defined in YAML on a Slack app ([Bolt for JavaScript](https://docs.slack.dev/tools/bolt-js/)), with a browser UI to view, edit and test-run them.
+tasuki runs workflows defined in YAML on a Slack app, with a browser UI to view, edit and test-run them. Run it on your own machine, or keep it running on Cloudflare Workers or a server.
 
 - Each workflow is one file in `workflows/*.yaml`. Saving in the UI rewrites that file
 - By default tasuki connects to Slack over Socket Mode, so no public URL is needed (it can also receive requests over the HTTP Events API)
 - The UI and test runs work without Slack tokens
 
-## Getting started
+## Trying it locally
 
-Requires Node.js 24 or later and pnpm.
+Requires Node.js 24 or later and pnpm. No Slack tokens are needed.
 
 ```sh
+git clone https://github.com/tkwsa/tasuki.git
+cd tasuki
 pnpm install
-cp .env.example .env   # add tokens only when connecting to Slack
 pnpm dev               # http://127.0.0.1:3000
 ```
 
-### Using it from your own repository
+The UI lets you view and test-run the samples in `workflows/`. To look around without installing anything, open the [demo](https://tasuki.tkwsa.dev/demo/).
 
-tasuki can be built into a single CLI package, so your repository holds only its workflows and settings. It is not on a registry yet, so build the tarball here and install that file.
+## Using it in your own repository
 
-```sh
-pnpm pack:cli                       # writes apps/cli/tasuki-<version>.tgz
+Your repository holds only workflows and settings. tasuki is not on a registry yet, so build a tarball in the tasuki repository and install that.
 
-cd ../my-workflows
-pnpm add ../tasuki/apps/cli/tasuki-0.1.0.tgz
-```
+1. In the tasuki repository, build the tarball (written to `apps/cli/tasuki-<version>.tgz`)
 
-Add the commands to the `scripts` in your `package.json`.
+   ```sh
+   pnpm pack:cli
+   ```
 
-```json
-{ "scripts": { "dev": "tasuki dev", "start": "tasuki start" } }
-```
+2. Create your repository next to it, put the tarball inside and install it
+
+   ```sh
+   mkdir ../my-workflows && cd ../my-workflows
+   git init
+   pnpm init
+   mkdir workflows vendor
+   cp ../tasuki/apps/cli/tasuki-0.1.0.tgz vendor/
+   pnpm add ./vendor/tasuki-0.1.0.tgz
+   ```
+
+3. Add the commands to the `scripts` in `package.json`
+
+   ```json
+   { "scripts": { "dev": "tasuki dev", "start": "tasuki start" } }
+   ```
+
+4. Create `workflows/hello.yaml` (see "[Writing workflows](#writing-workflows)")
+
+   ```yaml
+   id: hello
+   name: Reply to hello
+   trigger:
+     type: message
+     pattern: "^[Hh]ello"
+   steps:
+     - id: reply
+       type: slack.post
+       text: "<@{{ trigger.user }}> Hello!"
+       thread: true
+   ```
+
+5. Add `node_modules/`, `.tasuki/` (run history) and `.env` to `.gitignore`
+6. Start it with `pnpm dev` and open http://127.0.0.1:3000
 
 - Both use `workflows/` and `.env` in the folder where you run them. The variables are the same as in `.env.example`
 - `tasuki dev` also watches `workflows/` and re-registers scheduled runs when you edit a file directly. With `tasuki start`, restart it after such an edit (saving in the UI works with either)
-- If other people or CI install your repository, copy the tarball into it and commit it; a path outside the repository does not exist for them
-- Run history goes to `.tasuki/`. Add it to `.gitignore` along with `.env`
+- Commit the tarball too; a path outside the repository doesn't exist for other people or CI
 
-### Connecting to Slack
+## Connecting to Slack
 
-1. On [Slack API](https://api.slack.com/apps), choose "Create New App" → "From an app manifest" and paste `slack-app-manifest.yaml`
-2. Under "Basic Information" → "App-Level Tokens", create a token (`xapp-`) with `connections:write` and set it as `SLACK_APP_TOKEN`
-3. Install the app to your workspace and set the Bot User OAuth Token (`xoxb-`) from "OAuth & Permissions" as `SLACK_BOT_TOKEN`
-4. Invite the app to the channels you use
+1. On [Slack API](https://api.slack.com/apps), choose "Create New App" → "From an app manifest" and paste [`slack-app-manifest.yaml`](slack-app-manifest.yaml) (its `slash_commands` are for the samples; replace them with your own)
+2. Under "Basic Information" → "App-Level Tokens", create a token (`xapp-`) with `connections:write` and set it as `SLACK_APP_TOKEN` in `.env`
+3. Install the app to your workspace and set the Bot User OAuth Token (`xoxb-`) from "OAuth & Permissions" as `SLACK_BOT_TOKEN` in `.env`
+4. Invite the app to the channels you use, then restart `pnpm dev`
 
 Slash commands must also be registered on the Slack side. When a workflow adds a command, add it to the manifest too and update the app.
 
 When Slack resends an event because the response was late (reason `http_timeout`), tasuki drops it so the workflow doesn't run twice. Resends after a connection error or similar, where the first delivery never arrived, still run. This is the same for Socket Mode and HTTP.
 
-### Receiving over HTTP (Events API)
+## Keeping it running
 
-Socket Mode keeps a connection open to Slack, so the process has to keep running. In environments that start only when a request arrives (such as Cloud Run with a minimum of 0 instances), receive over HTTP instead.
+tasuki answers Slack only while `pnpm dev` is running. To keep it running, pick one of these:
 
-1. Set `SLACK_MODE=http` and `SLACK_SIGNING_SECRET` (the Signing Secret under "Basic Information") in `.env`. `SLACK_APP_TOKEN` isn't needed
-2. Requests from Slack are received at `/slack/events` on `SLACK_PORT` (default 3001) and `SLACK_HOST` (default 0.0.0.0). Point your public URL there
-3. In the manifest, set `settings.socket_mode_enabled` to `false`, set `settings.event_subscriptions.request_url` and each slash command's `url` to `https://<public URL>/slack/events`, and update the app
-
-- Bolt verifies request signatures. Commands and events are acknowledged before the workflow runs, so they stay within Slack's 3-second limit while an instance is running. Starting from 0 instances can take more than 3 seconds, and Slack then shows a timeout for slash commands (the workflow still runs afterwards)
-- Keep `SLACK_PORT` different from the UI's `PORT` (tasuki refuses to start if they are the same). Over HTTP, tasuki also refuses to start if it can't open the listener. On platforms that set `PORT` for you, such as Cloud Run, set the container port to `SLACK_PORT` and give the UI's `PORT` a different value
-- With the default `QUEUE=memory`, workflows keep running after the response. On platforms that throttle CPU once a response is sent, allocate CPU outside request handling too (on Cloud Run, "CPU always allocated"). Otherwise long workflows stop partway. With `QUEUE=cloud-tasks` the Worker runs them inside a request, so this isn't needed
-- On a stop signal (SIGTERM), tasuki waits up to 8 seconds for running workflows before exiting. Longer ones are cut off
-- The UI (`PORT` / `HOST`) stays on its own port and has no authentication, so don't expose it
-- Scheduled runs (the `schedule` trigger) use a clock inside the process, so they don't run while there are 0 instances. If you use them, set the minimum instances to 1 or run in Socket Mode
-
-### Running on Cloudflare Workers
-
-From your own repository you can deploy the Slack receiver, scheduled runs and webhooks to Cloudflare (this continues "Using it from your own repository"). The UI runs in a separate Worker (see the next section).
-
-| Role                         | Uses                                                  |
-| ---------------------------- | ----------------------------------------------------- |
-| Receiving Slack and webhooks | A Worker (`/slack/events`, `/webhooks/<id>`)          |
-| Running workflows            | Workflows (failed runs are not retried automatically) |
-| Scheduled runs               | A Cron Trigger that fires every minute                |
-| Run history                  | D1 (the table is created on first use)                |
-| Definitions                  | `workflows/` is bundled at deploy time                |
-
-1. Put the settings below in `pnpm-workspace.yaml`, then run `pnpm add -D wrangler` (without them pnpm stops because of unapproved build scripts). Copy [`apps/cloudflare/wrangler.example.jsonc`](apps/cloudflare/wrangler.example.jsonc) to `wrangler.jsonc`
-
-   ```yaml
-   allowBuilds:
-     esbuild: false
-     workerd: false
-     sharp: false
-   ```
-
-2. Add the `scripts` to your `package.json`
-
-   ```json
-   { "scripts": { "dev:cf": "wrangler dev", "deploy": "wrangler deploy", "secret": "wrangler secret put" } }
-   ```
-
-3. Deploy with `pnpm run deploy`. It runs `tasuki build-cloudflare` first and stops if a definition is invalid. To deploy automatically on push, see "Deploying from GitHub"
-4. Set the values with `pnpm secret SLACK_SIGNING_SECRET` and `pnpm secret SLACK_BOT_TOKEN`. Do the same for `ANTHROPIC_API_KEY` if you use `llm` steps, and for any `WF_*` your workflows read
-5. Switch the Slack app to HTTP (step 3 of "Receiving over HTTP (Events API)"). The URL is `https://<your Worker>/slack/events`
-
-- To try it locally, put the secrets in `.dev.vars` and run `pnpm dev:cf`. Add `.dev.vars` and `.wrangler/` to `.gitignore`
-- Redeploy after changing a definition
-- Set `timezone` on scheduled workflows. Workers run in UTC, so the build stops when it is missing. Cron expressions can't include seconds, because the Worker only wakes up every minute
-- A run can take up to 6 hours. If it is cut off, the history records it as failed (`onError` does not run)
-- The limit on runs triggered by other bots (5 per minute) is approximate, because Cloudflare counts it per location
-- `LLM_MAX_CONCURRENCY` applies within a single run only, since each run executes separately
-- If a result is too large for one D1 row (2 MB), its inputs and outputs are dropped and only the outcome is kept
-- The free plan allows 10 ms of CPU time and 50 outgoing requests per invocation; move to the paid plan if runs fail because of it
-
-### Viewing the UI on Cloudflare
-
-You can deploy a view-only UI for definitions and run history as a separate Worker. It can't edit or test-run anything. Only people who sign in through [Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/access-controls/) can open it, and the Worker also verifies the Access JWT, so nothing is exposed if Access is turned off by mistake.
-
-1. Copy [`apps/cloudflare/wrangler.studio.example.jsonc`](apps/cloudflare/wrangler.studio.example.jsonc) to `wrangler.studio.jsonc`, and set `database_id` to the ID of the D1 database the receiver uses (shown under D1 in the Cloudflare dashboard)
-2. Add `"deploy:studio": "wrangler deploy -c wrangler.studio.jsonc"` to the `scripts` in `package.json` and run `pnpm run deploy:studio`. It returns 503 at this point
-3. In the Cloudflare dashboard, open this Worker's "Access" tab → "Protect this Worker behind Access", choose "All traffic", and allow only the people who may see it
-4. Set `ACCESS_TEAM_DOMAIN` (`https://<your team>.cloudflareaccess.com`) and `ACCESS_AUD` (the Application Audience (AUD) Tag, found in Zero Trust under "Access controls" → "Applications" → "Edit" on this application → "Additional settings") in `wrangler.studio.jsonc`, then deploy again
-
-- Definitions are bundled here too, so redeploy both Workers after changing one
-- A 503 means `ACCESS_TEAM_DOMAIN` or `ACCESS_AUD` is missing or invalid, or that the Access keys can't be fetched because of a wrong team name or a temporary outage (the Worker logs show the reason). A 403 after signing in means a value is wrong or Access isn't protecting this URL
-
-### Deploying from GitHub
-
-If you connect your own repository through Cloudflare Workers Builds, every push to main is deployed and you don't need `wrangler login` locally. The configuration files and `scripts` are the same as in the two sections above.
-
-1. Put the tasuki tgz inside the repository (for example in `vendor/`), reference that path from `package.json`, and commit it together with the lockfile
-2. Push to GitHub, then pick the repository in the Cloudflare dashboard under "Workers & Pages" → "Create application" → "GitHub"
-3. Connect it once per Worker with the values below. The Worker name must match `name` in its configuration file. Leave the build command empty
-
-   | Worker         | Deploy command           | Preview command                    |
-   | -------------- | ------------------------ | ---------------------------------- |
-   | Slack receiver | `pnpm run deploy`        | `pnpm run deploy --dry-run`        |
-   | UI             | `pnpm run deploy:studio` | `pnpm run deploy:studio --dry-run` |
-
-4. Add `SLACK_SIGNING_SECRET` and the other values under the Worker's "Settings" → "Variables and Secrets" with the type "Secret", then deploy
-
-- The receiver's first deploy creates the D1 database. Fill in the UI's `database_id` after that
-- When you update the tgz, change its file name too, so that it is clear the contents changed
-
-Troubleshooting:
-
-- The build stops with `Fetching repository failed`: check that the repository isn't empty and that Cloudflare has been given access to it on GitHub
-- Slack's Request URL doesn't become Verified: send an unsigned POST to `/slack/events`. A 503 means the secret hasn't reached the Worker; a 401 means it has (if it still isn't Verified, the Signing Secret value is wrong)
-- A secret you added doesn't arrive: check that you didn't put it in the build variables, which the running Worker never sees, or save it as "Text", which the next deploy removes
-
-### Receiving webhooks (GitHub)
-
-Workflows with the `webhook` trigger are started by deliveries from other services. GitHub is the only provider for now.
-
-```yaml
-trigger:
-  type: webhook
-  provider: github
-  events: [push, issues.opened] # optional; omit to receive every event
-  secretEnv: WF_GITHUB_SECRET # the environment variable holding the webhook secret
-```
-
-1. Set `WEBHOOK_PORT` (and `WEBHOOK_HOST`, default 127.0.0.1) to open the receiver. Deliveries go to `/webhooks/<workflow id>`
-2. In the GitHub repository settings, add a webhook with that URL, content type `application/json`, and the same secret as `WF_GITHUB_SECRET`
-
-- Deliveries whose `X-Hub-Signature-256` doesn't match are rejected with 401, and a workflow whose secret variable isn't set never runs (503)
-- `ping` and events not listed in `events` are answered with 202 without running anything. `events` takes an event name (`issues`) or an event plus action (`issues.opened`)
-- Bodies over 512 KB are rejected (the payload travels inside the job, and a Cloud Tasks task is limited to 1 MB). `WEBHOOK_PORT` must differ from the UI's `PORT` and `SLACK_PORT`
-- The secret lives in a `WF_` variable, so templates in any workflow can read it with `{{ env.WF_... }}`. Only people you trust should write workflows
-- Deliveries aren't de-duplicated by `X-GitHub-Delivery`, so a manual redelivery runs the workflow again
-
-### Landing page and demo
-
-`apps/site/pages/` holds the landing page (in English) and `apps/site/src/demo/` holds a demo that runs entirely in the browser. The demo embeds `apps/site/src/demo/workflows/*.yaml` (English samples) and runs the real UI and engine in the browser with the UI in English (engine error messages stay in Japanese). Slack posts, HTTP and LLM calls return simulated replies and never leave the browser. Edits are kept only in memory and are lost on reload.
-
-```sh
-pnpm build:site   # write to site-dist/
-pnpm dev:site     # build and serve at http://127.0.0.1:8000 (the demo is at /demo/)
-```
-
-To host it on Cloudflare Pages, set the build command to `pnpm build:site` and the output directory to `site-dist`. Pages inside the demo are addressed with the URL hash, as in `/demo/#/workflows/hello`, so no rewrite rules are needed on the host.
+| Where              | Choose it when                                                                                   | Guide                                        |
+| ------------------ | ------------------------------------------------------------------------------------------------ | -------------------------------------------- |
+| Cloudflare Workers | You don't want to manage a server. Pushes deploy it, and only people who sign in can open the UI | [docs/cloudflare.md](docs/cloudflare.md)     |
+| Your own server    | You have a server that stays up, or a container platform such as Cloud Run                       | [docs/self-hosting.md](docs/self-hosting.md) |
 
 ## Writing workflows
 
@@ -290,6 +206,27 @@ To combine conditions, list them under `all:` (every one) or `any:` (at least on
 - Posts by bots (such as alerts from monitoring tools) don't trigger workflows by default. Add `bots: true` to a `message` / `mention` trigger to allow them; `trigger.bot` then holds the posting bot's id. tasuki's own posts never trigger workflows, regardless of `bots`, to prevent infinite loops. However, a `bots: true` workflow that posts to the same channel through a webhook or another bot isn't recognized as its own post and could loop. So runs started by bot posts are limited to 5 per minute for each pair of workflow and channel (the rest don't start and are logged)
 - For posts by bots, the `message` pattern is matched against the text joined with the pretext / title / text of its attachments (or the fallback if those are missing), because alerts often have empty text with everything in attachments. `trigger.text` is this joined text too. Posts by people and `mention` still use only the text
 
+### Receiving webhooks (GitHub)
+
+Workflows with the `webhook` trigger are started by deliveries from other services. GitHub is the only provider for now.
+
+```yaml
+trigger:
+  type: webhook
+  provider: github
+  events: [push, issues.opened] # optional; omit to receive every event
+  secretEnv: WF_GITHUB_SECRET # the environment variable holding the webhook secret
+```
+
+1. Set `WEBHOOK_PORT` (and `WEBHOOK_HOST`, default 127.0.0.1) to open the receiver. Deliveries go to `/webhooks/<workflow id>`
+2. In the GitHub repository settings, add a webhook with that URL, content type `application/json`, and the same secret as `WF_GITHUB_SECRET`
+
+- Deliveries whose `X-Hub-Signature-256` doesn't match are rejected with 401, and a workflow whose secret variable isn't set never runs (503)
+- `ping` and events not listed in `events` are answered with 202 without running anything. `events` takes an event name (`issues`) or an event plus action (`issues.opened`)
+- Bodies over 512 KB are rejected (the payload travels inside the job, and a Cloud Tasks task is limited to 1 MB). `WEBHOOK_PORT` must differ from the UI's `PORT` and `SLACK_PORT`
+- The secret lives in a `WF_` variable, so templates in any workflow can read it with `{{ env.WF_... }}`. Only people you trust should write workflows
+- Deliveries aren't de-duplicated by `X-GitHub-Delivery`, so a manual redelivery runs the workflow again
+
 ## UI
 
 The UI (Studio) is split into panes that can be resized and collapsed.
@@ -318,44 +255,6 @@ To manage definitions in a repository and change them only through pull requests
 - Even read-only, there is no authentication, and it isn't meant to be exposed. Test runs actually execute the saved definition's `http` steps (GET and `sendInTest: true`) and `llm` steps, with the trigger input expanded into them. Even when read-only, don't make it reachable from other machines
 - Since nothing is saved from the UI, scheduled run registrations don't change until you restart after pulling the repository changes (`tasuki dev` watches the folder, so there they change right away)
 
-## Running the parts separately
-
-`pnpm dev` / `pnpm start` run everything in one process. In production, the parts can run as separate services:
-
-| Part    | Entry point                          | Does                                                                                                                                                    |
-| ------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Gateway | `apps/gateway/src/main.ts`           | Receives Slack events, schedules and webhooks, turns each into a job (which workflow, with which input) and puts it on the queue. Doesn't run workflows |
-| Worker  | `apps/worker/src/main.ts`            | Receives jobs at `POST /jobs` and runs them with the definition saved at that moment                                                                    |
-| Studio  | (in the one-process version for now) | The UI and test runs (a view-only UI can run as a separate Worker on Cloudflare)                                                                        |
-
-Every receiver acknowledges only after the job is queued. Set `QUEUE=cloud-tasks` to use Cloud Tasks; the default `memory` runs jobs in the same process.
-
-| Variable                      | Used by              | Meaning                                                                                                     |
-| ----------------------------- | -------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `QUEUE`                       | Gateway, one-process | `memory` (default) or `cloud-tasks`. The Gateway on its own requires `cloud-tasks`                          |
-| `CLOUD_TASKS_QUEUE`           | Gateway              | `projects/<project>/locations/<location>/queues/<queue>`                                                    |
-| `WORKER_URL`                  | Gateway              | The Worker's `https://.../jobs`                                                                             |
-| `WORKER_TOKEN`                | Gateway, Worker      | A shared secret of 32 characters or more, sent as `x-tasuki-token`. The Worker refuses to start without it  |
-| `CLOUD_TASKS_SERVICE_ACCOUNT` | Gateway              | If set, tasks carry an OIDC token for this service account (to pass Cloud Run authentication on the Worker) |
-| `EXTERNAL_SCHEDULER`          | Gateway, one-process | `true` stops the in-process cron (when Cloud Scheduler starts the schedules instead)                        |
-
-- The Gateway gets the Cloud Tasks access token from the metadata server, so it runs on GCP (Cloud Run and so on)
-- The Worker answers 200 even when the workflow fails, because a failure is a result, and resending would repeat its side effects. Set the queue's max attempts with that in mind. Cloud Tasks waits up to its dispatch deadline (10 minutes by default) for the Worker to answer, so a long `wait` needs a longer deadline
-- Failures of slash commands are sent back by the Worker through the command's `response_url`
-- The Worker listens on `PORT` (default 3200) and `HOST` (default 127.0.0.1). On Cloud Run set `HOST=0.0.0.0`
-- Cloud Run routes one port per service. Slack over HTTP and webhooks listen on different ports, so on Cloud Run run the webhook receiver as a separate Gateway service (no Slack variables, `WEBHOOK_PORT` set to the container port, `WEBHOOK_HOST=0.0.0.0`)
-- Queued runs don't wait for each other. A schedule that fires every minute for a workflow that takes five minutes runs five at once
-- To run schedules with Cloud Scheduler, set `EXTERNAL_SCHEDULER=true` on the Gateway and have Cloud Scheduler send `POST /jobs` to the Worker with the `x-tasuki-token` header and a body such as `{"workflowId":"daily-report","source":"schedule","trigger":{"channel":"C0123456789"}}`
-
-|             | Local                                | Production (example)                                                                                                                                          |
-| ----------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Slack       | Socket Mode                          | HTTP (`SLACK_MODE=http`)                                                                                                                                      |
-| Queue       | In the same process (`QUEUE=memory`) | Cloud Tasks                                                                                                                                                   |
-| Schedules   | croner inside the process            | Cloud Scheduler → Worker (`EXTERNAL_SCHEDULER=true`)                                                                                                          |
-| Secrets     | `.env`                               | Secret Manager, passed as environment variables                                                                                                               |
-| Definitions | `workflows/`                         | `workflows/` baked into the image (every service reads the same definitions)                                                                                  |
-| Run history | SQLite file (`RUNS_DB`)              | Each Worker writes to its own SQLite file, so the UI doesn't show runs from a separately deployed Worker. A shared store (Cloud SQL and so on) is future work |
-
 ## Development
 
 ```sh
@@ -369,7 +268,7 @@ pnpm dev:studio  # rebuild the UI into studio-dist/ whenever its files change
 
 The server is Hono (a JSON API under `/api`), and the UI is a React app in `apps/studio/src/web/` (CodeMirror for the editor, React Flow for the graph), bundled into `studio-dist/` by `pnpm build:studio`. `pnpm dev` builds it first; `pnpm start` only serves what is already in `studio-dist/` (so production images don't need esbuild), so run `pnpm build:studio` before deploying. The browser demo runs the same UI against the API running inside the page.
 
-The repository is a pnpm workspace with one package per part (see "Running the parts separately" to deploy them as separate services).
+The repository is a pnpm workspace with one package per part (see [docs/self-hosting.md](docs/self-hosting.md) to deploy them as separate services).
 
 | Package           | What it holds                                                                                   |
 | ----------------- | ----------------------------------------------------------------------------------------------- |
@@ -382,3 +281,14 @@ The repository is a pnpm workspace with one package per part (see "Running the p
 | `apps/standalone` | Runs the Gateway, the Studio and the Worker in one process                                      |
 | `apps/cloudflare` | The entry point that receives on Cloudflare Workers and runs on Workflows                       |
 | `apps/cli`        | The `tasuki` command. Bundles all of the above into one package                                 |
+
+### Landing page and demo
+
+`apps/site/pages/` holds the landing page (in English) and `apps/site/src/demo/` holds a demo that runs entirely in the browser. The demo embeds `apps/site/src/demo/workflows/*.yaml` (English samples) and runs the real UI and engine in the browser with the UI in English (engine error messages stay in Japanese). Slack posts, HTTP and LLM calls return simulated replies and never leave the browser. Edits are kept only in memory and are lost on reload.
+
+```sh
+pnpm build:site   # write to site-dist/
+pnpm dev:site     # build and serve at http://127.0.0.1:8000 (the demo is at /demo/)
+```
+
+To host it on Cloudflare Pages, set the build command to `pnpm build:site` and the output directory to `site-dist`. Pages inside the demo are addressed with the URL hash, as in `/demo/#/workflows/hello`, so no rewrite rules are needed on the host.

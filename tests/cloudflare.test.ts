@@ -6,8 +6,9 @@ import { d1History } from "../apps/cloudflare/src/history-d1.ts";
 import type { D1, D1Statement } from "../apps/cloudflare/src/platform.ts";
 import { workflowsQueue } from "../apps/cloudflare/src/queue.ts";
 import { runJob } from "../apps/cloudflare/src/run-job.ts";
-import { dueJobs, enqueueScheduled } from "../apps/cloudflare/src/schedule.ts";
+import { dueJobs, enqueueDue } from "../apps/cloudflare/src/schedule.ts";
 import { staticStore } from "../apps/cloudflare/src/static-store.ts";
+import { type AllowBotRun, memoryBotLimit } from "../apps/gateway/src/slack/bot-throttle.ts";
 import { createDispatch } from "../apps/gateway/src/slack/dispatch.ts";
 import { createSlackHttpApp } from "../apps/gateway/src/slack/http.ts";
 import type { Job } from "../packages/core/src/jobs/job.ts";
@@ -36,7 +37,7 @@ const fakeJobs = (failures = 0) => {
   return { jobs, binding: { create } };
 };
 
-const setup = (allow = true, failures = 0) => {
+const setup = (allow: AllowBotRun | boolean = true, failures = 0) => {
   const { jobs, binding } = fakeJobs(failures);
   const store = staticStore({
     cmd: yaml("cmd", "{ type: command, command: /hello }"),
@@ -47,7 +48,7 @@ const setup = (allow = true, failures = 0) => {
   const queue = workflowsQueue(binding);
   const app = createSlackHttpApp({
     signingSecret: SECRET,
-    dispatch: createDispatch(store, queue, async () => allow),
+    dispatch: createDispatch(store, queue, typeof allow === "boolean" ? async () => allow : allow),
     botId: async () => "BSELF",
   });
   const post = (
@@ -67,7 +68,7 @@ const setup = (allow = true, failures = 0) => {
     });
   };
   let events = 0;
-  const event = (value: object, eventId = `Ev${++events}`) =>
+  const event = (value: object, eventId = `Ev${++events}`, headers = {}) =>
     post(
       JSON.stringify({
         type: "event_callback",
@@ -75,6 +76,7 @@ const setup = (allow = true, failures = 0) => {
         event: { channel: "C1", ts: "1.0", ...value },
         authorizations: [{ user_id: "USELF" }],
       }),
+      { headers },
     );
   return { jobs, post, event };
 };
@@ -170,6 +172,37 @@ describe("Slack の HTTP の受け口（Bolt なし）", () => {
       ["U1"],
     );
   });
+
+  it("bot の投稿の送り直しは、新しい投稿の枠を使わない", async (t) => {
+    t.mock.method(console, "info", () => undefined);
+    const { jobs, event } = setup(memoryBotLimit());
+    const send = (id: string, headers = {}) =>
+      event({ type: "message", bot_id: "BOTHER", text: `hi ${id}` }, id, headers);
+    const retry = { "x-slack-retry-num": "1", "x-slack-retry-reason": "http_timeout" };
+    for (const id of ["A", "B", "C"]) {
+      await send(id);
+      await send(id, retry);
+    }
+    await send("D");
+    await send("E");
+    assert.deepEqual(
+      jobs.map((job) => job.trigger.text),
+      ["hi A", "hi B", "hi C", "hi D", "hi E"],
+    );
+  });
+
+  it("上限いっぱいの投稿を積めなくても、送り直しで積める", async (t) => {
+    t.mock.method(console, "error", () => undefined);
+    const { jobs, event } = setup(memoryBotLimit(), 1);
+    const send = (id: string, headers = {}) =>
+      event({ type: "message", bot_id: "BOTHER", text: "hi" }, id, headers);
+    assert.equal((await send("A")).status, 500);
+    for (const id of ["B", "C", "D", "E"]) {
+      await send(id);
+    }
+    assert.equal((await send("A", { "x-slack-retry-num": "1" })).status, 200);
+    assert.equal(jobs.length, 5);
+  });
 });
 
 describe("Cloudflare の定期実行", () => {
@@ -194,8 +227,8 @@ describe("Cloudflare の定期実行", () => {
     const { jobs, binding } = fakeJobs(1);
     const every = loadWorkflow(yaml("every", '{ type: schedule, cron: "* * * * *", channel: C1 }'));
     const due = dueJobs([every], Date.parse("2026-12-28T00:00:07Z"));
-    await enqueueScheduled(workflowsQueue(binding), due);
-    await enqueueScheduled(workflowsQueue(binding), due);
+    await enqueueDue(workflowsQueue(binding), due);
+    await enqueueDue(workflowsQueue(binding), due);
     assert.equal(jobs.length, 1);
   });
 });

@@ -211,7 +211,7 @@ trigger:
 - `ping` and events not listed in `events` are answered with 202 without running anything. `events` takes an event name (`issues`) or an event plus action (`issues.opened`)
 - Bodies over 512 KB are rejected (the payload travels inside the job, and a Cloud Tasks task is limited to 1 MB). `WEBHOOK_PORT` must differ from the UI's `PORT` and `SLACK_PORT`
 - The secret lives in a `WF_` variable, so templates in any workflow can read it with `{{ env.WF_... }}`. Only people you trust should write workflows
-- Each delivery (`X-GitHub-Delivery`) runs only once. GitHub's "Redeliver" keeps the same ID, so it runs a delivery that couldn't be queued, but not one that already ran (even if it failed). To run it again, trigger a new event
+- Each delivery (`X-GitHub-Delivery`) runs only once. GitHub's "Redeliver" keeps the same ID, so it runs a delivery that couldn't be queued, but not one that already ran (even if it failed). To run it again, trigger a new event. How long a delivery is remembered depends on where you run tasuki ([your own server](docs/self-hosting.md), [Cloudflare](docs/cloudflare.md))
 
 ## UI
 

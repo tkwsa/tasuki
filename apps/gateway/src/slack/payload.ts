@@ -1,5 +1,8 @@
 import type { AttachmentText } from "./match.ts";
 
+/** Events API の 1 回の配信。送り直しでも eventId は変わらない */
+export type SlackDelivery = { eventId: string | undefined; retry: boolean };
+
 export type SlackCommand = {
   command: string;
   text: string;

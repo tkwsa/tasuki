@@ -5,7 +5,7 @@ import type { ExecutionContext, TasukiEnv } from "./platform.ts";
 import { workflowsQueue } from "./queue.ts";
 import { createReceiver } from "./receiver.ts";
 import { runJob } from "./run-job.ts";
-import { dueJobs, enqueueScheduled } from "./schedule.ts";
+import { dueJobs, enqueueDue } from "./schedule.ts";
 import { staticStore } from "./static-store.ts";
 
 /** 同梱した定義（id → YAML）から、Worker の受け口と、Job を動かす Workflows のクラスを作る */
@@ -27,7 +27,7 @@ export function createTasuki(sources: Record<string, string>) {
       return response;
     },
     async scheduled(event: { scheduledTime: number }, env: TasukiEnv): Promise<void> {
-      await enqueueScheduled(
+      await enqueueDue(
         workflowsQueue(env.JOBS),
         dueJobs(await store.workflows(), event.scheduledTime),
       );

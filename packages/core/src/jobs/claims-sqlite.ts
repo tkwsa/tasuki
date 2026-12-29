@@ -20,6 +20,19 @@ export function sqliteClaims(db: DatabaseSync, now: () => number = Date.now): Cl
   };
 }
 
+/**
+ * 確かめられないとき（ディスクが一杯など）は、ログに残して動かす。応答を返し終えた Job は届き直さないので、
+ * 止めると失われる。キューが送り直してくれるところでは使わない
+ */
+export function claimOrRun(claim: ClaimJob): ClaimJob {
+  return function (jobId) {
+    return claim(jobId).catch(function report(error: unknown) {
+      console.error(`[job] ${jobId} をもう動かしたか確かめられないので、動かす:`, error);
+      return true;
+    });
+  };
+}
+
 /** 実行履歴と同じ場所（RUNS_DB）に残す */
 export function jobClaimsFromEnv(env: NodeJS.ProcessEnv): ClaimJob {
   return sqliteClaims(openRunsDb(env));

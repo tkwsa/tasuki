@@ -214,4 +214,47 @@ steps:
       { response_type: "ephemeral", text: "2 件のワークフローを動かせなかった" },
     ]);
   });
+
+  it("イベントは event_id で Job の id を決め、積めなければ投げ直して Bolt に失敗を返させる", async (t) => {
+    t.mock.method(console, "error", () => undefined);
+    const mention = loadWorkflow(
+      "id: ask\nname: ask\ntrigger: { type: mention }\nsteps:\n  - id: s\n    type: template\n    text: x\n",
+    );
+    const message = loadWorkflow(
+      'id: msg\nname: msg\ntrigger: { type: message, pattern: "." }\nsteps:\n  - id: s\n    type: template\n    text: x\n',
+    );
+    const listeners: Record<string, Listener> = {};
+    let onError: (error: Error) => Promise<void> = async () => {};
+    const fakeApp = {
+      command() {},
+      message(listener: Listener) {
+        listeners.message = listener;
+      },
+      event(name: string, listener: Listener) {
+        listeners[name] = listener;
+      },
+      error(handler: typeof onError) {
+        onError = handler;
+      },
+    };
+    const ids: string[] = [];
+    let down = false;
+    registerHandlers(fakeApp as never, { workflows: async () => [mention, message] } as never, {
+      enqueue: async (received) => {
+        if (down) {
+          throw new Error("queue down");
+        }
+        ids.push(received.id);
+        return "queued";
+      },
+    });
+    const post = { user: "U1", channel: "C1", ts: "1.0", text: "hi" };
+    const args = { message: post, event: post, context: {}, body: { event_id: "Ev1" } };
+    await listeners.message?.(args);
+    await listeners.app_mention?.(args);
+    assert.deepEqual(ids, [jobId("slack", "Ev1", "msg"), jobId("slack", "Ev1", "ask")]);
+    down = true;
+    await assert.rejects(async () => listeners.app_mention?.(args), /積めなかった/);
+    await assert.rejects(onError(new Error("x")), /x/);
+  });
 });

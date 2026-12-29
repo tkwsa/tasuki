@@ -11,14 +11,14 @@ import {
   messageText,
   stripMention,
 } from "./match.ts";
-import type { SlackCommand, SlackPost, SlackSelf } from "./payload.ts";
+import type { SlackCommand, SlackDelivery, SlackPost, SlackSelf } from "./payload.ts";
 
 export type SlackDispatch = {
   /** 本人に返す文（何も返さないなら undefined） */
   command: (command: SlackCommand) => Promise<string | undefined>;
-  /** eventId は Events API の event_id。積めないものがあれば投げる（Slack に失敗を返して送り直してもらう） */
-  message: (post: SlackPost, self: SlackSelf, eventId: string | undefined) => Promise<void>;
-  mention: (post: SlackPost, self: SlackSelf, eventId: string | undefined) => Promise<void>;
+  /** 積めないものがあれば投げる（Slack に失敗を返して送り直してもらう） */
+  message: (post: SlackPost, self: SlackSelf, delivery: SlackDelivery) => Promise<void>;
+  mention: (post: SlackPost, self: SlackSelf, delivery: SlackDelivery) => Promise<void>;
 };
 
 /**
@@ -32,13 +32,15 @@ export function createDispatch(
   allowBotRun: AllowBotRun,
 ): SlackDispatch {
   async function enqueuePost(
-    eventId: string | undefined,
+    { eventId, retry }: SlackDelivery,
     post: SlackPost,
     text: string,
     matched: Workflow[],
   ): Promise<void> {
     const fromBot = post.bot_id !== undefined;
-    const workflows = fromBot ? await throttleBotRuns(allowBotRun, matched, post.channel) : matched;
+    const workflows = fromBot
+      ? await throttleBotRuns(allowBotRun, matched, post.channel, retry)
+      : matched;
     const failed = await enqueueAll(queue, eventId, workflows, {
       user: post.user ?? "",
       channel: post.channel,
@@ -62,7 +64,7 @@ export function createDispatch(
       const failed = await enqueueAll(queue, eventId, workflows, trigger, replyUrl);
       return failed === 0 ? undefined : `${failed} 件のワークフローを動かせなかった`;
     },
-    async message(post, self, eventId) {
+    async message(post, self, delivery) {
       // 編集・削除などの subtype 付きは無視する。bot_message（Webhook などからの投稿）は受ける
       const ignored = post.subtype !== undefined && post.subtype !== "bot_message";
       if (ignored || isOwnPost({ botId: post.bot_id, user: post.user }, self)) {
@@ -71,15 +73,15 @@ export function createDispatch(
       const fromBot = post.bot_id !== undefined;
       // 添付の文をつなげるのは bot の投稿だけ（人の投稿の判定と trigger.text は本文だけ）
       const text = fromBot ? messageText(post) : (post.text ?? "");
-      await enqueuePost(eventId, post, text, matchMessage(await store.workflows(), text, fromBot));
+      await enqueuePost(delivery, post, text, matchMessage(await store.workflows(), text, fromBot));
     },
-    async mention(post, self, eventId) {
+    async mention(post, self, delivery) {
       if (isOwnPost({ botId: post.bot_id, user: post.user }, self)) {
         return;
       }
       const text = stripMention(post.text ?? "");
       const matched = matchMention(await store.workflows(), text, post.bot_id !== undefined);
-      await enqueuePost(eventId, post, text, matched);
+      await enqueuePost(delivery, post, text, matched);
     },
   };
 }

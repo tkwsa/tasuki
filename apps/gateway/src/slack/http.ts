@@ -64,15 +64,17 @@ export function createSlackHttpApp({ signingSecret, dispatch, botId }: Deps): Ho
       return c.json({ challenge: payload.challenge });
     }
     if (payload.type === "event_callback") {
-      const { event, event_id: eventId } = payload;
+      const { event } = payload;
+      const retry = Number(headers.get("x-slack-retry-num") ?? 0) > 0;
+      const delivery = { eventId: payload.event_id, retry };
       const self: SlackSelf = { botUserId: payload.authorizations?.[0]?.user_id };
       if (event.bot_id !== undefined) {
         self.botId = await botId();
       }
       if (event.type === "message") {
-        await dispatch.message(event, self, eventId);
+        await dispatch.message(event, self, delivery);
       } else if (event.type === "app_mention") {
-        await dispatch.mention(event, self, eventId);
+        await dispatch.mention(event, self, delivery);
       }
     }
     return c.body(null, 200);

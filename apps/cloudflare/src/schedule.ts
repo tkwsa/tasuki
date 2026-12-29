@@ -1,3 +1,4 @@
+import { enqueueScheduled } from "@tasuki/core/jobs/enqueue-scheduled.ts";
 import type { Job, JobQueue } from "@tasuki/core/jobs/job.ts";
 import { jobId } from "@tasuki/core/jobs/job-id.ts";
 import type { Workflow } from "@tasuki/core/workflow/schema.ts";
@@ -40,13 +41,11 @@ export function nextRuns(workflows: Workflow[]): { workflowId: string; nextRun: 
   });
 }
 
-/** 積む。1 件が積めなくてもほかは積む。同じ分はもう起きないので、積めなければ 1 回だけやり直す（同じ id なので重ならない） */
-export async function enqueueScheduled(queue: JobQueue, jobs: Job[]): Promise<void> {
+/** 積む。1 件が積めなくてもほかは積む */
+export async function enqueueDue(queue: JobQueue, jobs: Job[]): Promise<void> {
   const results = await Promise.allSettled(
     jobs.map(function (job) {
-      return queue.enqueue(job).catch(function retry() {
-        return queue.enqueue(job);
-      });
+      return enqueueScheduled(queue, job);
     }),
   );
   for (const result of results) {

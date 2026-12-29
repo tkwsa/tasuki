@@ -1,3 +1,4 @@
+import { enqueueScheduled } from "@tasuki/core/jobs/enqueue-scheduled.ts";
 import type { JobQueue } from "@tasuki/core/jobs/job.ts";
 import { jobId } from "@tasuki/core/jobs/job-id.ts";
 import type { Workflow } from "@tasuki/core/workflow/schema.ts";
@@ -36,16 +37,14 @@ export class Scheduler {
         { timezone: trigger.timezone, protect: true },
         async function () {
           const now = new Date();
-          await queue
-            .enqueue({
-              id: jobId("schedule", scheduledKey(trigger.cron, now), workflow.id),
-              workflowId: workflow.id,
-              trigger: scheduleInput(trigger, now),
-              source: "schedule",
-            })
-            .catch(function report(error: unknown) {
-              console.error(`[schedule] ${workflow.id} を積めなかった:`, error);
-            });
+          await enqueueScheduled(queue, {
+            id: jobId("schedule", scheduledKey(trigger.cron, now), workflow.id),
+            workflowId: workflow.id,
+            trigger: scheduleInput(trigger, now),
+            source: "schedule",
+          }).catch(function report(error: unknown) {
+            console.error(`[schedule] ${workflow.id} を積めなかった:`, error);
+          });
         },
       );
       this.#jobs.push({ workflowId: workflow.id, job });

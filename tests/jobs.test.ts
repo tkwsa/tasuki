@@ -3,7 +3,7 @@ import { DatabaseSync } from "node:sqlite";
 import { describe, it } from "node:test";
 import { cloudTasksQueue, metadataAccessToken } from "../apps/gateway/src/queue/cloud-tasks.ts";
 import { queueConfigFromEnv } from "../apps/gateway/src/queue/queue.ts";
-import { sqliteClaims } from "../packages/core/src/jobs/claims-sqlite.ts";
+import { claimOrRun, sqliteClaims } from "../packages/core/src/jobs/claims-sqlite.ts";
 import { createJobHandler } from "../packages/core/src/jobs/handle-job.ts";
 import { type Job, parseJob } from "../packages/core/src/jobs/job.ts";
 import { jobId } from "../packages/core/src/jobs/job-id.ts";
@@ -114,6 +114,15 @@ describe("createJobHandler", () => {
     assert.equal(runs, 1);
     await handle({ ...job, id: "job-2" });
     assert.equal(runs, 2);
+  });
+
+  it("claimOrRun は、確かめられないときは動かす", async (t) => {
+    t.mock.method(console, "error", () => undefined);
+    const broken = claimOrRun(async () => {
+      throw new Error("disk full");
+    });
+    assert.equal(await broken("a"), true);
+    assert.equal(await claimOrRun(async () => false)("a"), false);
   });
 
   it("動かした Job の id は 7 日たったら忘れる", async () => {

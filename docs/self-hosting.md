@@ -6,7 +6,7 @@ Once you have finished "[Using it in your own repository](../README.md#using-it-
 
 - Run a single instance. With two, each one only checks its own records, so scheduled workflows run twice
 - Events that started running are remembered for 7 days in the same file as the run history (`RUNS_DB`), and don't run again if they arrive twice. With `RUNS_DB=memory` they are forgotten on restart
-- If the process stops partway through a run, the run is neither resumed nor restarted, because its side effects would repeat
+- If the process stops partway through a run, the run is neither resumed nor restarted as long as `RUNS_DB` is kept, because its side effects would repeat
 - The UI has no authentication, so don't expose it
 
 Where a process can't stay up, receive over HTTP, and split the parts if you need to.
@@ -51,7 +51,10 @@ Every receiver acknowledges only after the job is queued. Set `QUEUE=cloud-tasks
 
 - The Gateway gets the Cloud Tasks access token from the metadata server, so it runs on GCP (Cloud Run and so on)
 - The Worker answers 200 even when the workflow fails, because a failure is a result, and resending would repeat its side effects. Set the queue's max attempts with that in mind. Cloud Tasks waits up to its dispatch deadline (10 minutes by default) for the Worker to answer, so a long `wait` needs a longer deadline
-- Duplicates are stopped in two places. The Gateway names each task after its event, so Cloud Tasks rejects a second one. Cloud Tasks can also deliver the same task twice, so the Worker checks `RUNS_DB` before running. That file is separate for each Worker instance, so with two or more, a copy delivered to another instance isn't caught
+- Duplicates are stopped in two places. The Gateway names each task after its event, so Cloud Tasks rejects a second one. Cloud Tasks can also deliver the same task twice, so the Worker checks `RUNS_DB` before running. These cases aren't caught, and the run happens again:
+  - There are two or more Worker instances and the copy reaches another one (each has its own `RUNS_DB`)
+  - The Worker restarted and lost its records (`RUNS_DB=memory`, or files on Cloud Run). This includes a Worker that crashes mid-run and gets the task again from Cloud Tasks
+  - The same event arrives after Cloud Tasks has released the task name (up to 24 hours after the task is gone, or 9 days for queues created with `queue.yaml`)
 - Failures of slash commands are sent back by the Worker through the command's `response_url`
 - The Worker listens on `PORT` (default 3200) and `HOST` (default 127.0.0.1). On Cloud Run set `HOST=0.0.0.0`
 - Cloud Run routes one port per service. Slack over HTTP and webhooks listen on different ports, so on Cloud Run run the webhook receiver as a separate Gateway service (no Slack variables, `WEBHOOK_PORT` set to the container port, `WEBHOOK_HOST=0.0.0.0`)

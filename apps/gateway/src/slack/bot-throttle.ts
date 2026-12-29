@@ -15,15 +15,19 @@ export function memoryBotLimit(): AllowBotRun {
   };
 }
 
-/** bot の投稿で起動するワークフローのうち、回数の上限に収まるものだけを返す（超えたものはログに残す） */
+/**
+ * bot の投稿で起動するワークフローのうち、回数の上限に収まるものだけを返す（超えたものはログに残す）。
+ * 送り直しは別の枠で数える。同じ枠だと、送り直しが続いたときに新しい投稿の分まで使い切って失う
+ */
 export async function throttleBotRuns(
   allowBotRun: AllowBotRun,
   workflows: Workflow[],
   channel: string,
+  retry: boolean,
 ): Promise<Workflow[]> {
   const allowed: Workflow[] = [];
   for (const workflow of workflows) {
-    if (await allowBotRun(`${workflow.id}:${channel}`)) {
+    if (await allowBotRun(`${workflow.id}:${channel}${retry ? ":retry" : ""}`)) {
       allowed.push(workflow);
     } else {
       console.warn(

@@ -3,7 +3,11 @@ import type { JobQueue } from "@tasuki/core/jobs/job.ts";
 import type { WorkflowStore } from "@tasuki/core/workflow/store.ts";
 import { memoryBotLimit } from "./bot-throttle.ts";
 import { createDispatch } from "./dispatch.ts";
-import type { SlackPost } from "./payload.ts";
+import type { SlackDelivery, SlackPost } from "./payload.ts";
+
+function deliveryOf(eventId: string, retryNum: number | undefined): SlackDelivery {
+  return { eventId, retry: (retryNum ?? 0) > 0 };
+}
 
 /**
  * Bolt で受けたイベントを dispatch に渡す。
@@ -18,11 +22,19 @@ export function registerHandlers(app: App, store: WorkflowStore, queue: JobQueue
   });
 
   app.message(async function ({ message, context, body }) {
-    await dispatch.message(message as SlackPost, context, body.event_id);
+    await dispatch.message(
+      message as SlackPost,
+      context,
+      deliveryOf(body.event_id, context.retryNum),
+    );
   });
 
   app.event("app_mention", async function ({ event, context, body }) {
-    await dispatch.mention(event as SlackPost, context, body.event_id);
+    await dispatch.mention(
+      event as SlackPost,
+      context,
+      deliveryOf(body.event_id, context.retryNum),
+    );
   });
 
   app.error(async function (error) {

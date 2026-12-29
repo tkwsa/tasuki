@@ -211,7 +211,7 @@ trigger:
 - `ping` と `events` に無いイベントは、何も動かさずに 202 を返す。`events` にはイベント名（`issues`）か、イベントと action（`issues.opened`）を書く
 - 512 KB を超える本文は断る（payload を Job に載せて積むので、Cloud Tasks のタスクの上限 1 MB に収める）。`WEBHOOK_PORT` は画面の `PORT` とも `SLACK_PORT` とも別にする
 - secret は `WF_` の環境変数に置くので、どのワークフローのテンプレートからも `{{ env.WF_... }}` で読める。ワークフローを書くのは信頼できる人だけにする
-- 同じ配信（`X-GitHub-Delivery`）は 1 回しか動かさない。GitHub の「Redeliver」は同じ id で届くので、積めなかった配信は動かし直せるが、一度動いた配信はもう一度は動かない（失敗していても）。もう一度動かすには、新しいイベントを起こす
+- 同じ配信（`X-GitHub-Delivery`）は 1 回しか動かさない。GitHub の「Redeliver」は同じ id で届くので、積めなかった配信は動かし直せるが、一度動いた配信はもう一度は動かない（失敗していても）。もう一度動かすには、新しいイベントを起こす。動いた配信を覚えている長さは動かし方で変わる（[自分のサーバー](docs/self-hosting.ja.md)・[Cloudflare](docs/cloudflare.ja.md)）
 
 ## 画面
 

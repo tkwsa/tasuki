@@ -23,6 +23,17 @@ export function dueJobs(workflows: Workflow[], scheduledTime: number): Scheduled
   });
 }
 
+/** 画面に出す、定期実行の次の時刻 */
+export function nextRuns(workflows: Workflow[]): { workflowId: string; nextRun: Date | null }[] {
+  return workflows.flatMap(function ({ id, trigger }) {
+    if (trigger.type !== "schedule") {
+      return [];
+    }
+    const cron = new Cron(trigger.cron, { timezone: trigger.timezone, paused: true });
+    return [{ workflowId: id, nextRun: cron.nextRun() }];
+  });
+}
+
 /** 積む。もう積んである id は飛ばし、1 件が積めなくてもほかは積む */
 export async function enqueueScheduled(binding: JobsBinding, jobs: ScheduledJob[]): Promise<void> {
   const results = await Promise.allSettled(

@@ -6,6 +6,7 @@ import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { freePort, withServer, withTarball } from "./smoke-helpers.ts";
 import { slackCommand } from "./smoke-slack.ts";
+import { checkStudio } from "./smoke-studio.ts";
 
 const CLI = join(import.meta.dirname, "..");
 const SECRET = "smoke-secret";
@@ -50,6 +51,7 @@ await withTarball(async function (dir, tarball) {
   };
   const scripts = {
     dev: `wrangler dev --port ${port}`,
+    studio: `wrangler dev -c wrangler.studio.jsonc --port ${port}`,
     runs: "wrangler d1 execute tasuki --local --json --command 'SELECT workflow_id, result FROM runs'",
   };
   await writeFile(join(dir, "package.json"), JSON.stringify({ private: true, scripts }));
@@ -83,5 +85,6 @@ await withTarball(async function (dir, tarball) {
     assert.match(runs.command ?? "", /got hi/);
     assert.match(runs.report ?? "", /"source":"schedule"/);
   });
+  await checkStudio(dir, port, 2);
   console.info("[smoke] Cloudflare Workers（手元の環境）で動いた");
 });

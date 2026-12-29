@@ -10,7 +10,8 @@ export const USAGE = `使い方: tasuki <コマンド>
   dev      画面・Slack の受け口・定期実行を動かす。workflows/ の変更を見張り、定期実行を登録し直す
   start    同じものを、見張らずに動かす
   build-cloudflare
-           workflows/ を同梱した Cloudflare Workers の入口を .tasuki/cloudflare/ に作る
+           workflows/ を同梱した Cloudflare Workers の入口（受け口と画面）を
+           .tasuki/cloudflare/ に作る
 
 コマンドを実行したフォルダの workflows/ と .env を使う。
 `;

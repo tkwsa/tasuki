@@ -10,8 +10,10 @@ export type WorkflowSummary = { id: string } & ParseResult;
 
 /** 画面が起動時に読む、サーバーの状態 */
 export type StudioState = {
-  slackConnected: boolean;
+  /** null なら分からない（画面に出さない） */
+  slackConnected: boolean | null;
   readOnly: boolean;
+  canTest: boolean;
   locale: Locale;
   /** テスト実行で何が実際に起きるかの説明。null なら画面の既定の文言 */
   testRunNote: string | null;
@@ -35,6 +37,7 @@ export function createStudioApi(deps: UiRoutesDeps): Hono {
     const state: StudioState = {
       slackConnected: deps.slackConnected(),
       readOnly,
+      canTest: deps.run !== null,
       locale: deps.locale ?? "ja",
       testRunNote: deps.testRunNote ?? null,
       jobs: deps.jobs().map(function (job) {

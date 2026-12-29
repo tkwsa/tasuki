@@ -9,7 +9,8 @@
     "tasuki": "./dist/cli.js"
   },
   "exports": {
-    "./cloudflare": "./dist/cloudflare.js"
+    "./cloudflare": "./dist/cloudflare.js",
+    "./cloudflare-studio": "./dist/cloudflare-studio.js"
   },
   "files": [
     "dist"

@@ -74,7 +74,7 @@ Socket Mode は Slack と常につながっているので、プロセスを動�
 
 ### Cloudflare Workers で動かす
 
-使う側のリポジトリから、Slack の受け口・定期実行・Webhook を Cloudflare にデプロイできる（「自分のリポジトリから使う」の続き）。画面はまだ載らない。
+使う側のリポジトリから、Slack の受け口・定期実行・Webhook を Cloudflare にデプロイできる（「自分のリポジトリから使う」の続き）。画面は別の Worker で載せる（次の節）。
 
 | 役割                    | 使うもの                                      |
 | ----------------------- | --------------------------------------------- |
@@ -111,6 +111,18 @@ Socket Mode は Slack と常につながっているので、プロセスを動�
 - `LLM_MAX_CONCURRENCY` は 1 回の実行の中だけで効く（実行ごとに別々に動くため）
 - 結果が大きすぎて D1 の 1 行（2 MB）に収まらない実行は、入力と出力を落として成否だけを残す
 - 無料プランは 1 回の CPU 時間が 10 ms まで、外への通信は 1 回の起動で 50 件までなので、足りずに失敗するなら有料プランにする
+
+### Cloudflare で画面を見る
+
+定義と実行履歴を見るだけの画面を、受け口とは別の Worker で載せられる。編集とテスト実行はできない。[Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/access-controls/) でログインした人だけが開ける。Access の設定が外れても中身が見えないよう、Worker でも Access の JWT を確かめる。
+
+1. [`apps/cloudflare/wrangler.studio.example.jsonc`](apps/cloudflare/wrangler.studio.example.jsonc) を `wrangler.studio.jsonc` として置き、`database_id` に受け口の Worker が使っている D1 の ID を書く（Cloudflare の画面の D1 で見る）
+2. `package.json` の `scripts` に `"deploy:studio": "wrangler deploy -c wrangler.studio.jsonc"` を足し、`pnpm run deploy:studio` でデプロイする。この時点では 503 を返す
+3. Cloudflare の画面で、この Worker を Access で守り、見てよい人だけを許可する
+4. `wrangler.studio.jsonc` の `ACCESS_TEAM_DOMAIN`（`https://<チーム名>.cloudflareaccess.com`）と `ACCESS_AUD`（Access のアプリの Application Audience (AUD) Tag）を書き、デプロイし直す
+
+- 定義はこちらにも同梱するので、変えたら両方をデプロイし直す
+- 503 なら `ACCESS_TEAM_DOMAIN` か `ACCESS_AUD` が無いか読めない。ログインしたのに 403 なら、値が違うか、Access がこの URL を守っていない
 
 ### Webhook（GitHub）で受ける
 

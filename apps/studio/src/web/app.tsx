@@ -58,7 +58,9 @@ export function App({ api, banner }: Props) {
         <a className="logo" href="#/">
           tasuki
         </a>
-        <span className="muted">{t.slackStatus(state.slackConnected)}</span>
+        {state.slackConnected === null ? null : (
+          <span className="muted">{t.slackStatus(state.slackConnected)}</span>
+        )}
       </header>
       <Group orientation="horizontal" className="studio-body">
         <Panel defaultSize="18%" minSize="12%" collapsible className="pane sidebar">
@@ -80,6 +82,7 @@ export function App({ api, banner }: Props) {
               t={t}
               route={route}
               readOnly={state.readOnly}
+              canTest={state.canTest}
               testRunNote={note}
               onOpened={setActive}
               onSaved={function saved(id) {

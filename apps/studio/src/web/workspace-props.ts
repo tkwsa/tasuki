@@ -12,6 +12,8 @@ export type WorkspaceProps = {
   initialErrors: string[];
   initialRun: RunResult | null;
   readOnly: boolean;
+  /** テスト実行ができるか。できなければ、入力やボタンも出さない */
+  canTest: boolean;
   /** 保存できたとき（新規なら作った id へ移る） */
   onSaved: (id: string) => void;
 };

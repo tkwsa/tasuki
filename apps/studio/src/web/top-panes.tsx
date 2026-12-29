@@ -21,7 +21,8 @@ type Props = {
   commands: RefObject<EditorCommands | null>;
   panels: Panels;
   onSelect: (path: string) => void;
-  debug: DebugProps;
+  /** null ならテスト実行の操作を出さない */
+  debug: DebugProps | null;
 };
 
 /** 上の段。左から YAML エディタ・グラフ・選んだステップの設定 */
@@ -71,7 +72,7 @@ export function TopPanes({
             selected={gui.selected}
             onSelect={onSelect}
             editable={gui.enabled}
-            pinned={debug.pins.pins}
+            pinned={debug?.pins.pins ?? {}}
             onInsert={function insert(at) {
               gui.insert(at.seq, at.index, "template");
             }}

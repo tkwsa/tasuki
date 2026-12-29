@@ -14,7 +14,7 @@ type Props = WorkspaceProps & { testRunNote: string };
 
 /** 1 本のワークフローを開いた画面。上に YAML・グラフ・設定、下にテスト入力と実行結果 */
 export function Workspace(props: Props) {
-  const { t, id, readOnly } = props;
+  const { t, id, readOnly, canTest } = props;
   const ws = useWorkspace(props);
   const workflow = ws.draft.parsed.ok ? ws.draft.parsed.workflow : null;
   const gui = useGuiEdit({ source: ws.draft.source, workflow, readOnly, edit: ws.edit });
@@ -39,6 +39,7 @@ export function Workspace(props: Props) {
         notice={ws.notice}
         busy={ws.busy}
         readOnly={readOnly}
+        canTest={canTest}
         isNew={id === null}
         mode={view.mode}
         onMode={view.setMode}
@@ -59,7 +60,7 @@ export function Workspace(props: Props) {
             variables={variables}
             commands={commands}
             panels={view.panels}
-            debug={debug}
+            debug={canTest ? debug : null}
             onSelect={function select(path) {
               gui.select(path);
               // グラフだけを見ているときは、隠れたエディタへカーソルを奪わない
@@ -73,6 +74,7 @@ export function Workspace(props: Props) {
         <Panel minSize="10%" collapsible className="pane">
           <BottomPanel
             t={t}
+            canTest={canTest}
             tab={ws.tab}
             onTab={ws.setTab}
             payload={ws.payload}

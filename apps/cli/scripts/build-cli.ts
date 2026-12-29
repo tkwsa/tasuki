@@ -17,6 +17,7 @@ const [server] = await Promise.all([
     entryPoints: {
       cli: join(CLI, "src", "cli.ts"),
       cloudflare: join(CLI, "..", "cloudflare", "src", "index.ts"),
+      "cloudflare-studio": join(CLI, "..", "cloudflare", "src", "studio.ts"),
     },
     outdir: OUT,
     bundle: true,

@@ -10,6 +10,7 @@ type Props = {
   t: Messages;
   route: OpenRoute;
   readOnly: boolean;
+  canTest: boolean;
   testRunNote: string;
   onOpened: (id: string | null) => void;
   onSaved: (id: string) => void;

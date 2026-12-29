@@ -59,7 +59,7 @@ export function useWorkspace(props: WorkspaceProps, simulate: boolean) {
       return;
     }
     dispatch({ type: "saved", source: draft.source });
-    shown.setVersion(result.value.version);
+    shown.saved(result.value.version);
     setNotice(t.saved);
     onSaved(result.value.id);
   }
@@ -83,14 +83,14 @@ export function useWorkspace(props: WorkspaceProps, simulate: boolean) {
       setLive(IDLE);
       return;
     }
-    shown.show(result.value, "test");
+    shown.show(result.value, !props.readOnly);
     await refreshRuns();
   }
 
   const view = { ...derived, shown, run: shown.run, draft, notice, busy, focus };
   /** 履歴から実行を開く。直前のテスト実行の途中経過は消す（別の実行の結果と混ぜない） */
   function openRun(next: RunResult): void {
-    shown.show(next, "history");
+    shown.show(next, false);
     setLive(IDLE);
     setTab("result");
   }

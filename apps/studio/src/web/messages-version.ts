@@ -1,6 +1,8 @@
 /** 定義の版の文言 */
 export type VersionMessages = {
   version: string;
+  /** 動かさなかった実行の、積んだときの版 */
+  queuedVersion: string;
   versionHint: string;
   /** 版を残していなかったころの実行 */
   versionUnknown: string;
@@ -12,6 +14,7 @@ export type VersionMessages = {
 export const VERSION_MESSAGES: Record<"ja" | "en", VersionMessages> = {
   ja: {
     version: "版",
+    queuedVersion: "受けたときの版",
     versionHint:
       "定義の中身から決まる値。git log --find-object=<版> で、この定義が入ったコミットを探せる",
     versionUnknown: "版の記録なし",
@@ -22,6 +25,7 @@ export const VERSION_MESSAGES: Record<"ja" | "en", VersionMessages> = {
   },
   en: {
     version: "version",
+    queuedVersion: "version when received",
     versionHint:
       "Determined by the definition's content. git log --find-object=<version> finds the commits that contain it",
     versionUnknown: "version not recorded",

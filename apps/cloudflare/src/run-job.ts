@@ -29,6 +29,8 @@ export async function runJob(
   const token = env.SLACK_BOT_TOKEN ?? "";
   const poster = token === "" ? null : slackPoster(token, fetch);
   const startedAt = new Date().toISOString();
+  // 履歴に残す、動かした版。違う版でも動かす設定なら、動き出すまで分からない
+  let version = (process.env.RUN_OTHER_VERSION ?? "") === "" ? job.version : undefined;
   try {
     await step.do("run", RUN_ONCE, async function () {
       // 環境変数の書き間違いで投げたときも、下で失敗として残す
@@ -37,7 +39,10 @@ export async function runJob(
       });
       const result = await createJobHandler({
         store,
-        run,
+        run(workflow, trigger, options) {
+          version = workflow.version;
+          return run(workflow, trigger, options);
+        },
         history,
         fetch,
         runOtherVersion: booleanEnv("RUN_OTHER_VERSION"),
@@ -52,7 +57,7 @@ export async function runJob(
       const workflowName = (await store.workflow(workflowId))?.name;
       // 結果を残し終えてから切れることもあるので、残っている結果は書き換えない
       await history.addIfMissing(
-        failedRun(job, "interrupted", message, { startedAt, workflowName }),
+        failedRun(job, "interrupted", message, { startedAt, workflowName, version }),
       );
       return "recorded";
     });

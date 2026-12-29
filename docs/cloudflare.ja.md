@@ -91,6 +91,7 @@ Cloudflare の「Workers & Pages」→「Create application」→「GitHub」で
 
 - Worker の「Logs」で `event` が `run.finished`、`status` が `failed` の行を探す。項目の意味は [README の「ログ」](../README.ja.md#ログ)
 - Workflows の instance の id は、ログの `jobId` / `runId`、画面の URL（`/#/runs/<id>`）と同じ。instance の `run` ステップの戻り値にも、`succeeded` か `failed`、定義が無ければ `missing-definition`、受けたあとのデプロイで定義が変わっていれば `version-mismatch` が出る
+- `version-mismatch` にせず、いつも今の定義で動かすなら、`wrangler.jsonc` に `"vars": { "RUN_OTHER_VERSION": "true" }` を足す（管理画面で「Text」として足すと、次のデプロイで消える）
 - Slack で知らせたいワークフローには `onError` を書く。途中で切れたときは `onError` が動かないので、`run.interrupted` のログか履歴で見る
 
 ## 制限

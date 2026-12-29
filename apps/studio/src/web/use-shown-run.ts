@@ -8,25 +8,45 @@ export function isOtherVersion(run: RunResult, current: string | undefined): boo
   );
 }
 
-/**
- * 結果を出している実行と、保存されている定義の版。別の版の実行は、今のグラフに重ねない。
- * この画面で試した実行は保存前の定義で動くので、保存されている版と違ってもそのまま重ねる
- */
-export function useShownRun(initialRun: RunResult | null, initialVersion: string | undefined) {
-  const [shown, setShown] = useState({ run: initialRun, ranHere: false });
-  const [version, setVersion] = useState(initialVersion);
-  const { run, ranHere } = shown;
-  const otherVersion = run !== null && !ranHere && isOtherVersion(run, version);
+/** 結果を出している実行と、保存されている定義の版 */
+export type Shown = {
+  run: RunResult | null;
+  /** 画面で編集中の定義で動かした実行。保存されている版と違っていて当たり前なので、比べない */
+  fromDraft: boolean;
+  version: string | undefined;
+};
+
+/** 出している実行が、今の定義とは別の版で動いたか */
+export function showsOtherVersion({ run, fromDraft, version }: Shown): boolean {
+  return run !== null && !fromDraft && isOtherVersion(run, version);
+}
+
+/** 保存したあと。試してから書き換えて保存することもあるので、試した実行も保存した版と比べる */
+export function afterSave(shown: Shown, version: string | undefined): Shown {
+  return { ...shown, fromDraft: false, version };
+}
+
+/** 別の版の実行は、今のグラフに重ねない */
+export function useShownRun(initialRun: RunResult | null, version: string | undefined) {
+  const [shown, setShown] = useState<Shown>({ run: initialRun, fromDraft: false, version });
+  const otherVersion = showsOtherVersion(shown);
   return {
-    run,
+    run: shown.run,
     /** グラフに重ねてよい実行 */
-    onGraph: otherVersion ? null : run,
-    version,
-    setVersion,
-    show(next: RunResult, from: "test" | "history"): void {
-      setShown({ run: next, ranHere: from === "test" });
-    },
+    onGraph: otherVersion ? null : shown.run,
+    version: shown.version,
     otherVersion,
+    saved(next: string | undefined): void {
+      setShown(function save(current) {
+        return afterSave(current, next);
+      });
+    },
+    /** 読み取り専用のテスト実行は、サーバーに保存されている定義で動くので fromDraft にしない */
+    show(run: RunResult, fromDraft: boolean): void {
+      setShown(function open(current) {
+        return { ...current, run, fromDraft };
+      });
+    },
   };
 }
 

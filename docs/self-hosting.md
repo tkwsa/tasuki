@@ -32,11 +32,11 @@ This setup runs from the source in the tasuki repository (the CLI package has no
 
 `pnpm dev` / `pnpm start` run everything in one process. In production, the parts can run as separate services:
 
-| Part    | Entry point                          | Does                                                                                                                                                    |
-| ------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Gateway | `apps/gateway/src/main.ts`           | Receives Slack events, schedules and webhooks, turns each into a job (which workflow, with which input) and puts it on the queue. Doesn't run workflows |
-| Worker  | `apps/worker/src/main.ts`            | Receives jobs at `POST /jobs` and runs them with the definition saved at that moment                                                                    |
-| Studio  | (in the one-process version for now) | The UI and test runs (a view-only UI can run as a separate Worker on Cloudflare)                                                                        |
+| Part    | Entry point                          | Does                                                                                                                                                                      |
+| ------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Gateway | `apps/gateway/src/main.ts`           | Receives Slack events, schedules and webhooks, turns each into a job (which workflow, with which input) and puts it on the queue. Doesn't run workflows                   |
+| Worker  | `apps/worker/src/main.ts`            | Receives jobs at `POST /jobs` and runs them with the definition saved at that moment (if its version differs from when the job was queued, the job fails without running) |
+| Studio  | (in the one-process version for now) | The UI and test runs (a view-only UI can run as a separate Worker on Cloudflare)                                                                                          |
 
 Every receiver acknowledges only after the job is queued. Set `QUEUE=cloud-tasks` to use Cloud Tasks; the default `memory` runs jobs in the same process.
 

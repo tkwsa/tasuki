@@ -45,6 +45,7 @@ export function createJobHandler(deps: Deps): (job: Job) => Promise<RunResult | 
     const run = failedRun(job, checked.cause, checked.message, {
       startedAt,
       workflowName: workflow?.name,
+      version: job.version,
     });
     await recordRun(deps.history, run);
     return run;

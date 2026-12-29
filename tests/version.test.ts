@@ -3,7 +3,11 @@ import { execFileSync } from "node:child_process";
 import { describe, it } from "node:test";
 import { dueJobs } from "../apps/cloudflare/src/schedule.ts";
 import { staticStore } from "../apps/cloudflare/src/static-store.ts";
-import { isOtherVersion } from "../apps/studio/src/web/use-shown-run.ts";
+import {
+  afterSave,
+  isOtherVersion,
+  showsOtherVersion,
+} from "../apps/studio/src/web/use-shown-run.ts";
 import { createJobHandler } from "../packages/core/src/jobs/handle-job.ts";
 import { type Job, parseJob } from "../packages/core/src/jobs/job.ts";
 import type { RunResult } from "../packages/core/src/workflow/engine.ts";
@@ -145,5 +149,15 @@ describe("画面で見る実行の版", () => {
     assert.equal(isOtherVersion(run, "a"), false);
     assert.equal(isOtherVersion(run, undefined), false);
     assert.equal(isOtherVersion({} as RunResult, "b"), false);
+  });
+
+  it("編集中の定義で試した実行は比べず、書き換えて保存したら比べる", () => {
+    const run = { workflowVersion: "a" } as RunResult;
+    const tested = { run, fromDraft: true, version: "old" };
+    assert.equal(showsOtherVersion(tested), false);
+    assert.equal(showsOtherVersion(afterSave(tested, "a")), false);
+    assert.equal(showsOtherVersion(afterSave(tested, "b")), true);
+    assert.equal(showsOtherVersion({ ...tested, fromDraft: false }), true);
+    assert.equal(showsOtherVersion({ run: null, fromDraft: false, version: "b" }), false);
   });
 });

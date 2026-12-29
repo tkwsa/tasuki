@@ -34,6 +34,6 @@ export function checkDefinition(
     return { ok: true, workflow };
   }
   const change = `${shortVersion(job.version)} → ${shortVersion(version)}`;
-  const message = `受けたあとに定義が変わったので動かさなかった（${change}）。もう一度起動する`;
+  const message = `受けたあとに定義が変わったので動かさなかった（${change}）。起動し直すと、新しい定義で動く`;
   return { ok: false, cause: "version-mismatch", message };
 }

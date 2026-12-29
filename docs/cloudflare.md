@@ -91,6 +91,7 @@ You can deploy a view-only UI for definitions and run history as a separate Work
 
 - In the Worker's "Logs", look for lines where `event` is `run.finished` and `status` is `failed`. The fields are described in "[Logs](../README.md#logs)" in the README
 - The Workflows instance ID is the same as `jobId` / `runId` in the logs and the ID in the UI's URL (`/#/runs/<id>`). The return value of the instance's `run` step also shows `succeeded`, `failed`, `missing-definition` when there is no definition, or `version-mismatch` when a deploy changed the definition after the event was received
+- To always run the current definition instead of failing with `version-mismatch`, add `"vars": { "RUN_OTHER_VERSION": "true" }` to `wrangler.jsonc` (a "Text" variable added in the dashboard is removed by the next deploy)
 - For workflows that should report failures to Slack, write `onError`. It doesn't run when the run is cut off, so check the `run.interrupted` logs or the history for those
 
 ## Limits

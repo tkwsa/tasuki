@@ -15,6 +15,8 @@ type RunViewProps = {
 /** 1 回の実行の結果。onError を動かしたときはその結果も下に並べる */
 export function RunView({ t, run, current }: RunViewProps) {
   const { workflowVersion: version } = run;
+  // 動かしていないので「この版で動いた」とは言わない。理由は下に出る
+  const notRun = run.cause === "version-mismatch";
   return (
     <div className="run-view">
       <p className="run-meta">
@@ -26,14 +28,14 @@ export function RunView({ t, run, current }: RunViewProps) {
         {version === undefined ? (
           <span className="muted">{t.versionUnknown}</span>
         ) : (
-          <DefinitionVersion t={t} version={version} />
+          <DefinitionVersion t={t} version={version} label={notRun ? t.queuedVersion : t.version} />
         )}
         {run.cause === undefined ? null : <span className="badge">{t.runCause[run.cause]}</span>}
         {run.stoppedBy === undefined ? null : (
           <span className="badge">{t.stoppedBy(run.stoppedBy)}</span>
         )}
       </p>
-      {version === undefined || current === undefined ? null : (
+      {version === undefined || current === undefined || notRun ? null : (
         <p className="other-version" role="status">
           {t.otherVersion(shortVersion(version), shortVersion(current))}
         </p>

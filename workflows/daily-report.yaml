@@ -9,7 +9,6 @@ trigger:
 steps:
   - id: today
     type: datetime
-    value: "{{ trigger.firedAt }}"
     timezone: Asia/Tokyo
   - id: compose
     type: template

@@ -1,11 +1,5 @@
 import type { RefObject } from "react";
-import {
-  Group,
-  type GroupImperativeHandle,
-  Panel,
-  type PanelImperativeHandle,
-  Separator,
-} from "react-resizable-panels";
+import { Group, type GroupImperativeHandle, Panel, Separator } from "react-resizable-panels";
 import { CloseInspector } from "./close-inspector.tsx";
 import type { DebugProps } from "./debug-section.tsx";
 import type { EditorCommands } from "./editor-actions.ts";
@@ -16,8 +10,6 @@ import type { GuiEdit } from "./use-gui-edit.ts";
 import type { useWorkspace } from "./use-workspace.ts";
 import { YamlEditor } from "./yaml-editor.tsx";
 
-type Panels = Record<"editor" | "graph" | "inspector", RefObject<PanelImperativeHandle | null>>;
-
 type Props = {
   t: Messages;
   fitKey: string;
@@ -27,7 +19,6 @@ type Props = {
   variables: string[];
   commands: RefObject<EditorCommands | null>;
   group: RefObject<GroupImperativeHandle | null>;
-  panels: Panels;
   /** 狭い画面では縦に積む */
   narrow: boolean;
   onSelect: (path: string) => void;
@@ -45,7 +36,6 @@ export function TopPanes({
   variables,
   commands,
   group,
-  panels,
   narrow,
   onSelect,
   debug,
@@ -57,14 +47,7 @@ export function TopPanes({
     : { editor: "38%", inspector: "24%" };
   return (
     <Group groupRef={group} orientation={narrow ? "vertical" : "horizontal"}>
-      <Panel
-        id="editor"
-        panelRef={panels.editor}
-        defaultSize={startSize.editor}
-        minSize="15%"
-        collapsible
-        className="pane"
-      >
+      <Panel id="editor" defaultSize={startSize.editor} minSize="15%" collapsible className="pane">
         <h2 className="pane-title">{t.definition}</h2>
         <YamlEditor
           value={ws.draft.source}
@@ -83,7 +66,7 @@ export function TopPanes({
         )}
       </Panel>
       <Separator className="separator" />
-      <Panel id="graph" panelRef={panels.graph} minSize="20%" collapsible className="pane">
+      <Panel id="graph" minSize="20%" collapsible className="pane">
         <h2 className="pane-title">
           {t.graph}
           {stale ? <span className="stale">{t.staleGraph}</span> : null}
@@ -107,7 +90,6 @@ export function TopPanes({
       <Separator className="separator" />
       <Panel
         id="inspector"
-        panelRef={panels.inspector}
         defaultSize={startSize.inspector}
         minSize="15%"
         collapsible

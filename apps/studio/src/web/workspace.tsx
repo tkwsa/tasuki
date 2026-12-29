@@ -63,7 +63,6 @@ export function Workspace(props: Props) {
             variables={variables}
             commands={commands}
             group={view.group}
-            panels={view.panels}
             narrow={narrow}
             debug={canTest ? debug : null}
             onSelect={function select(path) {

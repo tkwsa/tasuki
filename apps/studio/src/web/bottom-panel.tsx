@@ -18,7 +18,7 @@ type Props = {
   note: string;
   run: RunResult | null;
   live: LiveRun;
-  runs: RunResult[];
+  runs: RunResult[] | null;
   onOpenRun: (run: RunResult) => void;
 };
 

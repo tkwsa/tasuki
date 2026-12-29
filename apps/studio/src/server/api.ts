@@ -26,7 +26,8 @@ function summary({ source: _source, ...rest }: WorkflowEntry): WorkflowSummary {
 
 /**
  * Studio（画面）が使う JSON の API。Host と CSRF の確認は含まない。
- * ネットワークに出すときは createUiApp を使う（ブラウザの中で動かすデモはこちらを直接使う）
+ * ネットワークに出すときは createUiApp を使う。直接使うのは、ブラウザの中で動かすデモと、
+ * 先にログインを確かめて読み取り専用で出す Cloudflare の画面だけ
  */
 export function createStudioApi(deps: UiRoutesDeps): Hono {
   const { store, history } = deps;

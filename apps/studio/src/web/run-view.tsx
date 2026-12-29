@@ -33,13 +33,17 @@ export function RunView({ t, run }: { t: Messages; run: RunResult }) {
 
 type RunListProps = {
   t: Messages;
-  runs: RunResult[];
+  /** null なら読めなかった（まだ無いのとは分ける） */
+  runs: RunResult[] | null;
   selected: string | undefined;
   onSelect: (run: RunResult) => void;
 };
 
 /** 実行の一覧。押すと結果を開く */
 export function RunList({ t, runs, selected, onSelect }: RunListProps) {
+  if (runs === null) {
+    return <p className="failed">{t.loadFailed}</p>;
+  }
   if (runs.length === 0) {
     return <p className="muted">{t.noRuns}</p>;
   }

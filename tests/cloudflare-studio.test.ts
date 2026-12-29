@@ -5,6 +5,9 @@ import { sign } from "hono/jwt";
 import { accessVerifier } from "../apps/cloudflare/src/access.ts";
 import type { D1, D1Statement, StudioEnv } from "../apps/cloudflare/src/platform.ts";
 import { createStudio } from "../apps/cloudflare/src/studio.ts";
+import { createApiClient } from "../apps/studio/src/web/api-client.ts";
+import { loadRoute } from "../apps/studio/src/web/load-route.ts";
+import { MESSAGES } from "../apps/studio/src/web/messages.ts";
 
 const TEAM = "https://team.cloudflareaccess.com";
 const AUD = "aud-tag";
@@ -144,5 +147,46 @@ describe("Cloudflare の画面", () => {
     t.mock.timers.tick(11_000);
     await verify(await token({}, next));
     assert.equal(count, 2);
+  });
+
+  it("鍵を取れない間は手元の鍵で見せ、鍵が無ければログインしていないのとは分けて断る", async (t) => {
+    t.mock.method(console, "error", () => undefined);
+    t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+    let body: object | null = { keys: [key.publicJwk] };
+    let count = 0;
+    const verify = accessVerifier(TEAM, AUD, async () => {
+      count += 1;
+      return body === null ? new Response("", { status: 500 }) : Response.json(body);
+    });
+    const jwt = await token({ exp: Math.floor(Date.now() / 1000) + 7 * 24 * 3600 });
+    await verify(jwt);
+    for (const broken of [null, {}]) {
+      body = broken;
+      t.mock.timers.tick(2 * 3600_000);
+      await verify(jwt);
+      await verify(jwt);
+    }
+    assert.equal(count, 3);
+    t.mock.timers.tick(24 * 3600_000);
+    await assert.rejects(verify(jwt), { name: "AccessKeysError" });
+    body = { keys: [key.publicJwk] };
+    t.mock.timers.tick(11_000);
+    await verify(jwt);
+  });
+});
+
+describe("画面で読めなかったとき", () => {
+  const load = (status: number) =>
+    loadRoute(
+      createApiClient(async () => Response.json({}, { status })),
+      MESSAGES.ja,
+      { kind: "workflow", id: "a" },
+    );
+
+  it("無いのと、読めなかったのを分ける", async (t) => {
+    Object.assign(globalThis, { location: { origin: "http://localhost" } });
+    t.after(() => Reflect.deleteProperty(globalThis, "location"));
+    assert.equal((await load(404)).kind, "missing");
+    assert.equal((await load(403)).kind, "failed");
   });
 });

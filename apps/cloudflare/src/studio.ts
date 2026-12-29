@@ -2,7 +2,7 @@
 import { createStudioApi } from "@tasuki/studio/server/api.ts";
 import { ASSETS, addStudioPages } from "@tasuki/studio/server/pages.ts";
 import { Hono } from "hono";
-import { accessVerifier } from "./access.ts";
+import { AccessKeysError, accessVerifier } from "./access.ts";
 import { d1History } from "./history-d1.ts";
 import type { StudioEnv } from "./platform.ts";
 import { nextRuns } from "./schedule.ts";
@@ -38,6 +38,10 @@ export function createStudio(sources: Record<string, string>, send: typeof fetch
       try {
         await verifyAccess(request.headers.get("cf-access-jwt-assertion") ?? "");
       } catch (error) {
+        if (error instanceof AccessKeysError) {
+          return new Response("Cloudflare Access の鍵を取れない", { status: 503 });
+        }
+        // message にはトークンが入ることがあるので、種類だけを残す
         console.warn(`[studio] 断った: ${(error as Error).name}`);
         return new Response("Cloudflare Access でログインしていない", { status: 403 });
       }

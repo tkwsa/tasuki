@@ -1,5 +1,5 @@
 import type { RunResult } from "@tasuki/core/workflow/engine.ts";
-import type { StudioApi } from "./api-client.ts";
+import type { Failure, StudioApi } from "./api-client.ts";
 import type { Messages } from "./messages.ts";
 import type { Route } from "./route.ts";
 
@@ -15,7 +15,13 @@ export type Opened =
       run: RunResult | null;
     }
   | { kind: "run"; run: RunResult }
-  | { kind: "missing" };
+  | { kind: "missing" }
+  | { kind: "failed" };
+
+/** 無い（404）のと、読めなかった（ログインが切れた・サーバーに届かない）のを分ける */
+function notOpened({ status }: Failure): Opened {
+  return { kind: status === 404 ? "missing" : "failed" };
+}
 
 /** 開く定義（実行の場所なら、その実行のワークフローと結果）を読む */
 export async function loadRoute(api: StudioApi, t: Messages, route: OpenRoute): Promise<Opened> {
@@ -24,12 +30,12 @@ export async function loadRoute(api: StudioApi, t: Messages, route: OpenRoute): 
   }
   const run = route.kind === "run" ? await api.run(route.id) : null;
   if (run !== null && !run.ok) {
-    return { kind: "missing" };
+    return notOpened(run);
   }
   const id = run === null ? route.id : run.value.workflowId;
   const entry = await api.workflow(id);
   if (!entry.ok) {
-    return run === null ? { kind: "missing" } : { kind: "run", run: run.value };
+    return run === null ? notOpened(entry) : { kind: "run", run: run.value };
   }
   // ファイル名と id の食い違いなど、サーバーでしか分からないエラーは開いた時点で出す
   const errors = entry.value.ok ? [] : entry.value.errors;

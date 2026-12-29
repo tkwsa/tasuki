@@ -122,7 +122,7 @@ Socket Mode は Slack と常につながっているので、プロセスを動�
 4. `wrangler.studio.jsonc` の `ACCESS_TEAM_DOMAIN`（`https://<チーム名>.cloudflareaccess.com`）と `ACCESS_AUD`（Access のアプリの Application Audience (AUD) Tag）を書き、デプロイし直す
 
 - 定義はこちらにも同梱するので、変えたら両方をデプロイし直す
-- 503 なら `ACCESS_TEAM_DOMAIN` か `ACCESS_AUD` が無いか読めない。ログインしたのに 403 なら、値が違うか、Access がこの URL を守っていない
+- 503 なら `ACCESS_TEAM_DOMAIN` か `ACCESS_AUD` が無いか読めない、またはチーム名の違いや一時的な障害で Access の鍵を取れない（理由は Worker のログに出る）。ログインしたのに 403 なら、値が違うか、Access がこの URL を守っていない
 
 ### Webhook（GitHub）で受ける
 
@@ -302,7 +302,7 @@ YAML をエディタで直接書き換えても、Slack からの起動と画面
 | ------- | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | Gateway | `apps/gateway/src/main.ts`    | Slack のイベント・定期実行・Webhook を受け、それぞれを Job（どのワークフローを、どの入力で）にしてキューに積む。ワークフローは動かさない |
 | Worker  | `apps/worker/src/main.ts`     | `POST /jobs` で Job を受け、そのとき保存されている定義で動かす                                                                           |
-| Studio  | （今は 1 プロセス版の中だけ） | 画面とテスト実行                                                                                                                         |
+| Studio  | （今は 1 プロセス版の中だけ） | 画面とテスト実行（見るだけの画面は Cloudflare に別の Worker で出せる）                                                                   |
 
 どの受け口も、Job を積み終えてから応答する。`QUEUE=cloud-tasks` で Cloud Tasks を使い、既定の `memory` は同じプロセスの中で動かす。
 

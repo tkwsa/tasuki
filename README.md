@@ -122,7 +122,7 @@ You can deploy a view-only UI for definitions and run history as a separate Work
 4. Set `ACCESS_TEAM_DOMAIN` (`https://<your team>.cloudflareaccess.com`) and `ACCESS_AUD` (the Application Audience (AUD) Tag of the Access application) in `wrangler.studio.jsonc`, then deploy again
 
 - Definitions are bundled here too, so redeploy both Workers after changing one
-- A 503 means `ACCESS_TEAM_DOMAIN` or `ACCESS_AUD` is missing or invalid. A 403 after signing in means a value is wrong or Access isn't protecting this URL
+- A 503 means `ACCESS_TEAM_DOMAIN` or `ACCESS_AUD` is missing or invalid, or that the Access keys can't be fetched because of a wrong team name or a temporary outage (the Worker logs show the reason). A 403 after signing in means a value is wrong or Access isn't protecting this URL
 
 ### Receiving webhooks (GitHub)
 
@@ -302,7 +302,7 @@ To manage definitions in a repository and change them only through pull requests
 | ------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Gateway | `apps/gateway/src/main.ts`           | Receives Slack events, schedules and webhooks, turns each into a job (which workflow, with which input) and puts it on the queue. Doesn't run workflows |
 | Worker  | `apps/worker/src/main.ts`            | Receives jobs at `POST /jobs` and runs them with the definition saved at that moment                                                                    |
-| Studio  | (in the one-process version for now) | The UI and test runs                                                                                                                                    |
+| Studio  | (in the one-process version for now) | The UI and test runs (a view-only UI can run as a separate Worker on Cloudflare)                                                                        |
 
 Every receiver acknowledges only after the job is queued. Set `QUEUE=cloud-tasks` to use Cloud Tasks; the default `memory` runs jobs in the same process.
 

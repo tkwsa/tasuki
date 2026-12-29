@@ -2,6 +2,7 @@ import { serve } from "@hono/node-server";
 import { booleanEnv, onShutdown, SHUTDOWN_GRACE_MS, WORKFLOWS_DIR } from "@tasuki/core/env.ts";
 import { claimOrRun, jobClaimsFromEnv } from "@tasuki/core/jobs/claims-sqlite.ts";
 import { createJobHandler } from "@tasuki/core/jobs/handle-job.ts";
+import { configureLogsFromEnv } from "@tasuki/core/log-env.ts";
 import { runHistoryFromEnv } from "@tasuki/core/workflow/history-sqlite.ts";
 import { openWorkflowStore } from "@tasuki/core/workflow/store-fs.ts";
 import { watchDirectory } from "@tasuki/core/workflow/watch-directory.ts";
@@ -20,6 +21,7 @@ export type StandaloneOptions = {
 
 /** Gateway・Studio・Worker を 1 プロセスで動かす。キューは既定で同じプロセスの中 */
 export async function startStandalone(options: StandaloneOptions = {}): Promise<void> {
+  configureLogsFromEnv(process.env, "text");
   const store = await openWorkflowStore();
   const history = runHistoryFromEnv(process.env);
 
@@ -30,7 +32,7 @@ export async function startStandalone(options: StandaloneOptions = {}): Promise<
     return gateway?.poster() ?? null;
   });
   const claim = claimOrRun(jobClaimsFromEnv(process.env));
-  const queue = queueFromEnv(process.env, createJobHandler({ store, run, fetch, claim }));
+  const queue = queueFromEnv(process.env, createJobHandler({ store, run, history, fetch, claim }));
   gateway = createGateway(store, queue, { PORT });
 
   // 画面は Slack の接続を待たずに起動する（Slack に出られなくても画面とテスト実行は使える）

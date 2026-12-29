@@ -2,6 +2,8 @@ import type { Server } from "node:http";
 import { serve } from "@hono/node-server";
 import { assertDistinctPorts, booleanEnv, portEnv, workflowEnv } from "@tasuki/core/env.ts";
 import type { JobQueue } from "@tasuki/core/jobs/job.ts";
+import { loggedQueue } from "@tasuki/core/jobs/logged-queue.ts";
+import { logEvent } from "@tasuki/core/log.ts";
 import type { SlackPoster } from "@tasuki/core/workflow/engine.ts";
 import type { WorkflowStore } from "@tasuki/core/workflow/store.ts";
 import { type ScheduledJob, Scheduler, scheduleFromStore } from "./scheduler.ts";
@@ -21,14 +23,15 @@ export type Gateway = {
 };
 
 /**
- * 受け口（Slack・定期実行・Webhook）をまとめる。どれも Job にして queue に積むだけで、ワークフローは動かさない。
+ * 受け口（Slack・定期実行・Webhook）をまとめる。どれも Job にして jobQueue に積むだけで、ワークフローは動かさない。
  * otherPorts は同じプロセスで開くほかのポート（名前 → 番号）。Slack の HTTP と Webhook はどれとも別にする
  */
 export function createGateway(
   store: WorkflowStore,
-  queue: JobQueue,
+  jobQueue: JobQueue,
   otherPorts: Record<string, number>,
 ): Gateway {
+  const queue = loggedQueue(jobQueue);
   const webhookPort = portEnv("WEBHOOK_PORT");
   const slackConfig = slackConfigFromEnv(process.env);
   const slackPort =
@@ -66,7 +69,7 @@ export function createGateway(
         throw error;
       }
       slackDown = true;
-      console.error("[slack] 接続できなかった:", error);
+      logEvent("error", "slack.connect_failed", { error: (error as Error).message });
     }
   }
 

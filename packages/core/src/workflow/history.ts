@@ -2,6 +2,7 @@ import type { RunResult } from "./engine.ts";
 
 /** 実行結果の置き場所。保存先を差し替えられるよう、どれも非同期にする */
 export type RunHistory = {
+  /** 同じ id があれば書き換える */
   add: (run: RunResult) => Promise<void>;
   /** 新しい順 */
   list: (workflowId?: string) => Promise<RunResult[]>;
@@ -30,7 +31,10 @@ export class MemoryRunHistory implements RunHistory {
   }
 
   async add(run: RunResult): Promise<void> {
-    this.#runs = [run, ...this.#runs].slice(0, this.#limit);
+    const others = this.#runs.filter(function (other) {
+      return other.id !== run.id;
+    });
+    this.#runs = [run, ...others].slice(0, this.#limit);
   }
 
   async list(workflowId?: string): Promise<RunResult[]> {

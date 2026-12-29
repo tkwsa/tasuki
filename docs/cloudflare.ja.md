@@ -82,11 +82,19 @@ Cloudflare の「Workers & Pages」→「Create application」→「GitHub」で
 - tasuki を新しくするときは、作り直した tgz を別のファイル名で `vendor/` に置き、`package.json` のパスを変えて `pnpm install` する
 - 手元で Workers の環境を試すときは、secret を `.dev.vars` に書いて `pnpm dev:cf`
 
+## 失敗に気づく
+
+**Workflows の成功は、ワークフローの成功ではない。** ステップが失敗しても、tasuki は失敗を履歴に残して処理を終えるので、Cloudflare の Workflows の画面では完了（Complete）になる。エラー（Errored）になるのは、時間切れなどで途中で切れたときだけ。
+
+- Worker の「Logs」で `event` が `run.finished`、`status` が `failed` の行を探す。項目の意味は [README の「ログ」](../README.ja.md#ログ)
+- Workflows の instance の id は、ログの `jobId` / `runId`、画面の URL（`/#/runs/<id>`）と同じ。instance の `run` ステップの戻り値にも、`succeeded` か `failed`、定義が無ければ `missing-definition` が出る
+- Slack で知らせたいワークフローには `onError` を書く。途中で切れたときは `onError` が動かないので、`run.interrupted` のログか履歴で見る
+
 ## 制限
 
 - 定期実行には `timezone` を書く（Workers の時刻は UTC なので、無ければデプロイを止める）。cron に秒は書けない（毎分しか起きないため）
 - 1 回の実行は 6 時間まで。途中で切れたら、履歴に失敗として残る（`onError` は動かない）
-- 同じイベントや同じ予定の実行は、Workflows の instance を 1 つしか作らない。Cloudflare が id を覚えているのは、終わった instance を残している間（無料プランは 3 日）だけなので、それより後に同じイベントが届くともう一度動く
+- 同じイベントや同じ予定の実行は、Workflows の instance を 1 つしか作らない。Cloudflare が id を覚えているのは、終わった instance を残している間（無料プランは 3 日）だけなので、それより後に同じイベントが届くともう一度動く（履歴は id ごとに 1 件なので、前の結果は新しい結果に置き換わる。2 回目が途中で切れたときは前の結果が残り、`run.interrupted` のログにだけ出る）
 - ほかの bot の投稿での起動の上限（1 分 5 回）は、Cloudflare の拠点ごとに数えるおおよその値になる
 - `LLM_MAX_CONCURRENCY` は 1 回の実行の中だけで効く（実行ごとに別々に動くため）
 - 結果が大きすぎて D1 の 1 行（2 MB）に収まらない実行は、入力と出力を落として成否だけを残す

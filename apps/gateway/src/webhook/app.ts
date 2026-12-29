@@ -1,5 +1,6 @@
 import type { JobQueue } from "@tasuki/core/jobs/job.ts";
 import { jobId } from "@tasuki/core/jobs/job-id.ts";
+import { logEvent } from "@tasuki/core/log.ts";
 import type { JsonValue } from "@tasuki/core/workflow/schema.ts";
 import type { WorkflowStore } from "@tasuki/core/workflow/store.ts";
 import { Hono } from "hono";
@@ -31,14 +32,17 @@ export function createWebhookApp(deps: Deps): Hono {
       return c.json({ error: "not found" }, 404);
     }
     const { trigger } = workflow;
+    const rejected = { workflowId: workflow.id, source: "webhook" };
     const secret = deps.env[trigger.secretEnv];
     if (secret === undefined || secret === "") {
-      console.error(`[webhook] ${workflow.id}: ${trigger.secretEnv} が無いので受けない`);
+      const reason = `${trigger.secretEnv} が無い`;
+      logEvent("error", "request.rejected", { ...rejected, reason });
       return c.json({ error: "not configured" }, 503);
     }
     const provider = PROVIDERS[trigger.provider];
     const body = await c.req.text();
     if (provider === undefined || !provider.verify(body, c.req.raw.headers, secret)) {
+      logEvent("warn", "request.rejected", { ...rejected, reason: "bad signature" });
       return c.json({ error: "bad signature" }, 401);
     }
     let payload: JsonValue;

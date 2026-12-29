@@ -82,11 +82,19 @@ You can deploy a view-only UI for definitions and run history as a separate Work
 - To update tasuki, put the new tarball in `vendor/` under a different file name, change the path in `package.json` and run `pnpm install`
 - To try the Workers environment locally, put the secrets in `.dev.vars` and run `pnpm dev:cf`
 
+## Noticing failures
+
+**A completed Workflows instance doesn't mean the workflow succeeded.** When a step fails, tasuki records the failure and ends normally, so Cloudflare's Workflows page shows the instance as Complete. It shows Errored only when the run was cut off, for example by a timeout.
+
+- In the Worker's "Logs", look for lines where `event` is `run.finished` and `status` is `failed`. The fields are described in "[Logs](../README.md#logs)" in the README
+- The Workflows instance ID is the same as `jobId` / `runId` in the logs and the ID in the UI's URL (`/#/runs/<id>`). The return value of the instance's `run` step also shows `succeeded`, `failed`, or `missing-definition` when there is no definition
+- For workflows that should report failures to Slack, write `onError`. It doesn't run when the run is cut off, so check the `run.interrupted` logs or the history for those
+
 ## Limits
 
 - Set `timezone` on scheduled workflows. Workers run in UTC, so the build stops when it is missing. Cron expressions can't include seconds, because the Worker only wakes up every minute
 - A run can take up to 6 hours. If it is cut off, the history records it as failed (`onError` does not run)
-- The same event or scheduled run starts only one Workflows instance. Cloudflare remembers instance IDs only as long as it keeps finished instances (3 days on the free plan), so the same event would run again after that
+- The same event or scheduled run starts only one Workflows instance. Cloudflare remembers instance IDs only as long as it keeps finished instances (3 days on the free plan), so the same event would run again after that (the history keeps one entry per ID, so the new result replaces the old one; if the second run is cut off, the old result stays and only the `run.interrupted` log shows it)
 - The limit on runs triggered by other bots (5 per minute) is approximate, because Cloudflare counts it per location
 - `LLM_MAX_CONCURRENCY` applies within a single run only, since each run executes separately
 - If a result is too large for one D1 row (2 MB), its inputs and outputs are dropped and only the outcome is kept

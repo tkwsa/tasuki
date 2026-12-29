@@ -1,3 +1,4 @@
+import { logEvent } from "../log.ts";
 import type { Job, JobQueue } from "./job.ts";
 
 /**
@@ -9,7 +10,9 @@ export function memoryQueue(handle: (job: Job) => Promise<unknown>): JobQueue {
     async enqueue(job) {
       setTimeout(function runLater() {
         handle(job).catch(function report(error: unknown) {
-          console.error(`[queue] ${job.workflowId} を動かせなかった:`, error);
+          const { id, workflowId, source } = job;
+          const { message } = error as Error;
+          logEvent("error", "job.failed", { jobId: id, workflowId, source, error: message });
         });
       }, 0);
       return "queued";

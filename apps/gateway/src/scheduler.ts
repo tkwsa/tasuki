@@ -44,8 +44,8 @@ export class Scheduler {
               trigger: scheduleInput(trigger, now),
               source: "schedule",
             });
-          } catch (error) {
-            console.error(`[schedule] ${workflow.id} を積めなかった:`, error);
+          } catch {
+            // 積めなかった理由は loggedQueue がログに残す。投げると次の回が動かなくなりうるので、ここで止める
           }
         },
       );

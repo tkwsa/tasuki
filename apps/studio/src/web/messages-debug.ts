@@ -1,9 +1,13 @@
+import type { RunCause } from "@tasuki/core/workflow/engine.ts";
+
 /** テストとデバッグ（このステップだけ試す・ここまで実行・固定した出力・実行の途中経過）の文言 */
 export type DebugMessages = {
   /** テスト実行もできない、見るだけの画面の説明 */
   viewOnlyNote: string;
   /** 定義や履歴を読めなかった（ログインが切れたときもここに来る） */
   loadFailed: string;
+  /** ステップの失敗ではない理由で失敗した実行の、その理由 */
+  runCause: Record<RunCause, string>;
   /** 新しく作れない画面で、一覧から選ぶよう促す文 */
   pickWorkflowOnly: string;
   /** 狭い画面で一覧に戻るリンク */
@@ -28,6 +32,11 @@ export const DEBUG_MESSAGES: Record<"ja" | "en", DebugMessages> = {
   ja: {
     loadFailed:
       "読み込めなかった。ページを再読み込みしてほしい（ログインが切れていることがある）。",
+    runCause: {
+      interrupted: "途中で切れた",
+      "missing-definition": "定義が無い",
+      cancelled: "途中で止めた",
+    },
     viewOnlyNote: "見るだけの画面。定義の変更はリポジトリ（PR）で行う。",
     pickWorkflowOnly: "左の一覧からワークフローを選ぶ",
     backToList: "一覧",
@@ -52,6 +61,11 @@ export const DEBUG_MESSAGES: Record<"ja" | "en", DebugMessages> = {
   },
   en: {
     loadFailed: "Couldn't load this. Reload the page (you may have been signed out).",
+    runCause: {
+      interrupted: "Interrupted",
+      "missing-definition": "No definition",
+      cancelled: "Cancelled",
+    },
     viewOnlyNote: "This UI is view-only. Change definitions in the repository (by pull request).",
     pickWorkflowOnly: "Pick a workflow on the left",
     backToList: "Workflows",

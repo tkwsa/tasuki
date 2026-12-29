@@ -1,4 +1,5 @@
 import type { DatabaseSync } from "node:sqlite";
+import { logEvent } from "../log.ts";
 import { openRunsDb } from "../workflow/history-sqlite.ts";
 
 /** その id の Job を動かしてよいか。初めてなら true を返し、同じ id には二度と true を返さない */
@@ -27,7 +28,7 @@ export function sqliteClaims(db: DatabaseSync, now: () => number = Date.now): Cl
 export function claimOrRun(claim: ClaimJob): ClaimJob {
   return function (jobId) {
     return claim(jobId).catch(function report(error: unknown) {
-      console.error(`[job] ${jobId} をもう動かしたか確かめられないので、動かす:`, error);
+      logEvent("error", "job.claim_failed", { jobId, error: (error as Error).message });
       return true;
     });
   };

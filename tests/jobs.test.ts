@@ -9,6 +9,7 @@ import { type Job, parseJob } from "../packages/core/src/jobs/job.ts";
 import { jobId } from "../packages/core/src/jobs/job-id.ts";
 import { memoryQueue } from "../packages/core/src/jobs/memory-queue.ts";
 import type { RunResult } from "../packages/core/src/workflow/engine.ts";
+import { MemoryRunHistory } from "../packages/core/src/workflow/history.ts";
 import { load } from "./helpers.ts";
 
 const job: Job = { id: "job-1", workflowId: "wf", trigger: { text: "hi" }, source: "slack" };
@@ -72,10 +73,18 @@ describe("createJobHandler", () => {
   const failed = { error: { stepId: "s", message: "boom" }, workflowName: "wf" } as RunResult;
   const store = { workflow: async (id: string) => (id === "wf" ? workflow : null) };
 
-  it("定義が無ければ動かさない", async () => {
-    const { send } = recorder();
-    const handle = createJobHandler({ store, run: async () => failed, fetch: send });
-    assert.equal(await handle({ ...job, workflowId: "nope" }), null);
+  it("定義が無ければ動かさず、理由付きの失敗を履歴に残して本人にも返す", async (t) => {
+    t.mock.method(console, "error", () => undefined);
+    const { calls, send } = recorder();
+    const history = new MemoryRunHistory();
+    const handle = createJobHandler({ store, run: async () => failed, history, fetch: send });
+    await handle({ ...job, workflowId: "nope", replyUrl: "https://hooks.slack.com/x" });
+    const [run] = await history.list();
+    assert.deepEqual(
+      [run?.id, run?.workflowId, run?.status, run?.cause],
+      ["job-1", "nope", "failed", "missing-definition"],
+    );
+    assert.match(String(calls[0]?.init?.body), /定義が無い/);
   });
 
   it("その時の定義で live として動かし、失敗は Slack の response_url にだけ返す", async () => {
@@ -87,13 +96,14 @@ describe("createJobHandler", () => {
         runs.push({ trigger, options });
         return failed;
       },
+      history: new MemoryRunHistory(),
       fetch: send,
     });
     await handle({ ...job, replyUrl: "https://hooks.slack.com/commands/1" });
     await handle({ ...job, replyUrl: "https://example.com/steal" });
     assert.deepEqual(runs[0], {
       trigger: { text: "hi" },
-      options: { mode: "live", source: "slack" },
+      options: { id: "job-1", mode: "live", source: "slack" },
     });
     assert.equal(calls.length, 1);
     assert.equal(calls[0]?.url, "https://hooks.slack.com/commands/1");
@@ -109,11 +119,39 @@ describe("createJobHandler", () => {
     };
     const { send } = recorder();
     const claim = sqliteClaims(new DatabaseSync(":memory:"));
-    const handle = createJobHandler({ store, run, fetch: send, claim });
+    const handle = createJobHandler({
+      store,
+      run,
+      history: new MemoryRunHistory(),
+      fetch: send,
+      claim,
+    });
     await Promise.all([handle(job), handle(job)]);
     assert.equal(runs, 1);
     await handle({ ...job, id: "job-2" });
     assert.equal(runs, 2);
+  });
+
+  it("定義を読めずに投げた Job は、届き直したら動かす", async () => {
+    let reads = 0;
+    const flaky = {
+      workflow: async () => {
+        reads += 1;
+        if (reads === 1) {
+          throw new Error("EMFILE");
+        }
+        return workflow;
+      },
+    };
+    const handle = createJobHandler({
+      store: flaky,
+      run: async () => failed,
+      history: new MemoryRunHistory(),
+      fetch: recorder().send,
+      claim: sqliteClaims(new DatabaseSync(":memory:")),
+    });
+    await assert.rejects(handle(job), /EMFILE/);
+    assert.equal(await handle(job), failed);
   });
 
   it("claimOrRun は、確かめられないときは動かす", async (t) => {
@@ -139,7 +177,12 @@ describe("createJobHandler", () => {
     const send = (async () => {
       throw new Error("network");
     }) as unknown as typeof fetch;
-    const handle = createJobHandler({ store, run: async () => failed, fetch: send });
+    const handle = createJobHandler({
+      store,
+      run: async () => failed,
+      history: new MemoryRunHistory(),
+      fetch: send,
+    });
     assert.equal(await handle({ ...job, replyUrl: "https://hooks.slack.com/x" }), failed);
   });
 });

@@ -12,10 +12,15 @@ export function RunView({ t, run }: { t: Messages; run: RunResult }) {
         <span className="badge">{t.runMode(run.mode)}</span>
         <span className="badge">{run.source}</span>
         <span className="muted">{formatTime(t, run.startedAt)}</span>
+        {run.cause === undefined ? null : <span className="badge">{t.runCause[run.cause]}</span>}
         {run.stoppedBy === undefined ? null : (
           <span className="badge">{t.stoppedBy(run.stoppedBy)}</span>
         )}
       </p>
+      {run.cause === undefined || run.steps.length > 0 ? null : (
+        // 動いたステップが無いので、理由をここに出す
+        <p className="failed">{run.error?.message}</p>
+      )}
       <details>
         <summary>{t.triggerInput}</summary>
         <pre>{formatJson(run.trigger)}</pre>
@@ -64,6 +69,7 @@ export function RunList({ t, runs, selected, onSelect }: RunListProps) {
               <span>{run.workflowName}</span>
               <span className="muted">
                 {run.mode} / {run.source}
+                {run.cause === undefined ? null : ` / ${t.runCause[run.cause]}`}
               </span>
             </button>
           </li>

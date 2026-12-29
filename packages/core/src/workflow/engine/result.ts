@@ -1,7 +1,15 @@
 import type { JsonObject, JsonValue, StepType } from "../schema.ts";
+import type { RunDebug } from "./debug.ts";
 
 export type RunMode = "live" | "test";
 export type RunSource = "slack" | "schedule" | "webhook" | "ui";
+/**
+ * ステップの失敗ではない理由で失敗した実行の、その理由。
+ * interrupted: 時間切れや再起動で途中で切れた / missing-definition: 定義が無いか読めない / cancelled: 人が止めた
+ */
+export type RunCause = "interrupted" | "missing-definition" | "cancelled";
+/** id・mode・source は結果に記録する（id が無ければ作る）。debug はテスト実行のときだけ効く */
+export type RunOptions = { id?: string; mode: RunMode; source: RunSource; debug?: RunDebug };
 export type StepStatus = "succeeded" | "failed" | "skipped";
 
 /** skipped になった理由。画面はこれを各言語の文に直す */
@@ -45,12 +53,15 @@ export type StepResult = {
 };
 
 export type RunResult = {
+  /** 本番の実行では Job の id と同じ（Cloudflare では Workflows の instance の id でもある） */
   id: string;
   workflowId: string;
   workflowName: string;
   mode: RunMode;
   source: RunSource;
   status: "succeeded" | "failed";
+  /** ステップの失敗や成功では無い（この項目ができる前の履歴にも無い） */
+  cause?: RunCause;
   startedAt: string;
   finishedAt: string;
   trigger: JsonObject;

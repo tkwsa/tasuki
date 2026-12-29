@@ -1,3 +1,4 @@
+import { logEvent } from "../log.ts";
 import {
   dryRunSlack,
   dryRunSleep,
@@ -7,6 +8,7 @@ import {
   runWorkflow,
 } from "./engine.ts";
 import type { RunHistory } from "./history.ts";
+import { recordRun } from "./run-record.ts";
 import type { JsonObject, Workflow } from "./schema.ts";
 
 export type Runner = (
@@ -53,19 +55,10 @@ export function trackInFlight(run: Runner): {
   };
 }
 
-/** onError のステップが失敗していれば、ログに足す文（失敗の通知が届かなかったことを残す） */
-function onErrorFailure(run: RunResult): string {
-  const failed = run.onError?.find(function (step) {
-    return step.status === "failed";
-  });
-  return failed === undefined ? "" : ` onError failed (${failed.id}: ${failed.error ?? ""})`;
-}
-
 /**
  * 実行して履歴に残し、結果をログに出す。
  * テスト実行では Slack と wait、GET 以外の http を dry-run に差し替える（GET の http と llm は実際にリクエストする）。
  */
-
 export function createRunner(deps: EngineDeps, history: RunHistory): Runner {
   const testDeps: EngineDeps = {
     ...deps,
@@ -74,21 +67,17 @@ export function createRunner(deps: EngineDeps, history: RunHistory): Runner {
     dryRunWrites: true,
   };
   return async function (workflow, trigger, options) {
+    const id = options.id ?? crypto.randomUUID();
+    const { mode, source } = options;
+    // 始まりのログだけがあって終わりが無ければ、途中で切れている
+    logEvent("info", "run.started", { runId: id, workflowId: workflow.id, mode, source });
     const run = await runWorkflow(
       workflow,
       trigger,
-      options,
-      options.mode === "test" ? testDeps : deps,
+      { ...options, id },
+      mode === "test" ? testDeps : deps,
     );
-    // 残せなくても実行の結果は返す（投げると Job の失敗になり、キューが送り直して副作用が重なる）
-    await history.add(run).catch(function report(error: unknown) {
-      console.error(`[run] ${workflow.id} の実行履歴を残せなかった:`, error);
-    });
-    console.info(
-      `[run] ${workflow.id} ${run.mode}/${run.source} ${run.status}` +
-        (run.error === undefined ? "" : ` (${run.error.stepId}: ${run.error.message})`) +
-        onErrorFailure(run),
-    );
+    await recordRun(history, run);
     return run;
   };
 }

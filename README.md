@@ -71,7 +71,7 @@ To set environment variables, copy `.env.example` to `.env`.
 
 Slash commands must also be registered on the Slack side. When a workflow adds a command, add it to the manifest too and update the app.
 
-When Slack resends an event because the response was late (reason `http_timeout`), tasuki drops it so the workflow doesn't run twice. Resends after a connection error or similar, where the first delivery never arrived, still run. This is the same for Socket Mode and HTTP.
+When Slack resends an event, each workflow still runs only once for it (events are recognized by their ID). Over HTTP, tasuki answers with an error if it can't queue an event, so Slack's resend runs it. Socket Mode acknowledges first, so an event that couldn't be queued isn't resent. Slash commands can't rely on resends, so the person who typed the command is told when it couldn't be queued.
 
 ## Keeping it running
 
@@ -211,7 +211,7 @@ trigger:
 - `ping` and events not listed in `events` are answered with 202 without running anything. `events` takes an event name (`issues`) or an event plus action (`issues.opened`)
 - Bodies over 512 KB are rejected (the payload travels inside the job, and a Cloud Tasks task is limited to 1 MB). `WEBHOOK_PORT` must differ from the UI's `PORT` and `SLACK_PORT`
 - The secret lives in a `WF_` variable, so templates in any workflow can read it with `{{ env.WF_... }}`. Only people you trust should write workflows
-- Deliveries aren't de-duplicated by `X-GitHub-Delivery`, so a manual redelivery runs the workflow again
+- Each delivery (`X-GitHub-Delivery`) runs only once. GitHub's "Redeliver" keeps the same ID, so it runs a delivery that couldn't be queued, but not one that already ran (even if it failed). To run it again, trigger a new event. How long a delivery is remembered depends on where you run tasuki ([your own server](docs/self-hosting.md), [Cloudflare](docs/cloudflare.md))
 
 ## UI
 

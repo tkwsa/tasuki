@@ -8,11 +8,8 @@ import { directoryFiles } from "@tasuki/core/workflow/store-fs.ts";
 const OUT = ".tasuki/cloudflare";
 const HEADER = "// tasuki build-cloudflare が作ったファイル。直接書き換えない";
 
-// 定期実行の id（cron-<分>-<ワークフローの id>）を、Workflows の上限の 100 文字に収める
-const MAX_ID_LENGTH = 80;
-
 /** 定義としては正しくても、Cloudflare では書いたとおりに動かないもの */
-function cloudflareProblems({ id, trigger }: Workflow): string[] {
+function cloudflareProblems({ trigger }: Workflow): string[] {
   if (trigger.type !== "schedule") {
     return [];
   }
@@ -23,7 +20,6 @@ function cloudflareProblems({ id, trigger }: Workflow): string[] {
       : []),
     // 手元ではマシンの時刻で動くが、Cloudflare では UTC になり、黙ってずれる
     ...(trigger.timezone === undefined ? ["timezone を書く（省略すると UTC で動く）"] : []),
-    ...(id.length > MAX_ID_LENGTH ? [`id を ${MAX_ID_LENGTH} 文字までにする`] : []),
   ];
 }
 

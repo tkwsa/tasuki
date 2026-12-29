@@ -2,8 +2,12 @@ import type { App } from "@slack/bolt";
 import type { JobQueue } from "@tasuki/core/jobs/job.ts";
 import type { WorkflowStore } from "@tasuki/core/workflow/store.ts";
 import { memoryBotLimit } from "./bot-throttle.ts";
-import { createDispatch, type SlackPost } from "./dispatch.ts";
-import { isDuplicateDelivery } from "./match.ts";
+import { createDispatch } from "./dispatch.ts";
+import type { SlackDelivery, SlackPost } from "./payload.ts";
+
+function deliveryOf(eventId: string, retryNum: number | undefined): SlackDelivery {
+  return { eventId, retry: (retryNum ?? 0) > 0 };
+}
 
 /**
  * Bolt で受けたイベントを dispatch に渡す。
@@ -12,27 +16,30 @@ import { isDuplicateDelivery } from "./match.ts";
 export function registerHandlers(app: App, store: WorkflowStore, queue: JobQueue): void {
   const dispatch = createDispatch(store, queue, memoryBotLimit());
 
-  app.use(async function ({ context, next }) {
-    if (isDuplicateDelivery(context.retryNum, context.retryReason)) {
-      return;
-    }
-    await next();
-  });
-
   app.command(/.*/, async function ({ command, ack }) {
     const text = await dispatch.command(command);
     await ack(text === undefined ? undefined : { response_type: "ephemeral", text });
   });
 
-  app.message(async function ({ message, context }) {
-    await dispatch.message(message as SlackPost, context);
+  app.message(async function ({ message, context, body }) {
+    await dispatch.message(
+      message as SlackPost,
+      context,
+      deliveryOf(body.event_id, context.retryNum),
+    );
   });
 
-  app.event("app_mention", async function ({ event, context }) {
-    await dispatch.mention(event as SlackPost, context);
+  app.event("app_mention", async function ({ event, context, body }) {
+    await dispatch.mention(
+      event as SlackPost,
+      context,
+      deliveryOf(body.event_id, context.retryNum),
+    );
   });
 
   app.error(async function (error) {
     console.error("[slack]", error);
+    // 投げ直すと、HTTP では失敗を返して Slack に送り直してもらえる（Socket Mode は先に ack しているので送り直されない）
+    throw error;
   });
 }

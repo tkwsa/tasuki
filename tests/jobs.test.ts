@@ -1,14 +1,17 @@
 import assert from "node:assert/strict";
+import { DatabaseSync } from "node:sqlite";
 import { describe, it } from "node:test";
 import { cloudTasksQueue, metadataAccessToken } from "../apps/gateway/src/queue/cloud-tasks.ts";
 import { queueConfigFromEnv } from "../apps/gateway/src/queue/queue.ts";
+import { claimOrRun, sqliteClaims } from "../packages/core/src/jobs/claims-sqlite.ts";
 import { createJobHandler } from "../packages/core/src/jobs/handle-job.ts";
 import { type Job, parseJob } from "../packages/core/src/jobs/job.ts";
+import { jobId } from "../packages/core/src/jobs/job-id.ts";
 import { memoryQueue } from "../packages/core/src/jobs/memory-queue.ts";
 import type { RunResult } from "../packages/core/src/workflow/engine.ts";
 import { load } from "./helpers.ts";
 
-const job: Job = { workflowId: "wf", trigger: { text: "hi" }, source: "slack" };
+const job: Job = { id: "job-1", workflowId: "wf", trigger: { text: "hi" }, source: "slack" };
 const TOKEN = "t".repeat(32);
 
 const recorder = (respond: () => Response = () => Response.json({})) => {
@@ -30,6 +33,21 @@ describe("Job", () => {
     assert.equal(parseJob({ ...job, source: "ui" }), null);
     assert.equal(parseJob({ ...job, trigger: [] }), null);
     assert.equal(parseJob(null), null);
+    const { id: _id, ...withoutId } = job;
+    assert.deepEqual(parseJob(withoutId), withoutId);
+    assert.equal(parseJob({ ...job, id: "../x" }), null);
+  });
+
+  it("id は、同じイベントなら同じ、ワークフローか受け口が違えば別、識別子が無ければ毎回別", async () => {
+    const id = await jobId("slack", "Ev1", "wf");
+    assert.match(id, /^[0-9a-f]{32}-wf$/);
+    assert.equal(await jobId("slack", "Ev1", "wf"), id);
+    assert.notEqual(await jobId("slack", "Ev2", "wf"), id);
+    assert.notEqual(await jobId("webhook", "Ev1", "wf"), id);
+    assert.notEqual(await jobId("slack", "Ev1", "wf2"), id);
+    assert.notEqual(await jobId("slack", undefined, "wf"), await jobId("slack", undefined, "wf"));
+    assert.notEqual(await jobId("slack", "", "wf"), await jobId("slack", "", "wf"));
+    assert.equal((await jobId("slack", "Ev1", "w".repeat(200))).length, 100);
   });
 
   it("memoryQueue は積んだらすぐ返し、動かすのはそのあと", async () => {
@@ -82,6 +100,41 @@ describe("createJobHandler", () => {
     assert.match(String(calls[0]?.init?.body), /"response_type":"ephemeral".*boom/);
   });
 
+  it("同じ id の Job は、同時に届いても 1 回だけ動かす", async (t) => {
+    t.mock.method(console, "info", () => undefined);
+    let runs = 0;
+    const run = async () => {
+      runs += 1;
+      return failed;
+    };
+    const { send } = recorder();
+    const claim = sqliteClaims(new DatabaseSync(":memory:"));
+    const handle = createJobHandler({ store, run, fetch: send, claim });
+    await Promise.all([handle(job), handle(job)]);
+    assert.equal(runs, 1);
+    await handle({ ...job, id: "job-2" });
+    assert.equal(runs, 2);
+  });
+
+  it("claimOrRun は、確かめられないときは動かす", async (t) => {
+    t.mock.method(console, "error", () => undefined);
+    const broken = claimOrRun(async () => {
+      throw new Error("disk full");
+    });
+    assert.equal(await broken("a"), true);
+    assert.equal(await claimOrRun(async () => false)("a"), false);
+  });
+
+  it("動かした Job の id は 7 日たったら忘れる", async () => {
+    let now = 0;
+    const claim = sqliteClaims(new DatabaseSync(":memory:"), () => now);
+    assert.equal(await claim("a"), true);
+    now = 6 * 24 * 60 * 60 * 1000;
+    assert.equal(await claim("a"), false);
+    now = 8 * 24 * 60 * 60 * 1000;
+    assert.equal(await claim("a"), true);
+  });
+
   it("失敗を返せなくても投げない（キューに送り直させない）", async () => {
     const send = (async () => {
       throw new Error("network");
@@ -110,7 +163,8 @@ describe("Cloud Tasks", () => {
       (calls[0]?.init?.headers as Record<string, string> | undefined)?.authorization,
       "Bearer access",
     );
-    const { httpRequest } = JSON.parse(String(calls[0]?.init?.body)).task;
+    const { name, httpRequest } = JSON.parse(String(calls[0]?.init?.body)).task;
+    assert.equal(name, `${config.queue}/tasks/job-1`);
     assert.equal(httpRequest.url, config.workerUrl);
     assert.equal(httpRequest.headers["x-tasuki-token"], TOKEN);
     assert.deepEqual(httpRequest.oidcToken, {
@@ -123,6 +177,15 @@ describe("Cloud Tasks", () => {
   it("積めなければ投げる（受け口が Slack にエラーを返せるように）", async () => {
     const { send } = recorder(() => new Response("denied", { status: 403 }));
     await assert.rejects(cloudTasksQueue(config, send, async () => "a").enqueue(job), /403/);
+  });
+
+  it("同じ名前のタスクがあれば重複とみなし、ほかの 409 は積めなかったとみなす", async () => {
+    const conflict = (status: string) =>
+      recorder(() => Response.json({ error: { code: 409, status } }, { status: 409 })).send;
+    const enqueue = (send: typeof fetch) =>
+      cloudTasksQueue(config, send, async () => "a").enqueue(job);
+    assert.equal(await enqueue(conflict("ALREADY_EXISTS")), "duplicate");
+    await assert.rejects(enqueue(conflict("ABORTED")), /409/);
   });
 
   it("メタデータサーバーのトークンは切れるまで使い回し、同時に来ても 1 回だけ取る", async () => {

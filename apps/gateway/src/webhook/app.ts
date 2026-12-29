@@ -1,4 +1,5 @@
 import type { JobQueue } from "@tasuki/core/jobs/job.ts";
+import { jobId } from "@tasuki/core/jobs/job-id.ts";
 import type { JsonValue } from "@tasuki/core/workflow/schema.ts";
 import type { WorkflowStore } from "@tasuki/core/workflow/store.ts";
 import { Hono } from "hono";
@@ -51,8 +52,14 @@ export function createWebhookApp(deps: Deps): Hono {
     if (provider.isPing(c.req.raw.headers) || !acceptsEvent(trigger, input)) {
       return c.json({ status: "ignored" }, 202);
     }
-    await deps.queue.enqueue({ workflowId: workflow.id, trigger: input, source: "webhook" });
-    return c.json({ status: "queued" }, 202);
+    // 積めなければ投げて 500 を返す。同じ配信をもう一度送れば積み直せる
+    const status = await deps.queue.enqueue({
+      id: await jobId("webhook", provider.deliveryId(c.req.raw.headers), workflow.id),
+      workflowId: workflow.id,
+      trigger: input,
+      source: "webhook",
+    });
+    return c.json({ status }, 202);
   });
   return app;
 }

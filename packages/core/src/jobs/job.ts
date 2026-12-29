@@ -8,6 +8,8 @@ import type { JsonObject } from "../workflow/schema.ts";
  * 定義そのものは持たず、動かす側がそのときの定義を読む（積んでから動くまでに保存された内容で動かす）
  */
 export type Job = {
+  /** イベントとワークフローの組で決まる（job-id.ts）。同じ id の Job は 1 回だけ動かす */
+  id: string;
   workflowId: string;
   trigger: JsonObject;
   source: Exclude<RunSource, "ui">;
@@ -15,10 +17,20 @@ export type Job = {
   replyUrl?: string;
 };
 
-/** 積んだら返る。動かすのはキューの向こう側 */
-export type JobQueue = { enqueue: (job: Job) => Promise<void> };
+/** duplicate は、同じ id がもう積んであったので積まなかった */
+export type EnqueueResult = "queued" | "duplicate";
+
+/** 積んだら返る。動かすのはキューの向こう側。積めたか分からないときは投げる（もう一度積んでも重ならない） */
+export type JobQueue = { enqueue: (job: Job) => Promise<EnqueueResult> };
+
+/** 外から届いた Job。Cloud Scheduler など tasuki 以外が送るものには id が無い */
+export type ReceivedJob = Omit<Job, "id"> & { id?: string };
 
 const jobSchema = z.object({
+  id: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{1,100}$/)
+    .optional(),
   workflowId: z.string().min(1),
   trigger: jsonObjectSchema,
   source: z.enum(["slack", "schedule", "webhook"]),
@@ -26,15 +38,16 @@ const jobSchema = z.object({
 });
 
 /** キューから届いた本文を読む。形が違えば null */
-export function parseJob(value: unknown): Job | null {
+export function parseJob(value: unknown): ReceivedJob | null {
   const parsed = jobSchema.safeParse(value);
   if (!parsed.success) {
     return null;
   }
-  const { replyUrl, ...job } = parsed.data;
+  const { id, replyUrl, ...job } = parsed.data;
   return {
     ...job,
     trigger: job.trigger as JsonObject,
+    ...(id === undefined ? {} : { id }),
     ...(replyUrl === undefined ? {} : { replyUrl }),
   };
 }

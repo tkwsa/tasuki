@@ -8,6 +8,7 @@ export async function slackCommand(base: string, secret: string): Promise<Respon
     user_id: "U1",
     channel_id: "C1",
     response_url: "",
+    trigger_id: "smoke",
   }).toString();
   const timestamp = String(Math.floor(Date.now() / 1000));
   const digest = createHmac("sha256", secret).update(`v0:${timestamp}:${body}`).digest("hex");

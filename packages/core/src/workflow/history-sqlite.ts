@@ -9,19 +9,25 @@ const KEEP = 1000;
 // ほかのプロセスが書いている間に待つ時間（1 プロセス版と Worker が同じファイルに書くときなど）
 const BUSY_TIMEOUT_MS = 5000;
 
+/** SQLite のファイルを開く。無ければフォルダごと作る */
+function openDb(path: string): DatabaseSync {
+  if (path !== ":memory:") {
+    mkdirSync(dirname(path), { recursive: true });
+  }
+  const db = new DatabaseSync(path, { timeout: BUSY_TIMEOUT_MS });
+  db.exec("PRAGMA journal_mode = WAL");
+  return db;
+}
+
 /** 実行結果を SQLite のファイルに残す。再起動しても消えない。path が ":memory:" ならメモリの中 */
 export class SqliteRunHistory implements RunHistory {
   readonly #db: DatabaseSync;
   readonly #keep: number;
 
   constructor(path: string, keep = KEEP) {
-    if (path !== ":memory:") {
-      mkdirSync(dirname(path), { recursive: true });
-    }
-    this.#db = new DatabaseSync(path, { timeout: BUSY_TIMEOUT_MS });
+    this.#db = openDb(path);
     this.#keep = keep;
     this.#db.exec(`
-      PRAGMA journal_mode = WAL;
       CREATE TABLE IF NOT EXISTS runs (
         seq INTEGER PRIMARY KEY AUTOINCREMENT,
         id TEXT NOT NULL UNIQUE,
@@ -73,9 +79,16 @@ export class SqliteRunHistory implements RunHistory {
 }
 
 /** RUNS_DB で置き場所を選ぶ。既定は .tasuki/runs.sqlite、memory ならメモリの中（再起動で消える） */
-export function runHistoryFromEnv(env: NodeJS.ProcessEnv): SqliteRunHistory {
+function runsDbPath(env: NodeJS.ProcessEnv): string {
   const path = env.RUNS_DB ?? "";
-  return new SqliteRunHistory(
-    path === "memory" ? ":memory:" : path === "" ? ".tasuki/runs.sqlite" : path,
-  );
+  return path === "memory" ? ":memory:" : path === "" ? ".tasuki/runs.sqlite" : path;
+}
+
+export function runHistoryFromEnv(env: NodeJS.ProcessEnv): SqliteRunHistory {
+  return new SqliteRunHistory(runsDbPath(env));
+}
+
+/** 実行履歴と同じ場所を、別の接続で開く */
+export function openRunsDb(env: NodeJS.ProcessEnv): DatabaseSync {
+  return openDb(runsDbPath(env));
 }

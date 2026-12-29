@@ -2,9 +2,10 @@
 import { WorkflowEntrypoint, type WorkflowStep } from "cloudflare:workers";
 import type { Job } from "@tasuki/core/jobs/job.ts";
 import type { ExecutionContext, TasukiEnv } from "./platform.ts";
+import { workflowsQueue } from "./queue.ts";
 import { createReceiver } from "./receiver.ts";
 import { runJob } from "./run-job.ts";
-import { dueJobs, enqueueScheduled } from "./schedule.ts";
+import { dueJobs, enqueueDue } from "./schedule.ts";
 import { staticStore } from "./static-store.ts";
 
 /** 同梱した定義（id → YAML）から、Worker の受け口と、Job を動かす Workflows のクラスを作る */
@@ -19,18 +20,17 @@ export function createTasuki(sources: Record<string, string>) {
 
   const handler = {
     async fetch(request: Request, env: TasukiEnv, ctx: ExecutionContext): Promise<Response> {
-      const queue = {
-        async enqueue(job: Job) {
-          await env.JOBS.create({ params: job });
-        },
-      };
+      const queue = workflowsQueue(env.JOBS);
       const response = Promise.resolve(createReceiver(env, store, queue).fetch(request));
-      // Slack が 3 秒で切断しても積み終える（その送り直しは、最初の配信が動いている前提で捨てるため）
+      // Slack が 3 秒で切断しても積み終える（送り直しも届くが、同じ id なので重ならない）
       ctx.waitUntil(response);
       return response;
     },
     async scheduled(event: { scheduledTime: number }, env: TasukiEnv): Promise<void> {
-      await enqueueScheduled(env.JOBS, dueJobs(await store.workflows(), event.scheduledTime));
+      await enqueueDue(
+        workflowsQueue(env.JOBS),
+        await dueJobs(await store.workflows(), event.scheduledTime),
+      );
     },
   };
 

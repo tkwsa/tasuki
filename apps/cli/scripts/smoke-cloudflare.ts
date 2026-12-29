@@ -77,7 +77,11 @@ await withTarball(async function (dir, tarball) {
   const base = `http://127.0.0.1:${port}`;
   await withServer(dir, "dev", base, async function () {
     assert.equal((await slackCommand(base, "wrong")).status, 401);
-    assert.equal((await slackCommand(base, SECRET)).status, 200);
+    // 同じコマンドが 2 回届いても、1 回だけ動く（2 回目も失敗とは伝えない）
+    for (let sent = 0; sent < 2; sent += 1) {
+      const response = await slackCommand(base, SECRET);
+      assert.deepEqual([response.status, await response.text()], [200, ""]);
+    }
     // 同じ分が 2 回届いても、定期実行は 1 回だけ動く
     const cron = `${base}/cdn-cgi/handler/scheduled?time=${Date.parse("2026-12-28T00:00:00Z")}`;
     assert.equal((await fetch(cron)).status, 200);

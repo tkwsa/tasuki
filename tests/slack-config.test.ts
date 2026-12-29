@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { slackConfigFromEnv } from "../apps/gateway/src/slack/config.ts";
-import { isDuplicateDelivery } from "../apps/gateway/src/slack/match.ts";
 import { assertDistinctPorts } from "../packages/core/src/env.ts";
 
 describe("slackConfigFromEnv", () => {
@@ -44,15 +43,5 @@ describe("slackConfigFromEnv", () => {
       /WEBHOOK_PORT（3001）は SLACK_PORT と別/,
     );
     assertDistinctPorts({ PORT: 3000, SLACK_PORT: undefined, WEBHOOK_PORT: 3002 });
-  });
-});
-
-describe("isDuplicateDelivery", () => {
-  it("応答が遅れた送り直しだけを捨てる", () => {
-    assert.equal(isDuplicateDelivery(undefined, undefined), false);
-    assert.equal(isDuplicateDelivery(0, undefined), false);
-    assert.equal(isDuplicateDelivery(1, "http_timeout"), true);
-    assert.equal(isDuplicateDelivery(1, "http_error"), false);
-    assert.equal(isDuplicateDelivery(2, "connection_failed"), false);
   });
 });

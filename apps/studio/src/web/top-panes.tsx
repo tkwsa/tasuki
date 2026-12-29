@@ -20,6 +20,8 @@ type Props = {
   variables: string[];
   commands: RefObject<EditorCommands | null>;
   panels: Panels;
+  /** 狭い画面では縦に積む */
+  narrow: boolean;
   onSelect: (path: string) => void;
   /** null ならテスト実行の操作を出さない */
   debug: DebugProps | null;
@@ -35,13 +37,24 @@ export function TopPanes({
   variables,
   commands,
   panels,
+  narrow,
   onSelect,
   debug,
 }: Props) {
   const stale = !ws.draft.parsed.ok && ws.graph !== null;
+  // 狭い画面はグラフだけで始める。後から畳むと、グラフが畳む前の大きさに合わせて切れる
+  const startSize = narrow
+    ? { editor: "0%", inspector: "0%" }
+    : { editor: "38%", inspector: "24%" };
   return (
-    <Group orientation="horizontal">
-      <Panel panelRef={panels.editor} defaultSize="38%" minSize="15%" collapsible className="pane">
+    <Group orientation={narrow ? "vertical" : "horizontal"}>
+      <Panel
+        panelRef={panels.editor}
+        defaultSize={startSize.editor}
+        minSize="15%"
+        collapsible
+        className="pane"
+      >
         <h2 className="pane-title">{t.definition}</h2>
         <YamlEditor
           value={ws.draft.source}
@@ -84,8 +97,8 @@ export function TopPanes({
       <Separator className="separator" />
       <Panel
         panelRef={panels.inspector}
-        defaultSize="24%"
-        minSize="15%"
+        defaultSize={startSize.inspector}
+        minSize={narrow ? "50%" : "15%"}
         collapsible
         className="pane"
       >

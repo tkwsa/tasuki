@@ -5,6 +5,7 @@ import { Home } from "./home.tsx";
 import { MESSAGES } from "./messages.ts";
 import { OpenWorkflow } from "./open-workflow.tsx";
 import { navigate, useRoute } from "./route.ts";
+import { useNarrow } from "./use-narrow.ts";
 import { WorkflowList } from "./workflow-list.tsx";
 
 type Props = {
@@ -16,6 +17,7 @@ type Props = {
 /** Studio 全体。左に一覧、右に開いたワークフロー（無ければ直近の実行） */
 export function App({ api, banner }: Props) {
   const route = useRoute();
+  const narrow = useNarrow();
   const [state, setState] = useState<StudioState | null>(null);
   const [workflows, setWorkflows] = useState<WorkflowSummary[]>([]);
   const [active, setActive] = useState<string | null>(null);
@@ -51,31 +53,55 @@ export function App({ api, banner }: Props) {
   }
   const t = MESSAGES[state.locale];
   const note = state.testRunNote ?? (state.readOnly ? t.testRunNoteReadOnly : t.testRunNote);
+  const atHome = route.kind === "home" || (route.kind === "new" && state.readOnly);
+  const hint = state.readOnly ? t.pickWorkflowOnly : t.pickWorkflow;
+  const list = (
+    <WorkflowList
+      t={t}
+      state={state}
+      workflows={workflows}
+      active={route.kind === "home" ? null : active}
+      route={route}
+    />
+  );
   return (
-    <div className="studio">
+    <div className={narrow ? "studio narrow" : "studio"}>
       {banner}
       <header className="studio-bar">
         <a className="logo" href="#/">
           tasuki
         </a>
+        {narrow && !atHome ? (
+          <a className="button" href="#/">
+            ← {t.backToList}
+          </a>
+        ) : null}
         {state.slackConnected === null ? null : (
           <span className="muted">{t.slackStatus(state.slackConnected)}</span>
         )}
       </header>
       <Group orientation="horizontal" className="studio-body">
-        <Panel defaultSize="18%" minSize="12%" collapsible className="pane sidebar">
-          <WorkflowList
-            t={t}
-            state={state}
-            workflows={workflows}
-            active={route.kind === "home" ? null : active}
-            route={route}
-          />
-        </Panel>
-        <Separator className="separator" />
-        <Panel minSize="40%">
-          {route.kind === "home" || (route.kind === "new" && state.readOnly) ? (
-            <Home api={api} t={t} />
+        {narrow ? null : (
+          <>
+            <Panel
+              id="sidebar"
+              defaultSize="18%"
+              minSize="12%"
+              collapsible
+              className="pane sidebar"
+            >
+              {list}
+            </Panel>
+            <Separator className="separator" />
+          </>
+        )}
+        {/* 幅が変わっても編集中の内容を失わないよう、中央のペインは作り直さない */}
+        <Panel id="main" minSize="40%">
+          {atHome ? (
+            <>
+              {narrow ? list : null}
+              <Home api={api} t={t} hint={narrow ? null : hint} />
+            </>
           ) : (
             <OpenWorkflow
               api={api}

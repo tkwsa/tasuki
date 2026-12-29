@@ -5,6 +5,7 @@ import { variablesAt } from "./edit/variables.ts";
 import type { EditorCommands } from "./editor-actions.ts";
 import { TopPanes } from "./top-panes.tsx";
 import { useGuiEdit } from "./use-gui-edit.ts";
+import { useNarrow } from "./use-narrow.ts";
 import { usePins } from "./use-pins.ts";
 import { useViewMode } from "./use-view-mode.ts";
 import { useWorkspace, type WorkspaceProps } from "./use-workspace.ts";
@@ -18,7 +19,8 @@ export function Workspace(props: Props) {
   const ws = useWorkspace(props);
   const workflow = ws.draft.parsed.ok ? ws.draft.parsed.workflow : null;
   const gui = useGuiEdit({ source: ws.draft.source, workflow, readOnly, edit: ws.edit });
-  const view = useViewMode();
+  const narrow = useNarrow();
+  const view = useViewMode(narrow, gui.selected !== null);
   const commands = useRef<EditorCommands | null>(null);
   const pins = usePins(id);
   const debug = { workflow, run: ws.run, pins, busy: ws.busy, onRun: ws.testRun };
@@ -42,6 +44,7 @@ export function Workspace(props: Props) {
         canTest={canTest}
         isNew={id === null}
         mode={view.mode}
+        modes={view.modes}
         onMode={view.setMode}
         commands={commands}
         onSave={ws.save}
@@ -50,7 +53,7 @@ export function Workspace(props: Props) {
         }}
       />
       <Group orientation="vertical" className="workspace-body">
-        <Panel defaultSize="66%" minSize="20%">
+        <Panel defaultSize={narrow ? "45%" : "66%"} minSize="20%">
           <TopPanes
             t={t}
             fitKey={id ?? "new"}
@@ -60,6 +63,7 @@ export function Workspace(props: Props) {
             variables={variables}
             commands={commands}
             panels={view.panels}
+            narrow={narrow}
             debug={canTest ? debug : null}
             onSelect={function select(path) {
               gui.select(path);

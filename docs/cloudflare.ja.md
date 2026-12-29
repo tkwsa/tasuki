@@ -19,25 +19,15 @@ Slack の受け口・定期実行・Webhook を Cloudflare で動かし、GitHub
 
 ## 1. 設定ファイルを置く
 
-1. `pnpm-workspace.yaml` に下を書いてから、`pnpm add -D wrangler` で足す（書かないと、未承認のビルドスクリプトがあるとして pnpm が止まる）
+1. 設定ファイルを置く。`wrangler.jsonc`（受け口）・`wrangler.studio.jsonc`（画面）・`slack-app-manifest.cloudflare.yaml` ができ、`scripts`・`.gitignore`・`pnpm-workspace.yaml` に足りないものが足される。すでにあるファイルは上書きしない
 
-   ```yaml
-   allowBuilds:
-     esbuild: false
-     workerd: false
-     sharp: false
+   ```sh
+   pnpm exec tasuki init --cloudflare
    ```
 
-2. [`wrangler.example.jsonc`](../apps/cloudflare/wrangler.example.jsonc) を `wrangler.jsonc` として置く
-3. `package.json` の `scripts` に足す
-
-   ```json
-   { "scripts": { "dev:cf": "wrangler dev", "deploy": "wrangler deploy" } }
-   ```
-
-4. `.gitignore` に `.wrangler/` と `.dev.vars` を足す
-5. `pnpm run deploy --dry-run` で確かめる。デプロイはせず、読めない定義があれば止まる
-6. lockfile も含めてコミットし、GitHub に push する
+2. `pnpm add -D wrangler` で足す（先に 1 をしないと、未承認のビルドスクリプトがあるとして pnpm が止まる）
+3. `pnpm run deploy --dry-run` で確かめる。デプロイはせず、読めない定義があれば止まる
+4. lockfile も含めてコミットし、GitHub に push する
 
 ## 2. GitHub とつないでデプロイする
 
@@ -54,11 +44,7 @@ Cloudflare の「Workers & Pages」→「Create application」→「GitHub」で
 
 ## 3. Slack App をつなぐ
 
-1. [`slack-app-manifest.yaml`](../slack-app-manifest.yaml) を写し、次のように書き換える
-   - `settings.socket_mode_enabled` を `false` にする
-   - `settings.event_subscriptions.request_url` を足し、`https://<Worker の URL>/slack/events` にする
-   - `slash_commands` を自分のワークフローのコマンドにし、それぞれの `url` にも同じ URL を書く
-
+1. `slack-app-manifest.cloudflare.yaml` の `WORKER_URL` を、控えた URL（`https://` を除く）に置き換える。コマンドで動くワークフローがあれば、`slash_commands` のコメントを外して書く
 2. [Slack API](https://api.slack.com/apps) の「Create New App」→「From an app manifest」に貼り付け、ワークスペースにインストールする
 3. Cloudflare の Worker の「Settings」→「Variables and Secrets」に、種類「Secret」で足してデプロイする
 
@@ -78,18 +64,17 @@ Cloudflare の「Workers & Pages」→「Create application」→「GitHub」で
 
 定義と実行履歴を見るだけの画面を、受け口とは別の Worker で載せられる。編集とテスト実行はできない。[Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/access-controls/) でログインした人だけが開ける。Access の設定が外れても中身が見えないよう、Worker でも Access の JWT を確かめる。
 
-1. [`wrangler.studio.example.jsonc`](../apps/cloudflare/wrangler.studio.example.jsonc) を `wrangler.studio.jsonc` として置き、`database_id` に受け口の D1 の ID を書く（Cloudflare の画面の「D1」→ `tasuki` で見る）
-2. `package.json` の `scripts` に `"deploy:studio": "wrangler deploy -c wrangler.studio.jsonc"` を足して push する
-3. 「2. GitHub とつないでデプロイする」と同じリポジトリを、もう一度つなぐ。Worker の名前は `tasuki-studio`、Deploy command は `pnpm run deploy:studio`、Preview command は `pnpm run deploy:studio --dry-run`。この時点では、開くと 503 になる
-4. この Worker の「Access」→「Protect this Worker behind Access」で「All traffic」を選び、見てよい人だけを許可して「Apply Access」を押す
-5. `wrangler.studio.jsonc` に下の 2 つを書いて push する。どちらも秘密の値ではない
+1. `wrangler.studio.jsonc` の `database_id` に受け口の D1 の ID を書き（Cloudflare の画面の「D1」→ `tasuki` で見る）、push する
+2. 「2. GitHub とつないでデプロイする」と同じリポジトリを、もう一度つなぐ。Worker の名前は `tasuki-studio`、Deploy command は `pnpm run deploy:studio`、Preview command は `pnpm run deploy:studio --dry-run`。この時点では、開くと 503 になる
+3. この Worker の「Access」→「Protect this Worker behind Access」で「All traffic」を選び、見てよい人だけを許可して「Apply Access」を押す
+4. `wrangler.studio.jsonc` に下の 2 つを書いて push する。どちらも秘密の値ではない
 
    | 名前                 | 値                                                                                                                                   |
    | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
    | `ACCESS_TEAM_DOMAIN` | `https://<チーム名>.cloudflareaccess.com`                                                                                            |
    | `ACCESS_AUD`         | Zero Trust の「Access controls」→「Applications」→ このアプリの「Edit」→「Additional settings」にある Application Audience (AUD) Tag |
 
-6. Worker の URL を開き、ログインすると画面が出ることと、シークレットウィンドウではログイン画面で止まることを確かめる
+5. Worker の URL を開き、ログインすると画面が出ることと、シークレットウィンドウではログイン画面で止まることを確かめる
 
 ## 使い続けるとき
 

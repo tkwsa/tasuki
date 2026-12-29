@@ -43,42 +43,28 @@ Your repository holds only workflows and settings. tasuki is not on a registry y
    mkdir ../my-workflows && cd ../my-workflows
    git init
    pnpm init
-   mkdir workflows vendor
+   mkdir vendor
    cp ../tasuki/apps/cli/tasuki-0.1.0.tgz vendor/
    pnpm add ./vendor/tasuki-0.1.0.tgz
    ```
 
-3. Add the commands to the `scripts` in `package.json`
+3. Add the files you need: a sample workflow (`workflows/hello.yaml`), `scripts`, `.gitignore`, a Slack app manifest and `.env.example`. Existing files are never overwritten; `package.json` and `.gitignore` only get what is missing. The generated comments and messages are in Japanese
 
-   ```json
-   { "scripts": { "dev": "tasuki dev", "start": "tasuki start" } }
+   ```sh
+   pnpm exec tasuki init
    ```
 
-4. Create `workflows/hello.yaml` (see "[Writing workflows](#writing-workflows)")
+4. Start it with `pnpm dev` and open http://127.0.0.1:3000. Add your own workflows to `workflows/` (see "[Writing workflows](#writing-workflows)")
 
-   ```yaml
-   id: hello
-   name: Reply to hello
-   trigger:
-     type: message
-     pattern: "^[Hh]ello"
-   steps:
-     - id: reply
-       type: slack.post
-       text: "<@{{ trigger.user }}> Hello!"
-       thread: true
-   ```
+To set environment variables, copy `.env.example` to `.env`.
 
-5. Add `node_modules/`, `.tasuki/` (run history) and `.env` to `.gitignore`
-6. Start it with `pnpm dev` and open http://127.0.0.1:3000
-
-- Both use `workflows/` and `.env` in the folder where you run them. The variables are the same as in `.env.example`
+- `tasuki dev` and `tasuki start` use `workflows/` and `.env` in the folder where you run them. The variables are the same as in `.env.example`
 - `tasuki dev` also watches `workflows/` and re-registers scheduled runs when you edit a file directly. With `tasuki start`, restart it after such an edit (saving in the UI works with either)
 - Commit the tarball too; a path outside the repository doesn't exist for other people or CI
 
 ## Connecting to Slack
 
-1. On [Slack API](https://api.slack.com/apps), choose "Create New App" → "From an app manifest" and paste [`slack-app-manifest.yaml`](slack-app-manifest.yaml) (its `slash_commands` are for the samples; replace them with your own)
+1. On [Slack API](https://api.slack.com/apps), choose "Create New App" → "From an app manifest" and paste [`slack-app-manifest.yaml`](slack-app-manifest.yaml); in your own repository, use the one `tasuki init` created and list your commands under `slash_commands`
 2. Under "Basic Information" → "App-Level Tokens", create a token (`xapp-`) with `connections:write` and set it as `SLACK_APP_TOKEN` in `.env`
 3. Install the app to your workspace and set the Bot User OAuth Token (`xoxb-`) from "OAuth & Permissions" as `SLACK_BOT_TOKEN` in `.env`
 4. Invite the app to the channels you use, then restart `pnpm dev`

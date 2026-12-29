@@ -43,42 +43,28 @@ pnpm dev               # http://127.0.0.1:3000
    mkdir ../my-workflows && cd ../my-workflows
    git init
    pnpm init
-   mkdir workflows vendor
+   mkdir vendor
    cp ../tasuki/apps/cli/tasuki-0.1.0.tgz vendor/
    pnpm add ./vendor/tasuki-0.1.0.tgz
    ```
 
-3. `package.json` の `scripts` にコマンドを足す
+3. 要るファイルを置く。サンプルの定義（`workflows/hello.yaml`）・`scripts`・`.gitignore`・Slack App のマニフェスト・`.env.example` ができる。すでにあるファイルは上書きせず、`package.json` と `.gitignore` には足りないものだけを足す
 
-   ```json
-   { "scripts": { "dev": "tasuki dev", "start": "tasuki start" } }
+   ```sh
+   pnpm exec tasuki init
    ```
 
-4. `workflows/hello.yaml` を置く（書き方は「[ワークフローの書き方](#ワークフローの書き方)」）
+4. `pnpm dev` で起動し、http://127.0.0.1:3000 を開く。定義は `workflows/` に足していく（書き方は「[ワークフローの書き方](#ワークフローの書き方)」）
 
-   ```yaml
-   id: hello
-   name: hello に返事する
-   trigger:
-     type: message
-     pattern: "^[Hh]ello"
-   steps:
-     - id: reply
-       type: slack.post
-       text: "<@{{ trigger.user }}> こんにちは"
-       thread: true
-   ```
+環境変数を使うときは、`.env.example` を `.env` に写して書く。
 
-5. `.gitignore` に `node_modules/`・`.tasuki/`（実行履歴）・`.env` を書く
-6. `pnpm dev` で起動し、http://127.0.0.1:3000 を開く
-
-- どちらも、実行したフォルダの `workflows/` と `.env` を使う。環境変数は `.env.example` と同じ
+- `tasuki dev` と `tasuki start` は、実行したフォルダの `workflows/` と `.env` を使う。環境変数は `.env.example` と同じ
 - `tasuki dev` は `workflows/` を見張り、ファイルを直接書き換えたときも定期実行を登録し直す。`tasuki start` では、直接書き換えたら再起動する（画面での保存はどちらでも反映される）
 - tgz もコミットする（リポジトリの外のパスは、ほかの人や CI の環境に無い）
 
 ## Slack につなぐ
 
-1. [Slack API](https://api.slack.com/apps) で「Create New App」→「From an app manifest」を選び、[`slack-app-manifest.yaml`](slack-app-manifest.yaml) を貼り付ける（`slash_commands` はサンプル用なので、自分のワークフローのコマンドに書き換える）
+1. [Slack API](https://api.slack.com/apps) で「Create New App」→「From an app manifest」を選び、[`slack-app-manifest.yaml`](slack-app-manifest.yaml) を貼り付ける。自分のリポジトリでは `tasuki init` が置いたほうを使い、コマンドで動くワークフローがあれば `slash_commands` に書く
 2. 「Basic Information」→「App-Level Tokens」で `connections:write` のトークン（`xapp-`）を作り、`.env` の `SLACK_APP_TOKEN` に書く
 3. ワークスペースにインストールし、「OAuth & Permissions」の Bot User OAuth Token（`xoxb-`）を `.env` の `SLACK_BOT_TOKEN` に書く
 4. 使うチャンネルに App を招待し、`pnpm dev` を起動し直す

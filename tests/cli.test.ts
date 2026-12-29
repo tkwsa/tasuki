@@ -1,10 +1,14 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
+import { copyTemplates } from "../apps/cli/scripts/copy-templates.ts";
 import { parseCommand } from "../apps/cli/src/command.ts";
+import { initProject } from "../apps/cli/src/init.ts";
+import { mergeAllowBuilds, mergeIgnores } from "../apps/cli/src/init-merge.ts";
+import { parseWorkflow } from "../packages/core/src/workflow/schema.ts";
 import { watchDirectory } from "../packages/core/src/workflow/watch-directory.ts";
 
 const ROOT = join(import.meta.dirname, "..");
@@ -24,6 +28,79 @@ describe("tasuki コマンド", () => {
     assert.deepEqual(parseCommand([]), { kind: "help" });
     assert.deepEqual(parseCommand(["stat"]), { kind: "unknown", input: "stat" });
     assert.deepEqual(parseCommand(["start", "--port"]), { kind: "unknown", input: "start --port" });
+  });
+});
+
+describe("tasuki init", () => {
+  const setup = async () => {
+    const root = await mkdtemp(join(tmpdir(), "tasuki-init-"));
+    const dir = join(root, "repo");
+    const templatesDir = join(root, "templates");
+    await mkdir(dir);
+    await copyTemplates(templatesDir);
+    const read = (path: string) => readFile(join(dir, path), "utf8");
+    const init = (cloudflare: boolean) => initProject({ dir, templatesDir, cloudflare });
+    return { dir, read, init };
+  };
+
+  it("--cloudflare だけを受け取る", () => {
+    assert.deepEqual(parseCommand(["init"]), { kind: "init", cloudflare: false });
+    assert.deepEqual(parseCommand(["init", "--cloudflare"]), { kind: "init", cloudflare: true });
+    assert.equal(parseCommand(["init", "--cf"]).kind, "unknown");
+  });
+
+  it("手元で動かすファイルを置き、2 回目は何も変えない", async () => {
+    const { dir, read, init } = await setup();
+    await writeFile(join(dir, "package.json"), '{\n  "name": "x"\n}\n');
+    await init(false);
+    assert.deepEqual(JSON.parse(await read("package.json")), {
+      name: "x",
+      scripts: { dev: "tasuki dev", start: "tasuki start" },
+    });
+    assert.equal(await read(".gitignore"), "node_modules/\n.tasuki/\n.env\n");
+    assert.equal(parseWorkflow(await read("workflows/hello.yaml")).ok, true);
+    const files = (await readdir(dir)).sort();
+    assert.equal(files.includes("wrangler.jsonc"), false);
+    const log = await init(false);
+    assert.equal(
+      log.every((line) => line.startsWith("そのまま")),
+      true,
+      log.join("\n"),
+    );
+    assert.deepEqual((await readdir(dir)).sort(), files);
+  });
+
+  it("あるファイルの中身は変えず、足りないものだけを足す", async () => {
+    const { dir, read, init } = await setup();
+    await writeFile(join(dir, "package.json"), '{ "scripts": { "dev": "mine" } }');
+    await writeFile(join(dir, "wrangler.jsonc"), "mine");
+    await mkdir(join(dir, "workflows"));
+    await writeFile(join(dir, "workflows", "own.yaml"), "x");
+    await init(true);
+    const { scripts } = JSON.parse(await read("package.json"));
+    assert.equal(scripts.dev, "mine");
+    assert.equal(scripts["deploy:studio"], "wrangler deploy -c wrangler.studio.jsonc");
+    assert.equal(await read("wrangler.jsonc"), "mine");
+    assert.match(await read("wrangler.studio.jsonc"), /^\{/);
+    assert.deepEqual(await readdir(join(dir, "workflows")), ["own.yaml"]);
+  });
+
+  it("package.json が無ければ、何も置かずに断る", async () => {
+    const { dir, init } = await setup();
+    await assert.rejects(init(false), /package.json が無い/);
+    assert.deepEqual(await readdir(dir), []);
+  });
+
+  it(".gitignore と pnpm-workspace.yaml は、書いてあるものを残して足す", () => {
+    assert.equal(
+      mergeIgnores("/node_modules\ndist", ["node_modules/", ".env"]),
+      "/node_modules\ndist\n.env\n",
+    );
+    assert.equal(
+      mergeAllowBuilds("# memo\nallowBuilds:\n  esbuild: true\n", ["esbuild", "sharp"]),
+      "# memo\nallowBuilds:\n  esbuild: true\n  sharp: false\n",
+    );
+    assert.equal(mergeAllowBuilds("", ["sharp"]), "allowBuilds:\n  sharp: false\n");
   });
 });
 

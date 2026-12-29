@@ -1,8 +1,8 @@
-// tgz と wrangler.example.jsonc をリポの外のフォルダに置き、手元の Workers の環境で
+// tgz をリポの外のフォルダに入れて tasuki init --cloudflare で設定を置き、手元の Workers の環境で
 // 署名付きのリクエスト → Workflows → D1 まで通ることを確かめる（Cloudflare にはつながない）
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { freePort, withServer, withTarball } from "./smoke-helpers.ts";
 import { slackCommand } from "./smoke-slack.ts";
@@ -50,6 +50,7 @@ await withTarball(async function (dir, tarball) {
     devDependencies: { wrangler: string };
   };
   const scripts = {
+    init: "tasuki init --cloudflare",
     dev: `wrangler dev --port ${port}`,
     studio: `wrangler dev -c wrangler.studio.jsonc --port ${port}`,
     runs: "wrangler d1 execute tasuki --local --json --command 'SELECT workflow_id, result FROM runs'",
@@ -61,16 +62,16 @@ await withTarball(async function (dir, tarball) {
   );
   const packages = [tarball, `wrangler@${devDependencies.wrangler}`];
   execFileSync("pnpm", ["add", ...packages], { cwd: dir, stdio: "inherit" });
-  await copyFile(
-    join(CLI, "..", "cloudflare", "wrangler.example.jsonc"),
-    join(dir, "wrangler.jsonc"),
-  );
   await writeFile(join(dir, ".dev.vars"), `SLACK_SIGNING_SECRET=${SECRET}\n`);
   await mkdir(join(dir, "workflows"));
   const schedule = '{ type: schedule, cron: "0 9 * * 1-5", timezone: Asia/Tokyo, channel: C1 }';
   const definitions = { command: "{ type: command, command: /smoke }", report: schedule };
   for (const [id, trigger] of Object.entries(definitions)) {
     await writeFile(join(dir, "workflows", `${id}.yaml`), definition(id, trigger));
+  }
+  execFileSync("pnpm", ["run", "init"], { cwd: dir, stdio: "inherit" });
+  for (const script of ["deploy", "deploy:studio"]) {
+    execFileSync("pnpm", ["run", script, "--dry-run"], { cwd: dir, stdio: "inherit" });
   }
 
   const base = `http://127.0.0.1:${port}`;

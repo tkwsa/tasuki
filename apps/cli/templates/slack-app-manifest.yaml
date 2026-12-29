@@ -1,0 +1,29 @@
+# 手元で動かす Slack App。Slack の「Create New App」→「From an app manifest」に貼り付ける
+display_information:
+  name: tasuki
+features:
+  bot_user:
+    display_name: tasuki
+    always_online: false
+  # コマンドで動くワークフローを足したら、ここにも書いて App を更新する
+  # slash_commands:
+  #   - command: /my-command
+  #     description: 説明
+  #     should_escape: false
+oauth_config:
+  scopes:
+    bot:
+      - app_mentions:read
+      - channels:history
+      - groups:history
+      - chat:write
+      - commands
+settings:
+  event_subscriptions:
+    bot_events:
+      - app_mention
+      - message.channels
+      - message.groups
+  interactivity:
+    is_enabled: false
+  socket_mode_enabled: true

@@ -19,25 +19,15 @@ You need:
 
 ## 1. Add the configuration
 
-1. Put the settings below in `pnpm-workspace.yaml`, then run `pnpm add -D wrangler` (without them pnpm stops because of unapproved build scripts)
+1. Create the settings. This adds `wrangler.jsonc` (the receiver), `wrangler.studio.jsonc` (the UI) and `slack-app-manifest.cloudflare.yaml`, and fills in what is missing in `scripts`, `.gitignore` and `pnpm-workspace.yaml`. Existing files are never overwritten
 
-   ```yaml
-   allowBuilds:
-     esbuild: false
-     workerd: false
-     sharp: false
+   ```sh
+   pnpm exec tasuki init --cloudflare
    ```
 
-2. Copy [`wrangler.example.jsonc`](../apps/cloudflare/wrangler.example.jsonc) to `wrangler.jsonc`
-3. Add the `scripts` to `package.json`
-
-   ```json
-   { "scripts": { "dev:cf": "wrangler dev", "deploy": "wrangler deploy" } }
-   ```
-
-4. Add `.wrangler/` and `.dev.vars` to `.gitignore`
-5. Check it with `pnpm run deploy --dry-run`. It deploys nothing and stops if a definition is invalid
-6. Commit everything, including the lockfile, and push to GitHub
+2. Run `pnpm add -D wrangler` (do step 1 first, or pnpm stops because of unapproved build scripts)
+3. Check it with `pnpm run deploy --dry-run`. It deploys nothing and stops if a definition is invalid
+4. Commit everything, including the lockfile, and push to GitHub
 
 ## 2. Connect GitHub and deploy
 
@@ -54,11 +44,7 @@ When the deploy finishes, note the Worker's URL (`https://<Worker name>.<subdoma
 
 ## 3. Connect the Slack app
 
-1. Copy [`slack-app-manifest.yaml`](../slack-app-manifest.yaml) and change it as follows
-   - Set `settings.socket_mode_enabled` to `false`
-   - Add `settings.event_subscriptions.request_url` with `https://<Worker URL>/slack/events`
-   - Replace `slash_commands` with your workflows' commands, and give each one the same URL as its `url`
-
+1. In `slack-app-manifest.cloudflare.yaml`, replace `WORKER_URL` with the URL you noted (without `https://`). If any workflow runs from a command, uncomment `slash_commands` and list it there
 2. On [Slack API](https://api.slack.com/apps), choose "Create New App" → "From an app manifest", paste it and install the app to your workspace
 3. In the Worker's "Settings" → "Variables and Secrets", add these with the type "Secret" and deploy
 
@@ -78,18 +64,17 @@ If you also run `pnpm dev` locally in the same channels, use separate apps for l
 
 You can deploy a view-only UI for definitions and run history as a separate Worker. It can't edit or test-run anything. Only people who sign in through [Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/access-controls/) can open it, and the Worker also verifies the Access JWT, so nothing is exposed if Access is turned off by mistake.
 
-1. Copy [`wrangler.studio.example.jsonc`](../apps/cloudflare/wrangler.studio.example.jsonc) to `wrangler.studio.jsonc`, and set `database_id` to the ID of the receiver's D1 database (under "D1" → `tasuki` in the Cloudflare dashboard)
-2. Add `"deploy:studio": "wrangler deploy -c wrangler.studio.jsonc"` to the `scripts` in `package.json` and push
-3. Connect the same repository again as in "2. Connect GitHub and deploy", with the Worker name `tasuki-studio`, the deploy command `pnpm run deploy:studio` and the preview command `pnpm run deploy:studio --dry-run`. Opening it returns 503 at this point
-4. In this Worker's "Access" tab, choose "Protect this Worker behind Access" → "All traffic", allow only the people who may see it, and press "Apply Access"
-5. Set these two in `wrangler.studio.jsonc` and push. Neither is a secret
+1. Set `database_id` in `wrangler.studio.jsonc` to the ID of the receiver's D1 database (under "D1" → `tasuki` in the Cloudflare dashboard) and push
+2. Connect the same repository again as in "2. Connect GitHub and deploy", with the Worker name `tasuki-studio`, the deploy command `pnpm run deploy:studio` and the preview command `pnpm run deploy:studio --dry-run`. Opening it returns 503 at this point
+3. In this Worker's "Access" tab, choose "Protect this Worker behind Access" → "All traffic", allow only the people who may see it, and press "Apply Access"
+4. Set these two in `wrangler.studio.jsonc` and push. Neither is a secret
 
    | Name                 | Value                                                                                                                                           |
    | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
    | `ACCESS_TEAM_DOMAIN` | `https://<your team>.cloudflareaccess.com`                                                                                                      |
    | `ACCESS_AUD`         | The Application Audience (AUD) Tag, in Zero Trust under "Access controls" → "Applications" → "Edit" on this application → "Additional settings" |
 
-6. Open the Worker's URL and check that the UI appears after you sign in, and that a private window stops at the sign-in page
+5. Open the Worker's URL and check that the UI appears after you sign in, and that a private window stops at the sign-in page
 
 ## Day to day
 

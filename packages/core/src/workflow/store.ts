@@ -1,5 +1,6 @@
 import { isWorkflowId, type ParseResult, parseWorkflow, type Workflow } from "./schema.ts";
 import type { WorkflowFiles } from "./store-files.ts";
+import { withVersion } from "./version.ts";
 
 export type WorkflowEntry = { id: string; source: string } & ParseResult;
 
@@ -16,11 +17,7 @@ export class WorkflowStore {
 
   async list(): Promise<WorkflowEntry[]> {
     const ids = (await this.#files.ids()).sort();
-    const entries = await Promise.all(
-      ids.map(function (this: WorkflowStore, id: string) {
-        return this.get(id);
-      }, this),
-    );
+    const entries = await Promise.all(ids.map(this.get, this));
     return entries.filter(function (entry): entry is WorkflowEntry {
       return entry !== null;
     });
@@ -47,7 +44,7 @@ export class WorkflowStore {
     if (source === null) {
       return null;
     }
-    const parsed = parseWorkflow(source);
+    const parsed = await withVersion(parseWorkflow(source), source);
     if (!parsed.ok) {
       return { id, source, ok: false, errors: parsed.errors };
     }
@@ -60,7 +57,7 @@ export class WorkflowStore {
 
   /** 既存の定義を上書きする。id は変えられない */
   async update(id: string, source: string): Promise<ParseResult> {
-    const parsed = parseWorkflow(source);
+    const parsed = await withVersion(parseWorkflow(source), source);
     if (!parsed.ok) {
       return parsed;
     }
@@ -76,7 +73,7 @@ export class WorkflowStore {
 
   /** 新しい定義を作る。同じ id があれば失敗する */
   async create(source: string): Promise<ParseResult> {
-    const parsed = parseWorkflow(source);
+    const parsed = await withVersion(parseWorkflow(source), source);
     if (!parsed.ok) {
       return parsed;
     }

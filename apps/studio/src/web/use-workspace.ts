@@ -9,7 +9,8 @@ import { initialPayload, parsePayload } from "./payload.ts";
 import { failureText } from "./result.ts";
 import { useDerived } from "./use-derived.ts";
 import { useRuns } from "./use-runs.ts";
-import type { WorkspaceProps } from "./workspace-props.ts";
+import { useShownRun } from "./use-shown-run.ts";
+import { firstTab, type WorkspaceProps } from "./workspace-props.ts";
 
 export type { WorkspaceProps };
 
@@ -22,16 +23,14 @@ export function useWorkspace(props: WorkspaceProps, simulate: boolean) {
   const [payloadError, setPayloadError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [run, setRun] = useState<RunResult | null>(initialRun);
+  const shown = useShownRun(initialRun, props.version);
   const { runs, refresh: refreshRuns } = useRuns(api, id);
-  const [tab, setTab] = useState<BottomTab>(
-    initialRun !== null ? "result" : props.canTest ? "input" : "runs",
-  );
+  const [tab, setTab] = useState<BottomTab>(firstTab(props));
   const [focus, setFocus] = useState<{ line: number; nonce: number } | null>(null);
   const [payload, setPayload] = useState(initialPayload(draft.lastValid));
 
   const { live, setLive, runLive } = useRunLive(api);
-  const derived = useDerived(t, draft, serverErrors, run, live, !props.readOnly);
+  const derived = useDerived(t, draft, serverErrors, shown.onGraph, live, !props.readOnly);
 
   function edit(next: string): void {
     dispatch({ type: "edit", source: next });
@@ -60,6 +59,7 @@ export function useWorkspace(props: WorkspaceProps, simulate: boolean) {
       return;
     }
     dispatch({ type: "saved", source: draft.source });
+    shown.setVersion(result.value.version);
     setNotice(t.saved);
     onSaved(result.value.id);
   }
@@ -83,18 +83,18 @@ export function useWorkspace(props: WorkspaceProps, simulate: boolean) {
       setLive(IDLE);
       return;
     }
-    setRun(result.value);
+    shown.show(result.value, "test");
     await refreshRuns();
   }
 
-  const view = { ...derived, draft, notice, busy, focus };
+  const view = { ...derived, shown, run: shown.run, draft, notice, busy, focus };
   /** 履歴から実行を開く。直前のテスト実行の途中経過は消す（別の実行の結果と混ぜない） */
   function openRun(next: RunResult): void {
-    setRun(next);
+    shown.show(next, "history");
     setLive(IDLE);
     setTab("result");
   }
 
-  const panel = { run, live, runs, tab, payload, payloadError, setTab, setPayload, openRun };
+  const panel = { live, runs, tab, payload, payloadError, setTab, setPayload, openRun };
   return { ...view, ...panel, edit, select, save, testRun };
 }

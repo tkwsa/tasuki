@@ -40,6 +40,7 @@ export async function recordRun(history: Pick<RunHistory, "add">, run: RunResult
   logEvent(failed ? "error" : "info", "run.finished", {
     runId: run.id,
     workflowId: run.workflowId,
+    version: run.workflowVersion,
     mode: run.mode,
     source: run.source,
     status: run.status,

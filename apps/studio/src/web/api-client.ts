@@ -1,6 +1,7 @@
 import type { RunEvent, RunResult } from "@tasuki/core/workflow/engine.ts";
 import type { WorkflowEntry } from "@tasuki/core/workflow/store.ts";
 import type { StudioState, WorkflowSummary } from "../server/api.ts";
+import type { Saved } from "../server/api-saved.ts";
 import { streamRun, type TestRunRequest } from "./debug/stream-run.ts";
 import { type Fetch, type Result, sendRequest } from "./result.ts";
 
@@ -43,8 +44,8 @@ export function createApiClient(send: Fetch, base = "/api") {
     /** id が null なら新しく作る */
     save(id: string | null, source: string) {
       return id === null
-        ? call<{ id: string }>("POST", "/workflows", { source })
-        : call<{ id: string }>("PUT", `/workflows/${encodeURIComponent(id)}`, { source });
+        ? call<Saved>("POST", "/workflows", { source })
+        : call<Saved>("PUT", `/workflows/${encodeURIComponent(id)}`, { source });
     },
     /** onEvent を渡すと途中経過を受け取りながら待つ。signal で途中で止められる */
     testRun(request: TestRunRequest, onEvent?: (event: RunEvent) => void, signal?: AbortSignal) {

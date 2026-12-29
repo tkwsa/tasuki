@@ -40,14 +40,15 @@ Socket Mode は Slack と常につながっているので、プロセスを動�
 
 どの受け口も、Job を積み終えてから応答する。`QUEUE=cloud-tasks` で Cloud Tasks を使い、既定の `memory` は同じプロセスの中で動かす。
 
-| 環境変数                      | 使うもの              | 意味                                                                                                    |
-| ----------------------------- | --------------------- | ------------------------------------------------------------------------------------------------------- |
-| `QUEUE`                       | Gateway・1 プロセス版 | `memory`（既定）か `cloud-tasks`。Gateway だけで動かすときは `cloud-tasks` にする                       |
-| `CLOUD_TASKS_QUEUE`           | Gateway               | `projects/<project>/locations/<location>/queues/<queue>`                                                |
-| `WORKER_URL`                  | Gateway               | Worker の `https://.../jobs`                                                                            |
-| `WORKER_TOKEN`                | Gateway・Worker       | 32 文字以上の合言葉。`x-tasuki-token` で送る。Worker はこれが無いと起動しない                           |
-| `CLOUD_TASKS_SERVICE_ACCOUNT` | Gateway               | 設定すると、この service account の OIDC トークンをタスクに付ける（Worker 側の Cloud Run の認証を通す） |
-| `EXTERNAL_SCHEDULER`          | Gateway・1 プロセス版 | `true` でプロセスの中の cron を止める（定期実行を Cloud Scheduler から起こすとき）                      |
+| 環境変数                      | 使うもの              | 意味                                                                                                                                                        |
+| ----------------------------- | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `QUEUE`                       | Gateway・1 プロセス版 | `memory`（既定）か `cloud-tasks`。Gateway だけで動かすときは `cloud-tasks` にする                                                                           |
+| `CLOUD_TASKS_QUEUE`           | Gateway               | `projects/<project>/locations/<location>/queues/<queue>`                                                                                                    |
+| `WORKER_URL`                  | Gateway               | Worker の `https://.../jobs`                                                                                                                                |
+| `WORKER_TOKEN`                | Gateway・Worker       | 32 文字以上の合言葉。`x-tasuki-token` で送る。Worker はこれが無いと起動しない                                                                               |
+| `CLOUD_TASKS_SERVICE_ACCOUNT` | Gateway               | 設定すると、この service account の OIDC トークンをタスクに付ける（Worker 側の Cloud Run の認証を通す）                                                     |
+| `EXTERNAL_SCHEDULER`          | Gateway・1 プロセス版 | `true` でプロセスの中の cron を止める（定期実行を Cloud Scheduler から起こすとき）                                                                          |
+| `RUN_OTHER_VERSION`           | Worker・1 プロセス版  | `true` で、積んだあとに定義が変わっていても今の定義で動かす。Gateway と Worker を別々にデプロイすると、両方が新しくなるまで版が食い違い、既定では失敗になる |
 
 - Gateway は Cloud Tasks のアクセストークンをメタデータサーバーから取るので、GCP（Cloud Run など）の上で動かす
 - Worker はワークフローが失敗しても 200 を返す。失敗は実行の結果で、送り直すと副作用が重なるため。キューの最大試行回数はそれを踏まえて決める。Cloud Tasks は Worker の応答を dispatch deadline（既定 10 分）まで待つので、長い `wait` を使うならそれより長くする

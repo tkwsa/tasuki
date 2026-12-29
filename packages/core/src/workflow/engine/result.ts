@@ -5,9 +5,10 @@ export type RunMode = "live" | "test";
 export type RunSource = "slack" | "schedule" | "webhook" | "ui";
 /**
  * ステップの失敗ではない理由で失敗した実行の、その理由。
- * interrupted: 時間切れや再起動で途中で切れた / missing-definition: 定義が無いか読めない / cancelled: 人が止めた
+ * interrupted: 時間切れや再起動で途中で切れた / missing-definition: 定義が無いか読めない /
+ * version-mismatch: 積んだあとに定義が変わった / cancelled: 人が止めた
  */
-export type RunCause = "interrupted" | "missing-definition" | "cancelled";
+export type RunCause = "interrupted" | "missing-definition" | "version-mismatch" | "cancelled";
 /**
  * id・mode・source は結果に記録する（id が無ければ作る）。debug と simulate はテスト実行のときだけ効く。
  * simulate なら外部を一切呼ばない
@@ -57,6 +58,8 @@ export type StepResult = {
   pinned?: true;
   /** loop の、要素ごとのステップの結果 */
   iterations?: { index: number; item: JsonValue; steps: StepResult[] }[];
+  /** workflow の、呼んだ先の定義の版 */
+  workflowVersion?: string;
   /** workflow の、呼んだ先のステップの結果 */
   calls?: StepResult[];
 };
@@ -66,6 +69,8 @@ export type RunResult = {
   id: string;
   workflowId: string;
   workflowName: string;
+  /** 動かした定義の版（動かせなかったときは、積んだときの版）。この項目ができる前の履歴には無い */
+  workflowVersion?: string;
   mode: RunMode;
   /** 外部を呼ばない模擬の実行だった */
   simulated?: true;

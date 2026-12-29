@@ -110,11 +110,13 @@ describe("Slack の HTTP の受け口（Bolt なし）", () => {
       {
         id: await jobId("slack", "T1", "cmd"),
         workflowId: "cmd",
+        version: jobs[0]?.version,
         source: "slack",
         trigger: { user: "U1", channel: "C1", command: "/hello", text: "a b" },
         replyUrl: "https://hooks.slack.com/r",
       },
     ]);
+    assert.match(jobs[0]?.version ?? "", /^[0-9a-f]{40}$/);
     const missing = await post(body("/none"), { headers: form });
     assert.match(await missing.text(), /対応するワークフローが無い/);
   });

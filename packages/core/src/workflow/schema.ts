@@ -11,7 +11,8 @@ export { MAX_LIST_ITEMS, MAX_LOOP_ITEMS } from "./schema/workflow.ts";
 export type JsonValue = string | number | boolean | null | JsonValue[] | JsonObject;
 export type JsonObject = { [key: string]: JsonValue };
 
-export type Workflow = z.infer<typeof workflowSchema>;
+/** version は定義の版（version.ts）。YAML の項目ではなく、保存されている定義などを読んだときに付ける */
+export type Workflow = z.infer<typeof workflowSchema> & { version?: string };
 export type Trigger = Workflow["trigger"];
 export type Step = Workflow["steps"][number];
 export type StepType = Step["type"];

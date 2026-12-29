@@ -15,6 +15,7 @@ export function runResult(
     id: options.id ?? crypto.randomUUID(),
     workflowId: workflow.id,
     workflowName: workflow.name,
+    ...(workflow.version === undefined ? {} : { workflowVersion: workflow.version }),
     mode: options.mode,
     ...(options.mode === "test" && options.simulate ? { simulated: true as const } : {}),
     source: options.source,

@@ -40,14 +40,15 @@ This setup runs from the source in the tasuki repository (the CLI package has no
 
 Every receiver acknowledges only after the job is queued. Set `QUEUE=cloud-tasks` to use Cloud Tasks; the default `memory` runs jobs in the same process.
 
-| Variable                      | Used by              | Meaning                                                                                                     |
-| ----------------------------- | -------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `QUEUE`                       | Gateway, one-process | `memory` (default) or `cloud-tasks`. The Gateway on its own requires `cloud-tasks`                          |
-| `CLOUD_TASKS_QUEUE`           | Gateway              | `projects/<project>/locations/<location>/queues/<queue>`                                                    |
-| `WORKER_URL`                  | Gateway              | The Worker's `https://.../jobs`                                                                             |
-| `WORKER_TOKEN`                | Gateway, Worker      | A shared secret of 32 characters or more, sent as `x-tasuki-token`. The Worker refuses to start without it  |
-| `CLOUD_TASKS_SERVICE_ACCOUNT` | Gateway              | If set, tasks carry an OIDC token for this service account (to pass Cloud Run authentication on the Worker) |
-| `EXTERNAL_SCHEDULER`          | Gateway, one-process | `true` stops the in-process cron (when Cloud Scheduler starts the schedules instead)                        |
+| Variable                      | Used by              | Meaning                                                                                                                                                                                                               |
+| ----------------------------- | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `QUEUE`                       | Gateway, one-process | `memory` (default) or `cloud-tasks`. The Gateway on its own requires `cloud-tasks`                                                                                                                                    |
+| `CLOUD_TASKS_QUEUE`           | Gateway              | `projects/<project>/locations/<location>/queues/<queue>`                                                                                                                                                              |
+| `WORKER_URL`                  | Gateway              | The Worker's `https://.../jobs`                                                                                                                                                                                       |
+| `WORKER_TOKEN`                | Gateway, Worker      | A shared secret of 32 characters or more, sent as `x-tasuki-token`. The Worker refuses to start without it                                                                                                            |
+| `CLOUD_TASKS_SERVICE_ACCOUNT` | Gateway              | If set, tasks carry an OIDC token for this service account (to pass Cloud Run authentication on the Worker)                                                                                                           |
+| `EXTERNAL_SCHEDULER`          | Gateway, one-process | `true` stops the in-process cron (when Cloud Scheduler starts the schedules instead)                                                                                                                                  |
+| `RUN_OTHER_VERSION`           | Worker, one-process  | `true` runs the current definition even if it changed after the job was queued. When the Gateway and the Worker are deployed separately, their versions differ until both are updated, and by default those jobs fail |
 
 - The Gateway gets the Cloud Tasks access token from the metadata server, so it runs on GCP (Cloud Run and so on)
 - The Worker answers 200 even when the workflow fails, because a failure is a result, and resending would repeat its side effects. Set the queue's max attempts with that in mind. Cloud Tasks waits up to its dispatch deadline (10 minutes by default) for the Worker to answer, so a long `wait` needs a longer deadline

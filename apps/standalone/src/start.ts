@@ -32,7 +32,9 @@ export async function startStandalone(options: StandaloneOptions = {}): Promise<
     return gateway?.poster() ?? null;
   });
   const claim = claimOrRun(jobClaimsFromEnv(process.env));
-  const queue = queueFromEnv(process.env, createJobHandler({ store, run, history, fetch, claim }));
+  const runOtherVersion = booleanEnv("RUN_OTHER_VERSION");
+  const handle = createJobHandler({ store, run, history, fetch, claim, runOtherVersion });
+  const queue = queueFromEnv(process.env, handle);
   gateway = createGateway(store, queue, { PORT });
 
   // 画面は Slack の接続を待たずに起動する（Slack に出られなくても画面とテスト実行は使える）

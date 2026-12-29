@@ -1,4 +1,5 @@
 import type { WorkflowStep } from "cloudflare:workers";
+import { booleanEnv } from "@tasuki/core/env.ts";
 import { failedRun } from "@tasuki/core/jobs/failed-run.ts";
 import { createJobHandler } from "@tasuki/core/jobs/handle-job.ts";
 import type { Job } from "@tasuki/core/jobs/job.ts";
@@ -34,7 +35,13 @@ export async function runJob(
       const { run } = createWorkerRuntime(store, history, function slack() {
         return poster;
       });
-      const result = await createJobHandler({ store, run, history, fetch })(job);
+      const result = await createJobHandler({
+        store,
+        run,
+        history,
+        fetch,
+        runOtherVersion: booleanEnv("RUN_OTHER_VERSION"),
+      })(job);
       return result?.cause ?? result?.status ?? "skipped";
     });
   } catch (error) {

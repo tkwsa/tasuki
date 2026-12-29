@@ -79,3 +79,7 @@
   margin: 4px 0;
   color: var(--wanoiro-warning);
 }
+
+.other-version {
+  color: var(--wanoiro-warning);
+}

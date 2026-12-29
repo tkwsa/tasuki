@@ -12,6 +12,7 @@ export function failedRun(
     id: job.id,
     workflowId: job.workflowId,
     workflowName: workflowName ?? job.workflowId,
+    ...(job.version === undefined ? {} : { workflowVersion: job.version }),
     mode: "live",
     source: job.source,
     status: "failed",

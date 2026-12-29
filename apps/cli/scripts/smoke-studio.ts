@@ -51,8 +51,13 @@ export async function checkStudio(dir: string, port: number, runs: number): Prom
         assert.equal((await fetch(base + path)).status, 403, path);
         assert.equal((await fetch(base + path, { headers })).status, 200, path);
       }
-      const list = (await (await fetch(`${base}/api/runs`, { headers })).json()) as object[];
+      const list = (await (await fetch(`${base}/api/runs`, { headers })).json()) as {
+        workflowVersion?: string;
+      }[];
       assert.equal(list.length, runs);
+      for (const run of list) {
+        assert.match(run.workflowVersion ?? "", /^[0-9a-f]{40}$/);
+      }
     });
   } finally {
     certs.close();

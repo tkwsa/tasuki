@@ -3,6 +3,7 @@ import { jobId } from "@tasuki/core/jobs/job-id.ts";
 import { logEvent } from "@tasuki/core/log.ts";
 import type { JsonValue } from "@tasuki/core/workflow/schema.ts";
 import type { WorkflowStore } from "@tasuki/core/workflow/store.ts";
+import { queuedVersion } from "@tasuki/core/workflow/version.ts";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { github } from "./github.ts";
@@ -60,6 +61,7 @@ export function createWebhookApp(deps: Deps): Hono {
     const status = await deps.queue.enqueue({
       id: await jobId("webhook", provider.deliveryId(c.req.raw.headers), workflow.id),
       workflowId: workflow.id,
+      ...queuedVersion(workflow),
       trigger: input,
       source: "webhook",
     });

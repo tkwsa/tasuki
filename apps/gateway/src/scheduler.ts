@@ -38,6 +38,7 @@ export class Scheduler {
         async function () {
           const now = new Date();
           try {
+            // 登録したあとにファイルが直接書き換えられていても今の定義で動かすので、版は付けない
             await enqueueScheduled(queue, {
               id: await jobId("schedule", scheduledKey(trigger.cron, now), workflow.id),
               workflowId: workflow.id,

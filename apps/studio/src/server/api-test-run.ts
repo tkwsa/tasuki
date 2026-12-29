@@ -2,6 +2,7 @@ import type { RunEvent } from "@tasuki/core/workflow/engine.ts";
 import { parseWorkflow } from "@tasuki/core/workflow/schema.ts";
 import { isObject } from "@tasuki/core/workflow/template.ts";
 import { sampleInput } from "@tasuki/core/workflow/trigger-input.ts";
+import { withVersion } from "@tasuki/core/workflow/version.ts";
 import type { Context } from "hono";
 import { streamSSE } from "hono/streaming";
 import { debugOf, readJsonBody, sourceOf, type TestRunBody } from "./api-body.ts";
@@ -40,7 +41,8 @@ export function createTestRun(deps: UiRoutesDeps) {
     if ("errors" in resolved) {
       return c.json({ errors: resolved.errors }, resolved.status);
     }
-    const parsed = parseWorkflow(resolved.source);
+    const { source } = resolved;
+    const parsed = await withVersion(parseWorkflow(source), source);
     if (!parsed.ok) {
       return c.json({ errors: parsed.errors }, 422);
     }

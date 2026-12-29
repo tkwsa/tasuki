@@ -5,13 +5,15 @@ import type { EditMessages } from "./messages-edit.ts";
 import { en } from "./messages-en.ts";
 import { ja } from "./messages-ja.ts";
 import type { TestModeMessages } from "./messages-test-mode.ts";
+import type { VersionMessages } from "./messages-version.ts";
 
 export type { Locale };
 
 /** 画面の文言。エンジンが返すエラー文は含まない（日本語のまま出る） */
 export type Messages = EditMessages &
   DebugMessages &
-  TestModeMessages & {
+  TestModeMessages &
+  VersionMessages & {
     lang: Locale;
     dateLocale: string;
     slackStatus: (connected: boolean) => string;

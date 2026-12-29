@@ -65,10 +65,10 @@ export async function runCall(
       runtime.debug = debug;
     }
   }
+  const version = target.version === undefined ? {} : { workflowVersion: target.version };
   if (sequence.error !== undefined) {
     const result = fail(`${step.workflow} の ${sequence.error.stepId}: ${sequence.error.message}`);
-    result.calls = sequence.results;
-    return result;
+    return { ...result, ...version, calls: sequence.results };
   }
   outputs[step.id] = callOutputs;
   // 結果には、呼んだ先の各ステップの（伏せ字にした）出力をそのまま使い、同じ値を二重に持たない
@@ -81,6 +81,7 @@ export async function runCall(
   );
   return {
     ...succeededResult(step, input, {}, begin, runtime.redact),
+    ...version,
     output,
     calls: sequence.results,
   };

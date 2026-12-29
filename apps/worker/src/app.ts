@@ -12,11 +12,14 @@ import { Hono } from "hono";
  * id の無い Job に id を付ける。Cloud Scheduler は 1 回の予定ごとに同じヘッダーを付けて送り直すので、それで見分ける。
  * ほかから届いたものは見分けられないので、毎回別の Job として動かす
  */
-function withId(job: ReceivedJob, header: (name: string) => string | undefined): Job {
+async function withId(
+  job: ReceivedJob,
+  header: (name: string) => string | undefined,
+): Promise<Job> {
   const time = header("x-cloudscheduler-scheduletime");
   const event =
     time === undefined ? undefined : `${header("x-cloudscheduler-jobname") ?? ""} ${time}`;
-  return { ...job, id: job.id ?? jobId(job.source, event, job.workflowId) };
+  return { ...job, id: job.id ?? (await jobId(job.source, event, job.workflowId)) };
 }
 
 /**
@@ -41,7 +44,7 @@ export function createWorkerApp(handle: (job: Job) => Promise<unknown>, token: s
       return c.json({ error: "bad job" }, 400);
     }
     await handle(
-      withId(job, function header(name) {
+      await withId(job, function header(name) {
         return c.req.header(name);
       }),
     );

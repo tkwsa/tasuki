@@ -15,9 +15,9 @@ export async function enqueueAll(
 ): Promise<number> {
   const reply = replyUrl === undefined ? {} : { replyUrl };
   const results = await Promise.allSettled(
-    workflows.map(function (workflow) {
+    workflows.map(async function (workflow) {
       return queue.enqueue({
-        id: jobId("slack", eventKey, workflow.id),
+        id: await jobId("slack", eventKey, workflow.id),
         workflowId: workflow.id,
         trigger,
         source: "slack",

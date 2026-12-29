@@ -54,7 +54,7 @@ export function createWebhookApp(deps: Deps): Hono {
     }
     // 積めなければ投げて 500 を返す。同じ配信をもう一度送れば積み直せる
     const status = await deps.queue.enqueue({
-      id: jobId("webhook", provider.deliveryId(c.req.raw.headers), workflow.id),
+      id: await jobId("webhook", provider.deliveryId(c.req.raw.headers), workflow.id),
       workflowId: workflow.id,
       trigger: input,
       source: "webhook",

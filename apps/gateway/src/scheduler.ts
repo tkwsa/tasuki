@@ -37,14 +37,16 @@ export class Scheduler {
         { timezone: trigger.timezone, protect: true },
         async function () {
           const now = new Date();
-          await enqueueScheduled(queue, {
-            id: jobId("schedule", scheduledKey(trigger.cron, now), workflow.id),
-            workflowId: workflow.id,
-            trigger: scheduleInput(trigger, now),
-            source: "schedule",
-          }).catch(function report(error: unknown) {
+          try {
+            await enqueueScheduled(queue, {
+              id: await jobId("schedule", scheduledKey(trigger.cron, now), workflow.id),
+              workflowId: workflow.id,
+              trigger: scheduleInput(trigger, now),
+              source: "schedule",
+            });
+          } catch (error) {
             console.error(`[schedule] ${workflow.id} を積めなかった:`, error);
-          });
+          }
         },
       );
       this.#jobs.push({ workflowId: workflow.id, job });

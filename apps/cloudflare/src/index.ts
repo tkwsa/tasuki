@@ -29,7 +29,7 @@ export function createTasuki(sources: Record<string, string>) {
     async scheduled(event: { scheduledTime: number }, env: TasukiEnv): Promise<void> {
       await enqueueDue(
         workflowsQueue(env.JOBS),
-        dueJobs(await store.workflows(), event.scheduledTime),
+        await dueJobs(await store.workflows(), event.scheduledTime),
       );
     },
   };

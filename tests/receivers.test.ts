@@ -102,7 +102,7 @@ describe("Webhook（GitHub）", () => {
     assert.equal((await deliver("issues", { action: "opened", n: 1 })).status, 202);
     assert.deepEqual(queued, [
       {
-        id: jobId("webhook", "d1", "hook"),
+        id: await jobId("webhook", "d1", "hook"),
         workflowId: "hook",
         source: "webhook",
         trigger: {
@@ -252,7 +252,7 @@ steps:
     const args = { message: post, event: post, context: {}, body: { event_id: "Ev1" } };
     await listeners.message?.(args);
     await listeners.app_mention?.(args);
-    assert.deepEqual(ids, [jobId("slack", "Ev1", "msg"), jobId("slack", "Ev1", "ask")]);
+    assert.deepEqual(ids, [await jobId("slack", "Ev1", "msg"), await jobId("slack", "Ev1", "ask")]);
     down = true;
     await assert.rejects(async () => listeners.app_mention?.(args), /積めなかった/);
     await assert.rejects(onError(new Error("x")), /x/);

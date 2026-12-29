@@ -55,7 +55,9 @@ describe("Scheduler", () => {
     for (let minute = 0; minute < 2; minute += 1) {
       t.mock.timers.tick(60_000);
       // 前の回が終わらないと次は動かない（protect）
-      await new Promise((resolve) => setImmediate(resolve));
+      do {
+        await new Promise((resolve) => setImmediate(resolve));
+      } while (ids.length < (minute + 1) * 2);
     }
     for (const scheduler of schedulers) {
       scheduler.stop();

@@ -108,7 +108,7 @@ describe("Slack の HTTP の受け口（Bolt なし）", () => {
     assert.deepEqual([ok.status, await ok.text()], [200, ""]);
     assert.deepEqual(jobs, [
       {
-        id: jobId("slack", "T1", "cmd"),
+        id: await jobId("slack", "T1", "cmd"),
         workflowId: "cmd",
         source: "slack",
         trigger: { user: "U1", channel: "C1", command: "/hello", text: "a b" },
@@ -206,27 +206,27 @@ describe("Slack の HTTP の受け口（Bolt なし）", () => {
 });
 
 describe("Cloudflare の定期実行", () => {
-  it("時刻が来たものだけを、タイムゾーンどおりに動かす", () => {
+  it("時刻が来たものだけを、タイムゾーンどおりに動かす", async () => {
     const daily = loadWorkflow(
       yaml("daily", '{ type: schedule, cron: "0 9 * * 1-5", timezone: Asia/Tokyo, channel: C1 }'),
     );
-    const due = (at: string) =>
-      dueJobs([daily], Date.parse(at)).map(({ id, trigger }) => ({ id, trigger }));
+    const due = async (at: string) =>
+      (await dueJobs([daily], Date.parse(at))).map(({ id, trigger }) => ({ id, trigger }));
     // 月曜の 9:00（日本時間）。起動が数秒ずれても同じ分として扱う
-    assert.deepEqual(due("2026-12-28T00:00:07Z"), [
+    assert.deepEqual(await due("2026-12-28T00:00:07Z"), [
       {
-        id: jobId("schedule", "2026-12-28T00:00:00.000Z", "daily"),
+        id: await jobId("schedule", "2026-12-28T00:00:00.000Z", "daily"),
         trigger: { channel: "C1", firedAt: "2026-12-28T00:00:00.000Z" },
       },
     ]);
-    assert.deepEqual(due("2026-12-28T00:01:00Z"), []);
-    assert.deepEqual(due("2026-12-27T00:00:00Z"), []);
+    assert.deepEqual(await due("2026-12-28T00:01:00Z"), []);
+    assert.deepEqual(await due("2026-12-27T00:00:00Z"), []);
   });
 
   it("同じ分が 2 回届いても 1 回だけ積み、積めなければやり直す", async () => {
     const { jobs, binding } = fakeJobs(1);
     const every = loadWorkflow(yaml("every", '{ type: schedule, cron: "* * * * *", channel: C1 }'));
-    const due = dueJobs([every], Date.parse("2026-12-28T00:00:07Z"));
+    const due = await dueJobs([every], Date.parse("2026-12-28T00:00:07Z"));
     await enqueueDue(workflowsQueue(binding), due);
     await enqueueDue(workflowsQueue(binding), due);
     assert.equal(jobs.length, 1);

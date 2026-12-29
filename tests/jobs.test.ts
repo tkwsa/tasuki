@@ -38,16 +38,16 @@ describe("Job", () => {
     assert.equal(parseJob({ ...job, id: "../x" }), null);
   });
 
-  it("id は、同じイベントなら同じ、ワークフローか受け口が違えば別、識別子が無ければ毎回別", () => {
-    const id = jobId("slack", "Ev1", "wf");
+  it("id は、同じイベントなら同じ、ワークフローか受け口が違えば別、識別子が無ければ毎回別", async () => {
+    const id = await jobId("slack", "Ev1", "wf");
     assert.match(id, /^[0-9a-f]{32}-wf$/);
-    assert.equal(jobId("slack", "Ev1", "wf"), id);
-    assert.notEqual(jobId("slack", "Ev2", "wf"), id);
-    assert.notEqual(jobId("webhook", "Ev1", "wf"), id);
-    assert.notEqual(jobId("slack", "Ev1", "wf2"), id);
-    assert.notEqual(jobId("slack", undefined, "wf"), jobId("slack", undefined, "wf"));
-    assert.notEqual(jobId("slack", "", "wf"), jobId("slack", "", "wf"));
-    assert.equal(jobId("slack", "Ev1", "w".repeat(200)).length, 100);
+    assert.equal(await jobId("slack", "Ev1", "wf"), id);
+    assert.notEqual(await jobId("slack", "Ev2", "wf"), id);
+    assert.notEqual(await jobId("webhook", "Ev1", "wf"), id);
+    assert.notEqual(await jobId("slack", "Ev1", "wf2"), id);
+    assert.notEqual(await jobId("slack", undefined, "wf"), await jobId("slack", undefined, "wf"));
+    assert.notEqual(await jobId("slack", "", "wf"), await jobId("slack", "", "wf"));
+    assert.equal((await jobId("slack", "Ev1", "w".repeat(200))).length, 100);
   });
 
   it("memoryQueue は積んだらすぐ返し、動かすのはそのあと", async () => {

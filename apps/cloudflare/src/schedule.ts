@@ -8,26 +8,24 @@ import { Cron } from "croner";
 const MINUTE_MS = 60_000;
 
 /** 毎分の Cron Trigger から呼び、その分に動かす定期実行を返す。同じ分が 2 回届いても、同じ id の Job になる */
-export function dueJobs(workflows: Workflow[], scheduledTime: number): Job[] {
-  const minute = Math.floor(scheduledTime / MINUTE_MS);
-  const at = new Date(minute * MINUTE_MS);
-  return workflows.flatMap(function ({ id, trigger }): Job[] {
+export async function dueJobs(workflows: Workflow[], scheduledTime: number): Promise<Job[]> {
+  const at = new Date(Math.floor(scheduledTime / MINUTE_MS) * MINUTE_MS);
+  const jobs: Job[] = [];
+  for (const { id, trigger } of workflows) {
     if (trigger.type !== "schedule") {
-      return [];
+      continue;
     }
     const cron = new Cron(trigger.cron, { timezone: trigger.timezone, paused: true });
-    if (!cron.match(at)) {
-      return [];
-    }
-    return [
-      {
-        id: jobId("schedule", at.toISOString(), id),
+    if (cron.match(at)) {
+      jobs.push({
+        id: await jobId("schedule", at.toISOString(), id),
         workflowId: id,
         trigger: scheduleInput(trigger, at),
         source: "schedule",
-      },
-    ];
-  });
+      });
+    }
+  }
+  return jobs;
 }
 
 /** 画面に出す、定期実行の次の時刻 */

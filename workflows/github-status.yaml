@@ -8,9 +8,13 @@ steps:
   - id: fetch
     type: http
     url: https://www.githubstatus.com/api/v2/status.json
+  - id: updated
+    type: datetime
+    value: "{{ steps.fetch.body.page.updated_at }}"
+    timezone: Asia/Tokyo
   - id: compose
     type: template
-    text: "GitHub: {{ steps.fetch.body.status.description }}（{{ steps.fetch.body.page.updated_at }} 時点）"
+    text: "GitHub: {{ steps.fetch.body.status.description }}（{{ steps.updated.datetime }} 時点）"
   - id: post
     type: slack.post
     text: "{{ steps.compose.text }}"

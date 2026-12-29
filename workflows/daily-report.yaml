@@ -7,9 +7,13 @@ trigger:
   timezone: Asia/Tokyo
   channel: C0123456789
 steps:
+  - id: today
+    type: datetime
+    value: "{{ trigger.firedAt }}"
+    timezone: Asia/Tokyo
   - id: compose
     type: template
-    text: "おはよう。{{ trigger.firedAt }} のレポート"
+    text: "おはよう。{{ steps.today.date }} のレポート"
   - id: post
     type: slack.post
     text: "{{ steps.compose.text }}"

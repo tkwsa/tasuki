@@ -54,6 +54,7 @@ Cloudflare の「Workers & Pages」→「Create application」→「GitHub」で
    | `SLACK_BOT_TOKEN`      | 「OAuth & Permissions」の Bot User OAuth Token（`xoxb-`） |
    | `ANTHROPIC_API_KEY`    | `llm` ステップを使うときだけ                              |
    | `WF_*`                 | ワークフローから引くものがあるときだけ                    |
+   | `WEBHOOK_SECRET_*`     | Webhook で受けるワークフローがあるときだけ                |
 
 4. Slack App の「Event Subscriptions」で、Request URL が Verified になっているかを見る。なっていなければ「Retry」を押す
 5. 使うチャンネルに App を招待し、ワークフローを動かしてみる

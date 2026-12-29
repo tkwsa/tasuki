@@ -10,6 +10,7 @@ export function RunView({ t, run }: { t: Messages; run: RunResult }) {
       <p className="run-meta">
         <span className={run.status}>{run.status}</span>
         <span className="badge">{t.runMode(run.mode)}</span>
+        {run.simulated ? <span className="badge">{t.simulatedMark}</span> : null}
         <span className="badge">{run.source}</span>
         <span className="muted">{formatTime(t, run.startedAt)}</span>
         {run.cause === undefined ? null : <span className="badge">{t.runCause[run.cause]}</span>}
@@ -69,6 +70,7 @@ export function RunList({ t, runs, selected, onSelect }: RunListProps) {
               <span>{run.workflowName}</span>
               <span className="muted">
                 {run.mode} / {run.source}
+                {run.simulated ? ` / ${t.simulatedMark}` : null}
                 {run.cause === undefined ? null : ` / ${t.runCause[run.cause]}`}
               </span>
             </button>

@@ -90,6 +90,20 @@ describe("デモ", () => {
     assert.ok(run.steps.some((step) => step.skip?.kind === "condition-false"));
   });
 
+  it("同梱のどのワークフローを動かしても、本物の fetch を呼ばない", async (t) => {
+    const real = t.mock.method(globalThis, "fetch", async () => {
+      throw new Error("外に出た");
+    });
+    for (const [id, source] of Object.entries(sources)) {
+      for (const simulate of [false, true]) {
+        const body = { id, source, payload: null, simulate };
+        assert.equal((await app.request("/api/test", json("POST", body))).status, 200);
+      }
+    }
+    assert.equal(real.mock.callCount(), 0);
+    assert.equal((await (await app.request("/api/state")).json()).externalCalls, false);
+  });
+
   it("workflow ステップで同梱の別のワークフローを呼び、呼んだ先の結果も返る", async () => {
     const response = await app.request(
       "/api/test",

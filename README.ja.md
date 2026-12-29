@@ -192,6 +192,20 @@ onError:
 - bot の投稿（監視ツールのアラートなど）では、既定では起動しない。`message` / `mention` トリガーに `bots: true` を書くと起動し、`trigger.bot` に投稿元の bot id が入る。tasuki 自身の投稿では、無限ループを防ぐため `bots` に関わらず起動しない。ただし `bots: true` のワークフローが Webhook や別の bot を経由して同じチャンネルに投稿すると、自分の投稿としては捨てられずにループしうる。そのため bot の投稿での起動は、ワークフローとチャンネルの組ごとに 1 分 5 回までにしている（超えた分は起動せずログに残す）
 - bot の投稿では、`message` の pattern を本文に添付（attachments）の pretext / title / text（無ければ fallback）をつなげた文に当てる。アラートは本文が空で添付にだけ中身があることが多いため。`trigger.text` もこの文になる。人の投稿と `mention` は今までどおり本文だけ
 
+### HTTP の宛先を絞る
+
+`http` ステップは、既定ではどこへでも送れる。URL に Slack の入力などを埋め込むワークフローがあるなら、`HTTP_ALLOWED_HOSTS` で送ってよい宛先を決める。決めた宛先以外は、テスト実行でも本番でも失敗にする。
+
+```bash
+HTTP_ALLOWED_HOSTS="api.github.com, *.example.com, http://internal.example:8080"
+```
+
+- 書かなければ https で、ポートは既定のもの。http や別のポートは、上のように書く。`*.example.com` は下のサブドメインだけで、`example.com` は含まない
+- リダイレクトも 1 回ずつ宛先を確かめ、5 回まで追う
+- 見るのは URL の名前だけで、名前が指す IP アドレスは確かめない。許可した名前の DNS を他人が変えられるなら、ネットワークの側でも塞ぐ
+- 応答は、宛先を絞らなくても 10 MB を超えたら失敗にする。`HTTP_MAX_RESPONSE_BYTES` で変えられる
+- `llm` と `slack.post` には効かない
+
 ### Webhook（GitHub）で受ける
 
 `webhook` トリガーのワークフローは、外のサービスからの配信で動く。今は GitHub だけ。
@@ -201,16 +215,16 @@ trigger:
   type: webhook
   provider: github
   events: [push, issues.opened] # 省略すると全部のイベントで動く
-  secretEnv: WF_GITHUB_SECRET # Webhook の secret を入れた環境変数
+  secretEnv: WEBHOOK_SECRET_GITHUB # Webhook の secret を入れた環境変数
 ```
 
 1. `WEBHOOK_PORT`（と `WEBHOOK_HOST`、既定は 127.0.0.1）を設定すると受け口が開く。配信先は `/webhooks/<ワークフローの id>`
-2. GitHub のリポジトリの設定で、その URL・content type `application/json`・`WF_GITHUB_SECRET` と同じ secret で Webhook を足す
+2. GitHub のリポジトリの設定で、その URL・content type `application/json`・`WEBHOOK_SECRET_GITHUB` と同じ secret で Webhook を足す
 
 - `X-Hub-Signature-256` が合わない配信は 401 で断る。secret の環境変数が無いワークフローは動かさない（503）
 - `ping` と `events` に無いイベントは、何も動かさずに 202 を返す。`events` にはイベント名（`issues`）か、イベントと action（`issues.opened`）を書く
 - 512 KB を超える本文は断る（payload を Job に載せて積むので、Cloud Tasks のタスクの上限 1 MB に収める）。`WEBHOOK_PORT` は画面の `PORT` とも `SLACK_PORT` とも別にする
-- secret は `WF_` の環境変数に置くので、どのワークフローのテンプレートからも `{{ env.WF_... }}` で読める。ワークフローを書くのは信頼できる人だけにする
+- secret は `WEBHOOK_SECRET_` で始まる環境変数に置く。署名を確かめるためだけに使い、テンプレートからは引けない。以前からの `WF_` で始まる名前も使えるが、どのワークフローのテンプレートからも `{{ env.WF_... }}` で読めるので、`WEBHOOK_SECRET_` に移すほうがいい
 - 同じ配信（`X-GitHub-Delivery`）は 1 回しか動かさない。GitHub の「Redeliver」は同じ id で届くので、積めなかった配信は動かし直せるが、一度動いた配信はもう一度は動かない（失敗していても）。もう一度動かすには、新しいイベントを起こす。動いた配信を覚えている長さは動かし方で変わる（[自分のサーバー](docs/self-hosting.ja.md)・[Cloudflare](docs/cloudflare.ja.md)）
 
 ## ログ
@@ -232,7 +246,7 @@ trigger:
 - 本番の実行の失敗は error で出る（テスト実行の失敗は info）。始まりだけがあって終わりが無い `runId` は、途中で切れている
 - 既定は読みやすい文で、`LOG_FORMAT=json` なら 1 行の JSON にする（Cloud Logging などで項目ごとに絞れる）。Cloudflare では既定が JSON
 - トリガーの入力とステップの入出力の項目は無い。ただし、エラーの文（500 文字まで）に入った値は出る。`fail` の `message` に `{{ trigger.text }}` を書けば、投稿の本文がログに出る
-- `WF_` の環境変数と Slack・Anthropic などのトークンは、エラーの文に入っていても `***` にする。Bolt などのライブラリが直接出すログは対象外
+- `WF_` と `WEBHOOK_SECRET_` の環境変数、Slack・Anthropic などのトークンは、エラーの文に入っていても `***` にする。Bolt などのライブラリが直接出すログは対象外
 
 ## 画面
 
@@ -245,7 +259,9 @@ trigger:
 - 見せ方: バーで「グラフ」（グラフとフォーム）・「分割」（全部）・「YAML」（エディタだけ）を切り替える
 - スマホのような狭い画面では、一覧と中身を並べずに切り替え、「グラフ」か「YAML」のどちらかを出す。ステップの設定は、ノードを押したときだけグラフの下に出る
 - 下: テスト用のトリガー入力、テスト結果、そのワークフローの直近の実行
-- テスト実行: 保存前の定義（`UI_READ_ONLY=true` のときは保存されている定義）と、任意のトリガー入力（JSON）で動かす。`slack.post` は投稿せずに投稿内容だけを表示する。`wait` は待たない。`http` は GET だけ実際に送り、POST などは送らずに `{ status: null, ok: true, body: null, dryRun: true }` を返す（書き込みや通知を試しに動かさないため。テスト実行でも送りたいステップには `sendInTest: true` を書く。送らなかった http の出力は中身が空なので、それを `if` / `filter` / `loop` やほかの URL で読む後ろのステップは、本番と違う結果になりうる。GET でも書き込みや通知になる API はあるので、そういう URL はテスト実行で試さない）。`llm` は実際にリクエストする（課金される）
+- テスト実行: 保存前の定義（`UI_READ_ONLY=true` のときは保存されている定義）と、任意のトリガー入力（JSON）で動かす。`slack.post` は投稿せずに投稿内容だけを表示し、`wait` は待たない。`http` と `llm` をどうするかは、バーで選ぶ（選んだほうをブラウザに覚える）
+  - **外部を呼ばない**（既定）: `http` は送らずに `{ status: null, ok: true, body: null, dryRun: true }` を、`llm` は呼ばずに決まった文を返す。料金はかからない。中身が空なので、それを `if` / `filter` / `loop` やほかの URL で読む後ろのステップは、本番と違う結果になりうる。中身が要るステップは出力を固定する
+  - **実際に呼ぶ**: `http` は GET だけ実際に送る。POST などは送らない（書き込みや通知を試しに動かさないため。テスト実行でも送りたいステップには `sendInTest: true` を書く）。GET でも書き込みや通知になる API はあるので、そういう URL は試さない。`llm` は実際にリクエストする。料金がかかるときは、ボタンの横にそのことを出す
 - 実行結果: ステップごとの状態・時間・入出力。`loop` は要素ごとの結果も見られる
 - テストとデバッグ: グラフでステップを選ぶと、右端のフォームに「このステップだけ試す」（前のステップは最後の実行の出力を使い、そのステップまで動かす）と「ここまで実行」がある。「固定した出力」に JSON を書くか「最後の実行の出力を固定」を押すと、テスト実行でそのステップは動かさずにその値を出力にする（外部 API の結果を手で書けばモックになる。LLM の結果を固定して後ろのステップだけ直せる）。固定した出力はブラウザにだけ保存し、本番の実行では使わない
 - 実行の途中経過: テスト実行のあいだは、ステップの状態（まだ・実行中・待機中・成功・失敗・飛ばした）をグラフに流し、動いているステップを光らせる。`llm` の返答は少しずつ表示し、経過時間と（終わったら）トークン数も出す。画面を閉じるか別の画面へ移ると、テスト実行はそこで止まる（履歴には失敗として残り、`onError` は動かない）

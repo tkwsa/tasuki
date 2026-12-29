@@ -1,11 +1,12 @@
 import type { Server } from "node:http";
 import { serve } from "@hono/node-server";
-import { assertDistinctPorts, booleanEnv, portEnv, workflowEnv } from "@tasuki/core/env.ts";
+import { assertDistinctPorts, booleanEnv, portEnv } from "@tasuki/core/env.ts";
 import type { JobQueue } from "@tasuki/core/jobs/job.ts";
 import { loggedQueue } from "@tasuki/core/jobs/logged-queue.ts";
 import { logEvent } from "@tasuki/core/log.ts";
 import type { SlackPoster } from "@tasuki/core/workflow/engine.ts";
 import type { WorkflowStore } from "@tasuki/core/workflow/store.ts";
+import { webhookEnv } from "@tasuki/core/workflow-env.ts";
 import { type ScheduledJob, Scheduler, scheduleFromStore } from "./scheduler.ts";
 import { createBoltApp } from "./slack/bolt.ts";
 import { slackConfigFromEnv } from "./slack/config.ts";
@@ -50,7 +51,7 @@ export function createGateway(
     }
     if (webhookPort !== undefined) {
       const hostname = process.env.WEBHOOK_HOST ?? "127.0.0.1";
-      const app = createWebhookApp({ store, queue, env: workflowEnv(process.env) });
+      const app = createWebhookApp({ store, queue, env: webhookEnv(process.env) });
       webhookServer = serve({ fetch: app.fetch, port: webhookPort, hostname }) as Server;
       console.info(`[webhook] http://${hostname}:${webhookPort}/webhooks/<workflow-id> で受ける`);
     }

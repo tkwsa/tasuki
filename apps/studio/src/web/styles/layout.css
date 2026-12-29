@@ -39,6 +39,7 @@
 
 .workspace-actions {
   display: flex;
+  align-items: center;
   gap: 8px;
   margin-left: auto;
 }
@@ -58,4 +59,9 @@
 .chip.error {
   border-color: var(--wanoiro-error);
   color: var(--error-text);
+}
+
+.chip.warn {
+  border-color: var(--wanoiro-warning);
+  color: var(--wanoiro-warning);
 }

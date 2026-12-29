@@ -17,6 +17,8 @@ export type StudioState = {
   locale: Locale;
   /** テスト実行で何が実際に起きるかの説明。null なら画面の既定の文言 */
   testRunNote: string | null;
+  /** true なら、テスト実行で外部を呼ぶかどうかを画面で選ばせる */
+  externalCalls: boolean;
   jobs: { workflowId: string; nextRun: string | null }[];
 };
 
@@ -41,6 +43,7 @@ export function createStudioApi(deps: UiRoutesDeps): Hono {
       canTest: deps.run !== null,
       locale: deps.locale ?? "ja",
       testRunNote: deps.testRunNote ?? null,
+      externalCalls: deps.externalCalls ?? true,
       jobs: deps.jobs().map(function (job) {
         return { workflowId: job.workflowId, nextRun: job.nextRun?.toISOString() ?? null };
       }),

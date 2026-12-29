@@ -54,6 +54,7 @@ When the deploy finishes, note the Worker's URL (`https://<Worker name>.<subdoma
    | `SLACK_BOT_TOKEN`      | The Bot User OAuth Token (`xoxb-`) under "OAuth & Permissions" |
    | `ANTHROPIC_API_KEY`    | Only if you use `llm` steps                                    |
    | `WF_*`                 | Only if your workflows read them                               |
+   | `WEBHOOK_SECRET_*`     | Only if a workflow receives webhooks                           |
 
 4. Under "Event Subscriptions" in the Slack app, check that the Request URL is Verified. If it isn't, press "Retry"
 5. Invite the app to the channels you use and try a workflow

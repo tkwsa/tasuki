@@ -27,6 +27,14 @@ export async function runLlm(
     request.effort = step.effort;
   }
   const input: JsonObject = { ...request };
+  if (deps.simulate) {
+    const usage = { inputTokens: 0, outputTokens: 0 };
+    const text = `[simulated] ${step.model}`;
+    return {
+      input,
+      output: { text, model: step.model, stopReason: "end_turn", usage, dryRun: true },
+    };
+  }
   if (deps.llm === undefined) {
     throw new StepError("LLM が未設定", input);
   }

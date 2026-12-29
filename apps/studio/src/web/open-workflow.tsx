@@ -11,6 +11,7 @@ type Props = {
   route: OpenRoute;
   readOnly: boolean;
   canTest: boolean;
+  externalCalls: boolean;
   testRunNote: string;
   onOpened: (id: string | null) => void;
   onSaved: (id: string) => void;

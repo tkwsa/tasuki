@@ -1,6 +1,7 @@
-import type { RefObject } from "react";
+import type { ReactNode, RefObject } from "react";
 import type { EditorCommands } from "./editor-actions.ts";
 import type { Messages } from "./messages.ts";
+import { UndoButtons } from "./undo-buttons.tsx";
 import type { ViewMode } from "./use-view-mode.ts";
 
 type Props = {
@@ -12,6 +13,8 @@ type Props = {
   busy: boolean;
   readOnly: boolean;
   canTest: boolean;
+  /** テスト実行のしかたの切り替え */
+  testMode: ReactNode;
   isNew: boolean;
   mode: ViewMode;
   modes: ViewMode[];
@@ -53,30 +56,7 @@ export function WorkspaceBar(props: Props) {
             );
           })}
         </fieldset>
-        {props.readOnly ? null : (
-          <>
-            <button
-              type="button"
-              title={t.undo}
-              aria-label={t.undo}
-              onClick={function undo() {
-                props.commands.current?.undo();
-              }}
-            >
-              ↶
-            </button>
-            <button
-              type="button"
-              title={t.redo}
-              aria-label={t.redo}
-              onClick={function redo() {
-                props.commands.current?.redo();
-              }}
-            >
-              ↷
-            </button>
-          </>
-        )}
+        {props.readOnly ? null : <UndoButtons t={t} commands={props.commands} />}
         {props.readOnly ? null : (
           <button
             type="button"
@@ -88,6 +68,7 @@ export function WorkspaceBar(props: Props) {
             {props.isNew ? t.create : t.save}
           </button>
         )}
+        {props.canTest ? props.testMode : null}
         {props.canTest ? (
           <button
             type="button"

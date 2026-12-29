@@ -5,6 +5,7 @@ import { Home } from "./home.tsx";
 import { MESSAGES } from "./messages.ts";
 import { OpenWorkflow } from "./open-workflow.tsx";
 import { navigate, useRoute } from "./route.ts";
+import { useDocumentLanguage } from "./use-document-language.ts";
 import { useNarrow } from "./use-narrow.ts";
 import { WorkflowList } from "./workflow-list.tsx";
 
@@ -38,15 +39,7 @@ export function App({ api, banner }: Props) {
     },
     [refresh],
   );
-  const locale = state?.locale;
-  useEffect(
-    function setDocumentLanguage() {
-      if (locale !== undefined) {
-        document.documentElement.lang = locale;
-      }
-    },
-    [locale],
-  );
+  useDocumentLanguage(state?.locale);
 
   if (state === null) {
     return null;
@@ -109,6 +102,7 @@ export function App({ api, banner }: Props) {
               route={route}
               readOnly={state.readOnly}
               canTest={state.canTest}
+              externalCalls={state.externalCalls}
               testRunNote={note}
               onOpened={setActive}
               onSaved={function saved(id) {

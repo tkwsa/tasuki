@@ -1,6 +1,7 @@
 import type { Messages } from "./messages.ts";
 import { DEBUG_MESSAGES } from "./messages-debug.ts";
 import { EDIT_MESSAGES } from "./messages-edit.ts";
+import { TEST_MODE_MESSAGES } from "./messages-test-mode.ts";
 
 /** 新規作成画面に最初から入れておく定義 */
 const NEW_WORKFLOW_SOURCE = `id: my-workflow
@@ -19,6 +20,7 @@ steps:
 export const en: Messages = {
   ...EDIT_MESSAGES.en,
   ...DEBUG_MESSAGES.en,
+  ...TEST_MODE_MESSAGES.en,
   lang: "en",
   dateLocale: "en-US",
   slackStatus(connected) {
@@ -83,13 +85,9 @@ export const en: Messages = {
   newWorkflow: "New workflow",
   readOnlyNote:
     "This UI is read-only. Change definitions in the repository (by pull request). Test runs can change only the trigger input.",
-  testRunNoteReadOnly:
-    "Test runs use the saved definition. slack.post shows the message instead of posting it, and wait doesn't wait. http sends only GET requests unless a step sets sendInTest: true; steps that read an unsent request get an empty result, so they may behave differently than in a live run. llm makes real requests.",
   recentRuns: "Recent runs",
   definition: "Definition (YAML)",
   testInput: "Trigger input for test runs (JSON)",
-  testRunNote:
-    "Test runs use the unsaved definition. slack.post shows the message instead of posting it, and wait doesn't wait. http sends only GET requests unless a step sets sendInTest: true; steps that read an unsent request get an empty result, so they may behave differently than in a live run. llm makes real requests.",
   create: "Create",
   save: "Save",
   testRun: "Test run",

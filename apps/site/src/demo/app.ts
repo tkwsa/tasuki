@@ -47,6 +47,7 @@ export async function createDemoApp(
       return false;
     },
     locale: "en",
+    externalCalls: false,
     testRunNote:
       "Test runs use the unsaved definition. In this demo nothing leaves your browser: slack.post, wait, http and llm all return simulated results, and http requests other than GET are skipped as in a real test run.",
   });

@@ -16,6 +16,7 @@ export function runResult(
     workflowId: workflow.id,
     workflowName: workflow.name,
     mode: options.mode,
+    ...(options.mode === "test" && options.simulate ? { simulated: true as const } : {}),
     source: options.source,
     status: error === undefined ? "succeeded" : "failed",
     ...(error !== undefined && cancelled ? { cause: "cancelled" as const } : {}),

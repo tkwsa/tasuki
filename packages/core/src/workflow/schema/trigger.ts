@@ -25,8 +25,13 @@ export const triggerSchema = z.discriminatedUnion("type", [
     events: z
       .array(z.string().regex(/^[a-z_]+(\.[a-z_]+)?$/, "push や issues.opened の形にする"))
       .optional(),
-    /** 署名の鍵を入れた環境変数の名前（WF_ で始まる） */
-    secretEnv: z.string().regex(/^WF_[A-Z0-9_]+$/, "WF_ で始まる環境変数の名前にする"),
+    /** 署名の鍵を入れた環境変数の名前（WEBHOOK_SECRET_ ならテンプレートから引けない。以前からの WF_ も使える） */
+    secretEnv: z
+      .string()
+      .regex(
+        /^(WEBHOOK_SECRET|WF)_[A-Z0-9_]+$/,
+        "WEBHOOK_SECRET_ か WF_ で始まる環境変数の名前にする",
+      ),
   }),
   z
     .object({

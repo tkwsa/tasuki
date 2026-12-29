@@ -20,6 +20,8 @@ export type UiRoutesDeps = {
   locale?: Locale;
   /** 編集画面に出す、テスト実行で何が実際に起きるかの説明。省略時はサーバーでの動き */
   testRunNote?: string;
+  /** テスト実行が外部（http・llm）を実際に呼びうるか。省略時は true。デモのように作り物だけなら false */
+  externalCalls?: boolean;
   /**
    * 読み取り専用にする。定義の作成・保存を受け付けず、テスト実行は保存されている定義で動かす
    * （送られた定義で動かすと、画面から任意の定義を実行できてしまうため）

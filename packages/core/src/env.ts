@@ -31,18 +31,6 @@ export function booleanEnv(name: string): boolean {
   throw new Error(`${name} は true か false にする（${raw}）`);
 }
 
-// ワークフローから引ける環境変数。Slack のトークンなどを引けないよう、接頭辞で絞る
-const WORKFLOW_ENV_PREFIX = "WF_";
-
-/** ワークフローのテンプレートから `{{ env.NAME }}` で引ける環境変数 */
-export function workflowEnv(env: NodeJS.ProcessEnv): Record<string, string> {
-  return Object.fromEntries(
-    Object.entries(env).flatMap(function ([key, value]) {
-      return key.startsWith(WORKFLOW_ENV_PREFIX) && value !== undefined ? [[key, value]] : [];
-    }),
-  );
-}
-
 /** ポート番号の環境変数。未設定なら fallback、ポート番号でなければ起動を止める */
 export function portEnv(name: string, fallback: number): number;
 export function portEnv(name: string): number | undefined;

@@ -8,8 +8,17 @@ export type RunSource = "slack" | "schedule" | "webhook" | "ui";
  * interrupted: 時間切れや再起動で途中で切れた / missing-definition: 定義が無いか読めない / cancelled: 人が止めた
  */
 export type RunCause = "interrupted" | "missing-definition" | "cancelled";
-/** id・mode・source は結果に記録する（id が無ければ作る）。debug はテスト実行のときだけ効く */
-export type RunOptions = { id?: string; mode: RunMode; source: RunSource; debug?: RunDebug };
+/**
+ * id・mode・source は結果に記録する（id が無ければ作る）。debug と simulate はテスト実行のときだけ効く。
+ * simulate なら外部を一切呼ばない
+ */
+export type RunOptions = {
+  id?: string;
+  mode: RunMode;
+  source: RunSource;
+  debug?: RunDebug;
+  simulate?: boolean;
+};
 export type StepStatus = "succeeded" | "failed" | "skipped";
 
 /** skipped になった理由。画面はこれを各言語の文に直す */
@@ -58,6 +67,8 @@ export type RunResult = {
   workflowId: string;
   workflowName: string;
   mode: RunMode;
+  /** 外部を呼ばない模擬の実行だった */
+  simulated?: true;
   source: RunSource;
   status: "succeeded" | "failed";
   /** ステップの失敗や成功では無い（この項目ができる前の履歴にも無い） */

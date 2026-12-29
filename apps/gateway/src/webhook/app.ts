@@ -16,7 +16,7 @@ const MAX_BODY_BYTES = 512 * 1024;
 type Deps = {
   store: Pick<WorkflowStore, "workflow">;
   queue: JobQueue;
-  /** 署名の鍵を引く環境変数（WF_ で始まるもの） */
+  /** 署名の鍵を引く環境変数（WEBHOOK_SECRET_ か WF_ で始まるもの） */
   env: Record<string, string>;
 };
 

@@ -1,6 +1,7 @@
 import type { Messages } from "./messages.ts";
 import { DEBUG_MESSAGES } from "./messages-debug.ts";
 import { EDIT_MESSAGES } from "./messages-edit.ts";
+import { TEST_MODE_MESSAGES } from "./messages-test-mode.ts";
 
 /** 新規作成画面に最初から入れておく定義 */
 const NEW_WORKFLOW_SOURCE = `id: my-workflow
@@ -19,6 +20,7 @@ steps:
 export const ja: Messages = {
   ...EDIT_MESSAGES.ja,
   ...DEBUG_MESSAGES.ja,
+  ...TEST_MODE_MESSAGES.ja,
   lang: "ja",
   dateLocale: "ja-JP",
   slackStatus(connected) {
@@ -83,13 +85,9 @@ export const ja: Messages = {
   newWorkflow: "新しいワークフロー",
   readOnlyNote:
     "読み取り専用の画面。定義の変更はリポジトリ（PR）で行う。テスト実行で変えられるのはトリガー入力だけ。",
-  testRunNoteReadOnly:
-    "テスト実行は保存されている定義で動かす。slack.post は投稿せず、投稿内容だけを表示する。wait は待たない。http は GET だけ送り、ほかは送らない（sendInTest: true のステップは送る）。送らなかった http の出力は中身が空なので、それを読む後ろのステップは本番と違う結果になりうる。llm は実際にリクエストする。",
   recentRuns: "直近の実行",
   definition: "定義（YAML）",
   testInput: "テスト用のトリガー入力（JSON）",
-  testRunNote:
-    "テスト実行は保存前の定義で動かす。slack.post は投稿せず、投稿内容だけを表示する。wait は待たない。http は GET だけ送り、ほかは送らない（sendInTest: true のステップは送る）。送らなかった http の出力は中身が空なので、それを読む後ろのステップは本番と違う結果になりうる。llm は実際にリクエストする。",
   create: "作成",
   save: "保存",
   testRun: "テスト実行",

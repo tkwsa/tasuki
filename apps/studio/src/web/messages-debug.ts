@@ -4,6 +4,12 @@ export type DebugMessages = {
   viewOnlyNote: string;
   /** 定義や履歴を読めなかった（ログインが切れたときもここに来る） */
   loadFailed: string;
+  /** 新しく作れない画面で、一覧から選ぶよう促す文 */
+  pickWorkflowOnly: string;
+  /** 狭い画面で一覧に戻るリンク */
+  backToList: string;
+  /** 狭い画面でステップの設定を閉じるボタン */
+  closeInspector: string;
   debugTitle: string;
   testStep: string;
   runUntil: string;
@@ -23,6 +29,9 @@ export const DEBUG_MESSAGES: Record<"ja" | "en", DebugMessages> = {
     loadFailed:
       "読み込めなかった。ページを再読み込みしてほしい（ログインが切れていることがある）。",
     viewOnlyNote: "見るだけの画面。定義の変更はリポジトリ（PR）で行う。",
+    pickWorkflowOnly: "左の一覧からワークフローを選ぶ",
+    backToList: "一覧",
+    closeInspector: "設定を閉じる",
     debugTitle: "テスト",
     testStep: "このステップだけ試す",
     runUntil: "ここまで実行",
@@ -44,6 +53,9 @@ export const DEBUG_MESSAGES: Record<"ja" | "en", DebugMessages> = {
   en: {
     loadFailed: "Couldn't load this. Reload the page (you may have been signed out).",
     viewOnlyNote: "This UI is view-only. Change definitions in the repository (by pull request).",
+    pickWorkflowOnly: "Pick a workflow on the left",
+    backToList: "Workflows",
+    closeInspector: "Close settings",
     debugTitle: "Test",
     testStep: "Test this step",
     runUntil: "Run until here",

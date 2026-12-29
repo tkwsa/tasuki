@@ -7,6 +7,7 @@ import { NODE_TYPES } from "./flow-node.tsx";
 import type { Graph, InsertAt } from "./graph-model.ts";
 import { EDGE_TYPES } from "./insert-edge.tsx";
 import type { NodeStatus } from "./run-status.ts";
+import { useNarrow } from "./use-narrow.ts";
 
 type Props = {
   graph: Graph;
@@ -27,6 +28,7 @@ type Props = {
 
 /** 定義のグラフ。並べ方は定義から決まり、編集できるときは同じ列の中でだけドラッグで並べ替えられる */
 export function GraphView(props: Props) {
+  const narrow = useNarrow();
   const { graph, statuses, selected, onSelect, editable, pinned, fitKey } = props;
   // ＋ の押し先は描くたびに変わるので、ノードを作り直さないよう最新のものを参照で引く
   const latest = useRef(props);
@@ -58,12 +60,14 @@ export function GraphView(props: Props) {
   return (
     <div className="graph-view">
       <ReactFlow
-        key={fitKey}
+        key={`${fitKey}:${narrow}`}
         nodes={nodes}
         edges={edges}
         nodeTypes={NODE_TYPES}
         edgeTypes={EDGE_TYPES}
         onNodesChange={onNodesChange}
+        // 既定（0.5）では、狭い画面で全体が入りきらない
+        minZoom={narrow ? 0.2 : 0.5}
         fitView
         fitViewOptions={{ maxZoom: 1 }}
         nodesConnectable={false}

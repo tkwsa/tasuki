@@ -1,7 +1,7 @@
 import type { RefObject } from "react";
 import type { EditorCommands } from "./editor-actions.ts";
 import type { Messages } from "./messages.ts";
-import { VIEW_MODES, type ViewMode } from "./use-view-mode.ts";
+import type { ViewMode } from "./use-view-mode.ts";
 
 type Props = {
   t: Messages;
@@ -14,6 +14,7 @@ type Props = {
   canTest: boolean;
   isNew: boolean;
   mode: ViewMode;
+  modes: ViewMode[];
   onMode: (mode: ViewMode) => void;
   commands: RefObject<EditorCommands | null>;
   onSave: () => void;
@@ -37,7 +38,7 @@ export function WorkspaceBar(props: Props) {
       ) : null}
       <div className="workspace-actions">
         <fieldset className="view-modes">
-          {VIEW_MODES.map(function renderMode(mode) {
+          {props.modes.map(function renderMode(mode) {
             return (
               <button
                 key={mode}

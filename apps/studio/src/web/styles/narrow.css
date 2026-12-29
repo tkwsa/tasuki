@@ -1,0 +1,67 @@
+/* スマホのように狭い画面。.narrow は幅を見て app.tsx が付ける */
+.narrow .workspace-bar {
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  padding: 8px 12px;
+}
+
+.narrow .workspace-title {
+  overflow-wrap: anywhere;
+}
+
+.narrow .workspace-actions {
+  flex-wrap: wrap;
+}
+
+.narrow .workflow-list a {
+  padding: 10px 16px;
+  overflow-wrap: anywhere;
+}
+
+.narrow .workflow-list .pane-title {
+  padding: 12px 16px 4px;
+}
+
+.narrow .home {
+  padding: 8px 0;
+}
+
+.narrow .home > :not(.run-list) {
+  padding-inline: 16px;
+}
+
+/* 1 行目に名前、2 行目に時刻と起動のしかた */
+.narrow .run-list button {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 2px 10px;
+  padding: 10px 16px;
+}
+
+.narrow .run-list button > :nth-child(3) {
+  grid-area: 1 / 2 / 2 / 4;
+  overflow-wrap: anywhere;
+}
+
+.narrow .run-list button > :nth-child(1) {
+  grid-area: 1 / 1;
+}
+
+.narrow .run-list button > :nth-child(2) {
+  grid-area: 2 / 2;
+  color: var(--wanoiro-muted);
+  font-size: 12px;
+}
+
+.narrow .run-list button > :nth-child(4) {
+  grid-area: 2 / 3;
+}
+
+.narrow .run-meta {
+  flex-wrap: wrap;
+}
+
+.close-inspector {
+  align-self: flex-end;
+  margin: 6px 12px 0;
+}

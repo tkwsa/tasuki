@@ -5,8 +5,15 @@ import type { Messages } from "./messages.ts";
 import { navigate } from "./route.ts";
 import { RunList } from "./run-view.tsx";
 
+type Props = {
+  api: StudioApi;
+  t: Messages;
+  /** 一覧から選ぶよう促す文。null なら出さない */
+  hint: string | null;
+};
+
 /** 何も開いていないときの画面。直近の実行を並べる */
-export function Home({ api, t }: { api: StudioApi; t: Messages }) {
+export function Home({ api, t, hint }: Props) {
   const [runs, setRuns] = useState<RunResult[] | null>([]);
   useEffect(
     function loadRuns() {
@@ -18,7 +25,7 @@ export function Home({ api, t }: { api: StudioApi; t: Messages }) {
   );
   return (
     <div className="home">
-      <p className="empty">{t.pickWorkflow}</p>
+      {hint === null ? null : <p className="empty">{hint}</p>}
       <h2 className="pane-title">{t.recentRuns}</h2>
       <RunList
         t={t}

@@ -194,7 +194,7 @@ To combine conditions, list them under `all:` (every one) or `any:` (at least on
 
 ### Limiting where HTTP steps can connect
 
-By default, `http` steps can send anywhere. If a workflow puts Slack input or the like into a URL, set the destinations you allow with `HTTP_ALLOWED_HOSTS`. Anything else fails, in test runs and live runs alike.
+By default, `http` steps can send anywhere. If a workflow puts Slack input or the like into a URL, set the destinations you allow with `HTTP_ALLOWED_HOSTS`. Anything else fails, in live runs and in test runs (even when the request wouldn't be sent).
 
 ```bash
 HTTP_ALLOWED_HOSTS="api.github.com, *.example.com, http://internal.example:8080"
@@ -261,9 +261,9 @@ The UI (Studio) is split into panes that can be resized and collapsed.
 - Bottom: the trigger input for test runs, the test result, and recent runs of the workflow
 - Test run: runs the unsaved definition (the saved one when `UI_READ_ONLY=true`) with any trigger input (JSON). `slack.post` shows the message instead of posting it, and `wait` doesn't wait. Choose in the bar what happens to `http` and `llm` (the choice is remembered in the browser)
   - **No external calls** (default): `http` isn't sent and returns `{ status: null, ok: true, body: null, dryRun: true }`, and `llm` isn't called and returns a fixed text. Nothing is billed. Because the output is empty, later steps that read it in `if` / `filter` / `loop` or in other URLs may behave differently than in a live run. Pin the output of steps whose content matters
-  - **Real calls**: `http` actually sends only GET requests. POST and the like aren't sent (so that writes and notifications aren't triggered by trying things out; to send a step even in test runs, set `sendInTest: true`). Some APIs write or notify even on GET, so don't try such URLs. `llm` makes real requests. When that is billed, a note appears next to the button
+  - **Real calls**: `http` actually sends only GET requests. POST and the like aren't sent (so that writes and notifications aren't triggered by trying things out; to send a step even in test runs, set `sendInTest: true`). Some APIs write or notify even on GET, so don't try such URLs. `llm` makes real requests. When that is billed, a note appears next to the button. Calling the API (`POST /api/test`) directly uses this mode unless you pass `"simulate": true`
 - Run results: each step's status, time, input and output. For `loop`, the results for each item are shown too
-- Testing and debugging: select a step in the graph to get "Test this step" (runs up to that step, using the last run's outputs for the steps before it) and "Run until here" in the form on the far right. Write JSON under "Pinned output", or press "Pin the last run's output", and test runs use that value as the step's output instead of running it (write an external API's result by hand to mock it, or pin an LLM's reply and fix only the later steps). Pinned outputs are saved only in the browser and are never used in live runs
+- Testing and debugging: select a step in the graph to get "Test this step" (runs up to that step, using the last run's outputs for the steps before it; with real calls and no usable last run, the steps before it run too) and "Run until here" in the form on the far right. Write JSON under "Pinned output", or press "Pin the last run's output", and test runs use that value as the step's output instead of running it (write an external API's result by hand to mock it, or pin an LLM's reply and fix only the later steps). Pinned outputs are saved only in the browser and are never used in live runs
 - Run progress: during a test run, each step's state (pending, running, waiting, succeeded, failed, skipped) streams into the graph, and the running step glows. `llm` replies appear as they are generated, with the elapsed time and (once done) the token counts. Closing the page or moving to another one stops the test run there (the history records it as failed, and `onError` does not run)
 
 Run history is saved to SQLite (`.tasuki/runs.sqlite`, change it with `RUNS_DB`), so it survives restarts. The UI lists the last 50 runs, and only the last 1,000 are kept. `RUNS_DB=memory` keeps it in memory only. On Cloud Run the file system lives in memory, so `RUNS_DB=memory` is usually the better choice for a separately deployed Worker
@@ -276,7 +276,7 @@ To manage definitions in a repository and change them only through pull requests
 
 - Create and save actions are hidden, and create and save requests to the API are refused with 403. The editor is read-only
 - Test runs are still available, but they use the saved definition, not the submitted one (so the UI can't be used to run arbitrary definitions). Only the trigger input can be changed
-- Even read-only, there is no authentication, and it isn't meant to be exposed. Test runs actually execute the saved definition's `http` steps (GET and `sendInTest: true`) and `llm` steps, with the trigger input expanded into them. Even when read-only, don't make it reachable from other machines
+- Even read-only, there is no authentication, and it isn't meant to be exposed. Test runs with real calls actually execute the saved definition's `http` steps (GET and `sendInTest: true`) and `llm` steps, with the trigger input expanded into them. Even when read-only, don't make it reachable from other machines
 - Since nothing is saved from the UI, scheduled run registrations don't change until you restart after pulling the repository changes (`tasuki dev` watches the folder, so there they change right away)
 
 ## Development

@@ -5,6 +5,7 @@ import { execFileSync } from "node:child_process";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { freePort, withServer, withTarball } from "./smoke-helpers.ts";
+import { withRedirects, writeVars } from "./smoke-redirect.ts";
 import { slackCommand } from "./smoke-slack.ts";
 import { checkStudio } from "./smoke-studio.ts";
 
@@ -12,7 +13,7 @@ const CLI = join(import.meta.dirname, "..");
 const SECRET = "smoke-secret";
 const RUNS_TIMEOUT_MS = 30_000;
 
-function definition(id: string, trigger: string): string {
+function definition(id: string, trigger: string, url: string): string {
   return `id: ${id}
 name: ${id}
 trigger: ${trigger}
@@ -20,6 +21,9 @@ steps:
   - id: text
     type: template
     text: "got {{ trigger.text }}"
+  - id: get
+    type: http
+    url: ${url}
 `;
 }
 
@@ -44,7 +48,7 @@ async function waitForRuns(dir: string, count: number): Promise<Record<string, s
   throw new Error(`実行が ${count} 件にならない（${previous} 件）`);
 }
 
-await withTarball(async function (dir, tarball) {
+async function smoke(dir: string, tarball: string, origin: string, seen: unknown[]) {
   const port = await freePort();
   const { devDependencies } = JSON.parse(await readFile(join(CLI, "package.json"), "utf8")) as {
     devDependencies: { wrangler: string };
@@ -62,12 +66,13 @@ await withTarball(async function (dir, tarball) {
   );
   const packages = [tarball, `wrangler@${devDependencies.wrangler}`];
   execFileSync("pnpm", ["add", ...packages], { cwd: dir, stdio: "inherit" });
-  await writeFile(join(dir, ".dev.vars"), `SLACK_SIGNING_SECRET=${SECRET}\n`);
+  await writeVars(dir, { SLACK_SIGNING_SECRET: SECRET, HTTP_ALLOWED_HOSTS: origin });
   await mkdir(join(dir, "workflows"));
   const schedule = '{ type: schedule, cron: "0 9 * * 1-5", timezone: Asia/Tokyo, channel: C1 }';
   const definitions = { command: "{ type: command, command: /smoke }", report: schedule };
   for (const [id, trigger] of Object.entries(definitions)) {
-    await writeFile(join(dir, "workflows", `${id}.yaml`), definition(id, trigger));
+    const url = `${origin}/${id === "command" ? "inside" : "outside"}`;
+    await writeFile(join(dir, "workflows", `${id}.yaml`), definition(id, trigger, url));
   }
   execFileSync("pnpm", ["run", "init"], { cwd: dir, stdio: "inherit" });
   for (const script of ["deploy", "deploy:studio"]) {
@@ -89,7 +94,17 @@ await withTarball(async function (dir, tarball) {
     const runs = await waitForRuns(dir, 2);
     assert.match(runs.command ?? "", /got hi/);
     assert.match(runs.report ?? "", /"source":"schedule"/);
+    // 許可した宛先の中のリダイレクトは追い、外へのリダイレクトには送らない
+    assert.match(runs.command ?? "", /arrived/);
+    assert.match(runs.report ?? "", /許可していない宛先（http:\/\/localhost:/);
+    assert.deepEqual(seen, [new URL(origin).host]);
   });
   await checkStudio(dir, port, 2);
   console.info("[smoke] Cloudflare Workers（手元の環境）で動いた");
+}
+
+await withRedirects(function start(origin, seen) {
+  return withTarball(function run(dir, tarball) {
+    return smoke(dir, tarball, origin, seen);
+  });
 });

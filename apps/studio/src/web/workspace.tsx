@@ -27,9 +27,8 @@ export function Workspace(props: Props) {
   const view = useViewMode(narrow, gui.selected);
   const commands = useRef<EditorCommands | null>(null);
   const pins = usePins(id);
-  // 実際に呼ぶときは、模擬の実行の出力を前のステップの出力として使わない
-  const usable = ws.run?.simulated && !testMode.simulate ? null : ws.run;
-  const debug = { workflow, run: usable, pins, busy: ws.busy, onRun: ws.testRun };
+  const external = testMode.selectable && !testMode.simulate;
+  const debug = { workflow, run: ws.run, pins, busy: ws.busy, external, onRun: ws.testRun };
   const variables = useMemo(
     function listVariables() {
       const base = ws.draft.lastValid;

@@ -27,6 +27,12 @@ export async function runLlm(
     request.effort = step.effort;
   }
   const input: JsonObject = { ...request };
+  const maxCalls = deps.llmMaxCallsPerRun ?? DEFAULT_LLM_MAX_CALLS_PER_RUN;
+  if (runtime.llmCalls >= maxCalls) {
+    throw new StepError(`llm を呼べるのは 1 回の実行で ${maxCalls} 回まで`, input);
+  }
+  // 失敗した呼び出しも課金されうるので、呼ぶ前に数える。模擬の実行でも数え、本番で上限に当たることに気づけるようにする
+  runtime.llmCalls += 1;
   if (deps.simulate) {
     const usage = { inputTokens: 0, outputTokens: 0 };
     const text = `[simulated] ${step.model}`;
@@ -38,12 +44,6 @@ export async function runLlm(
   if (deps.llm === undefined) {
     throw new StepError("LLM が未設定", input);
   }
-  const maxCalls = deps.llmMaxCallsPerRun ?? DEFAULT_LLM_MAX_CALLS_PER_RUN;
-  if (runtime.llmCalls >= maxCalls) {
-    throw new StepError(`llm を呼べるのは 1 回の実行で ${maxCalls} 回まで`, input);
-  }
-  // 失敗した呼び出しも課金されうるので、呼ぶ前に数える
-  runtime.llmCalls += 1;
   let response: LlmResponse;
   try {
     const onEvent = runtime.debug?.onEvent;

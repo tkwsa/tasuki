@@ -1,6 +1,7 @@
 import type { JsonObject, JsonValue, LeafStep } from "../schema.ts";
 import { render } from "../template.ts";
-import { sendAllowed } from "./http-policy.ts";
+import { assertAllowed } from "./http-policy.ts";
+import { sendAllowed } from "./http-redirect.ts";
 import { type Runtime, StepError, type StepOutcome } from "./runtime.ts";
 
 const DEFAULT_HTTP_TIMEOUT_MS = 10_000;
@@ -24,7 +25,9 @@ async function readText(response: Response, maxBytes: number): Promise<string> {
     size += value.byteLength;
     if (size > maxBytes) {
       await reader.cancel();
-      throw new Error(`応答が ${maxBytes} バイトを超えた（HTTP_MAX_RESPONSE_BYTES で変えられる）`);
+      throw new Error(
+        `応答（HTTP ${response.status}）が ${maxBytes} バイトを超えた（HTTP_MAX_RESPONSE_BYTES で変えられる）`,
+      );
     }
     text += decoder.decode(value, { stream: true });
   }
@@ -59,15 +62,23 @@ export async function runHttp(
   if (body !== undefined) {
     input.body = body;
   }
+  const { allowedHosts, maxResponseBytes = DEFAULT_MAX_RESPONSE_BYTES } = deps.http ?? {};
   // 書き込みや通知になりうるリクエストは、試しに動かすときには送らない。模擬の実行では何も送らない
   const skipWrite = deps.dryRunWrites && step.method !== "GET" && !step.sendInTest;
   if (deps.simulate || skipWrite) {
+    // 送らなくても宛先は確かめ、本番で断られることに気づけるようにする（模擬の値で URL にならないものは見送る）
+    if (allowedHosts !== undefined && URL.canParse(url)) {
+      try {
+        assertAllowed(new URL(url), allowedHosts);
+      } catch (caught) {
+        throw new StepError((caught as Error).message, input);
+      }
+    }
     return { input, output: { status: null, ok: true, body: null, dryRun: true } };
   }
 
   const timeout = AbortSignal.timeout(deps.httpTimeoutMs ?? DEFAULT_HTTP_TIMEOUT_MS);
   const until = signal === undefined ? timeout : AbortSignal.any([timeout, signal]);
-  const { allowedHosts, maxResponseBytes = DEFAULT_MAX_RESPONSE_BYTES } = deps.http ?? {};
   const request = { method: step.method, headers, body };
   let output: JsonObject & { ok: boolean };
   try {

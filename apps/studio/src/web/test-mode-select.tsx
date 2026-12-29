@@ -1,10 +1,11 @@
+import type { LlmCost } from "./debug/llm-cost.ts";
 import type { Messages } from "./messages.ts";
 import type { TestMode } from "./use-test-mode.ts";
 
 type Props = {
   t: Messages;
   mode: TestMode;
-  cost: "billed" | "maybe" | null;
+  cost: LlmCost;
   busy: boolean;
 };
 

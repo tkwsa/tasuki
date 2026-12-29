@@ -81,6 +81,10 @@ describe("http ステップの宛先", () => {
       followed.sent.map((request) => request.url),
       ["https://api.example.com/a", "https://api.example.com/b"],
     );
+    // UTF-8 のまま届いた Location（ヘッダーは 1 バイト 1 文字で読まれる）
+    const raw = Buffer.from("/あ").toString("latin1");
+    const utf8 = await run(first, { allowedHosts }, [redirect(raw)]);
+    assert.equal(utf8.sent[1]?.url, "https://api.example.com/%E3%81%82");
     const loop = Array.from({ length: 10 }, () => redirect("/a"));
     const looped = await run(first, { allowedHosts }, loop);
     assert.equal(looped.sent.length, 6);
@@ -89,7 +93,7 @@ describe("http ステップの宛先", () => {
 
   it("別のオリジンへ移るときは認証のヘッダーを外し、POST の 302 は GET にする", async () => {
     const step = `${url("https://api.example.com/a")}    method: POST
-    headers: { Authorization: secret, Content-Type: text/plain, X-Id: "1" }
+    headers: { Authorization: secret, Host: api.example.com, Content-Type: text/plain, X-Id: "1" }
     body: hi
 `;
     const { sent } = await run(step, { allowedHosts }, [redirect("https://a.example.org/")]);

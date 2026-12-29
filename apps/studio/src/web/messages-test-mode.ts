@@ -8,6 +8,8 @@ export type TestModeMessages = {
   testRunNote: string;
   testRunNoteReadOnly: string;
   llmCost: { billed: string; maybe: string };
+  /** 使える前の実行が無く、「このステップだけ試す」で前のステップも動くとき */
+  runsBefore: string;
   /** 模擬の実行の結果に付ける印 */
   simulatedMark: string;
 };
@@ -26,6 +28,8 @@ export const TEST_MODE_MESSAGES: Record<"ja" | "en", TestModeMessages> = {
       billed: "LLM の料金がかかる",
       maybe: "呼ぶ先のワークフローに llm があれば料金がかかる",
     },
+    runsBefore:
+      "最後の実行が無いか、外部を呼ばない実行だったので、「このステップだけ試す」でも前のステップが実際に動く。",
     simulatedMark: "外部を呼ばない実行",
   },
   en: {
@@ -41,6 +45,8 @@ export const TEST_MODE_MESSAGES: Record<"ja" | "en", TestModeMessages> = {
       billed: "LLM usage is billed",
       maybe: "Billed if a called workflow uses llm",
     },
+    runsBefore:
+      'There is no last run, or it made no external calls, so "Test this step" also really runs the steps before it.',
     simulatedMark: "No external calls",
   },
 };

@@ -7,11 +7,11 @@ import { RunList } from "./run-view.tsx";
 
 /** 何も開いていないときの画面。直近の実行を並べる */
 export function Home({ api, t }: { api: StudioApi; t: Messages }) {
-  const [runs, setRuns] = useState<RunResult[]>([]);
+  const [runs, setRuns] = useState<RunResult[] | null>([]);
   useEffect(
     function loadRuns() {
       void api.runs().then(function show(result) {
-        setRuns(result.ok ? result.value : []);
+        setRuns(result.ok ? result.value : null);
       });
     },
     [api],

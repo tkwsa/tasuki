@@ -24,7 +24,9 @@ export function useWorkspace(props: WorkspaceProps) {
   const [busy, setBusy] = useState(false);
   const [run, setRun] = useState<RunResult | null>(initialRun);
   const { runs, refresh: refreshRuns } = useRuns(api, id);
-  const [tab, setTab] = useState<BottomTab>(initialRun === null ? "input" : "result");
+  const [tab, setTab] = useState<BottomTab>(
+    initialRun !== null ? "result" : props.canTest ? "input" : "runs",
+  );
   const [focus, setFocus] = useState<{ line: number; nonce: number } | null>(null);
   const [payload, setPayload] = useState(initialPayload(draft.lastValid));
 

@@ -20,6 +20,16 @@ export type RateLimitBinding = {
 
 export type ExecutionContext = { waitUntil: (promise: Promise<unknown>) => void };
 
+export type AssetsBinding = { fetch: (request: Request) => Promise<Response> };
+
+/** wrangler.studio.jsonc で付ける binding と値 */
+export type StudioEnv = {
+  DB: D1;
+  ASSETS: AssetsBinding;
+  ACCESS_TEAM_DOMAIN?: string;
+  ACCESS_AUD?: string;
+};
+
 /** wrangler.jsonc で付ける binding と、secret に置く値 */
 export type TasukiEnv = {
   DB: D1;

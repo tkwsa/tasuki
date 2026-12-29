@@ -11,6 +11,7 @@ type Props = {
   notice: string | null;
   busy: boolean;
   readOnly: boolean;
+  canTest: boolean;
   isNew: boolean;
   mode: ViewMode;
   onMode: (mode: ViewMode) => void;
@@ -31,7 +32,9 @@ export function WorkspaceBar(props: Props) {
       </span>
       {props.dirty ? <span className="chip">{t.unsaved}</span> : null}
       {props.notice === null ? null : <span className="chip ok">{props.notice}</span>}
-      {props.readOnly ? <span className="muted read-only">{t.readOnlyNote}</span> : null}
+      {props.readOnly ? (
+        <span className="muted read-only">{props.canTest ? t.readOnlyNote : t.viewOnlyNote}</span>
+      ) : null}
       <div className="workspace-actions">
         <fieldset className="view-modes">
           {VIEW_MODES.map(function renderMode(mode) {
@@ -84,16 +87,18 @@ export function WorkspaceBar(props: Props) {
             {props.isNew ? t.create : t.save}
           </button>
         )}
-        <button
-          type="button"
-          className="primary"
-          disabled={props.busy || (props.readOnly && props.isNew)}
-          onClick={function testRun() {
-            props.onTestRun();
-          }}
-        >
-          {props.busy ? t.running : `▶ ${t.testRun}`}
-        </button>
+        {props.canTest ? (
+          <button
+            type="button"
+            className="primary"
+            disabled={props.busy || (props.readOnly && props.isNew)}
+            onClick={function testRun() {
+              props.onTestRun();
+            }}
+          >
+            {props.busy ? t.running : `▶ ${t.testRun}`}
+          </button>
+        ) : null}
       </div>
     </header>
   );

@@ -74,7 +74,7 @@ Socket Mode keeps a connection open to Slack, so the process has to keep running
 
 ### Running on Cloudflare Workers
 
-From your own repository you can deploy the Slack receiver, scheduled runs and webhooks to Cloudflare (this continues "Using it from your own repository"). The UI is not included yet.
+From your own repository you can deploy the Slack receiver, scheduled runs and webhooks to Cloudflare (this continues "Using it from your own repository"). The UI runs in a separate Worker (see the next section).
 
 | Role                         | Uses                                                  |
 | ---------------------------- | ----------------------------------------------------- |
@@ -111,6 +111,18 @@ From your own repository you can deploy the Slack receiver, scheduled runs and w
 - `LLM_MAX_CONCURRENCY` applies within a single run only, since each run executes separately
 - If a result is too large for one D1 row (2 MB), its inputs and outputs are dropped and only the outcome is kept
 - The free plan allows 10 ms of CPU time and 50 outgoing requests per invocation; move to the paid plan if runs fail because of it
+
+### Viewing the UI on Cloudflare
+
+You can deploy a view-only UI for definitions and run history as a separate Worker. It can't edit or test-run anything. Only people who sign in through [Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/access-controls/) can open it, and the Worker also verifies the Access JWT, so nothing is exposed if Access is turned off by mistake.
+
+1. Copy [`apps/cloudflare/wrangler.studio.example.jsonc`](apps/cloudflare/wrangler.studio.example.jsonc) to `wrangler.studio.jsonc`, and set `database_id` to the ID of the D1 database the receiver uses (shown under D1 in the Cloudflare dashboard)
+2. Add `"deploy:studio": "wrangler deploy -c wrangler.studio.jsonc"` to the `scripts` in `package.json` and run `pnpm run deploy:studio`. It returns 503 at this point
+3. In the Cloudflare dashboard, protect this Worker with Access and allow only the people who may see it
+4. Set `ACCESS_TEAM_DOMAIN` (`https://<your team>.cloudflareaccess.com`) and `ACCESS_AUD` (the Application Audience (AUD) Tag of the Access application) in `wrangler.studio.jsonc`, then deploy again
+
+- Definitions are bundled here too, so redeploy both Workers after changing one
+- A 503 means `ACCESS_TEAM_DOMAIN` or `ACCESS_AUD` is missing or invalid, or that the Access keys can't be fetched because of a wrong team name or a temporary outage (the Worker logs show the reason). A 403 after signing in means a value is wrong or Access isn't protecting this URL
 
 ### Receiving webhooks (GitHub)
 
@@ -290,7 +302,7 @@ To manage definitions in a repository and change them only through pull requests
 | ------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Gateway | `apps/gateway/src/main.ts`           | Receives Slack events, schedules and webhooks, turns each into a job (which workflow, with which input) and puts it on the queue. Doesn't run workflows |
 | Worker  | `apps/worker/src/main.ts`            | Receives jobs at `POST /jobs` and runs them with the definition saved at that moment                                                                    |
-| Studio  | (in the one-process version for now) | The UI and test runs                                                                                                                                    |
+| Studio  | (in the one-process version for now) | The UI and test runs (a view-only UI can run as a separate Worker on Cloudflare)                                                                        |
 
 Every receiver acknowledges only after the job is queued. Set `QUEUE=cloud-tasks` to use Cloud Tasks; the default `memory` runs jobs in the same process.
 

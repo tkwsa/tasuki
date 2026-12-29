@@ -8,6 +8,7 @@ export type BottomTab = "input" | "result" | "runs";
 
 type Props = {
   t: Messages;
+  canTest: boolean;
   tab: BottomTab;
   onTab: (tab: BottomTab) => void;
   payload: string;
@@ -17,15 +18,15 @@ type Props = {
   note: string;
   run: RunResult | null;
   live: LiveRun;
-  runs: RunResult[];
+  runs: RunResult[] | null;
   onOpenRun: (run: RunResult) => void;
 };
 
 /** 下のペイン。テスト用の入力・実行結果・実行の一覧を切り替える */
 export function BottomPanel(props: Props) {
   const { t, tab, run } = props;
-  const labels: Record<BottomTab, string> = {
-    input: t.testInput,
+  const labels: Partial<Record<BottomTab, string>> = {
+    ...(props.canTest ? { input: t.testInput } : {}),
     result: t.testResult,
     runs: t.recentRuns,
   };

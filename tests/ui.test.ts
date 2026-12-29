@@ -72,6 +72,7 @@ describe("Studio の API", () => {
     assert.deepEqual(state, {
       slackConnected: false,
       readOnly: false,
+      canTest: true,
       locale: "ja",
       testRunNote: null,
       jobs: [{ workflowId: "hello", nextRun: "2026-12-20T00:00:00.000Z" }],

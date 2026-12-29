@@ -11,6 +11,7 @@
   "dependencies": {
     "@tasuki/core": "workspace:*",
     "@tasuki/gateway": "workspace:*",
+    "@tasuki/studio": "workspace:*",
     "@tasuki/worker": "workspace:*",
     "croner": "^11.1.0",
     "hono": "^5.0.2"

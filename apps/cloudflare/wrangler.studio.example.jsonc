@@ -1,0 +1,27 @@
+// 画面も載せるとき、使う側のリポジトリに wrangler.studio.jsonc として置く
+{
+  "name": "tasuki-studio",
+  // `tasuki build-cloudflare` が workflows/ から作る
+  "main": ".tasuki/cloudflare/studio.js",
+  "build": { "command": "tasuki build-cloudflare", "watch_dir": "workflows" },
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  // 画面のファイルも Worker を通し、ログインしていない相手には返さない
+  "assets": {
+    "directory": ".tasuki/cloudflare/assets",
+    "binding": "ASSETS",
+    "run_worker_first": true
+  },
+  // Slack を受ける Worker と同じ D1。ID は Cloudflare の画面の D1 で見る
+  "d1_databases": [
+    { "binding": "DB", "database_name": "tasuki", "database_id": "<D1 のデータベース ID>" }
+  ],
+  // どちらも秘密の値ではない。空のままだと画面は開かない（503）
+  "vars": {
+    // https://<チーム名>.cloudflareaccess.com
+    "ACCESS_TEAM_DOMAIN": "",
+    // この Worker を守る Access のアプリの Application Audience (AUD) Tag
+    "ACCESS_AUD": ""
+  },
+  "observability": { "enabled": true }
+}

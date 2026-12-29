@@ -261,6 +261,9 @@ importers:
       '@tasuki/gateway':
         specifier: workspace:*
         version: link:../gateway
+      '@tasuki/studio':
+        specifier: workspace:*
+        version: link:../studio
       '@tasuki/worker':
         specifier: workspace:*
         version: link:../worker

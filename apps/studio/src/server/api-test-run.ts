@@ -30,7 +30,11 @@ async function resolveSource(
 
 /** 保存前の定義で（読み取り専用なら保存されている定義で）、Slack へは投稿せずに動かす */
 export function createTestRun(deps: UiRoutesDeps) {
+  const { run: runWorkflow } = deps;
   return async function testRun(c: Context) {
+    if (runWorkflow === null) {
+      return c.json({ errors: ["test run is disabled"] }, 403);
+    }
     const body = (await readJsonBody<TestRunBody>(c)) ?? {};
     const resolved = await resolveSource(deps, body);
     if ("errors" in resolved) {
@@ -51,7 +55,7 @@ export function createTestRun(deps: UiRoutesDeps) {
     const trigger = payload ?? sampleInput(parsed.workflow.trigger);
     const options = { mode: "test" as const, source: "ui" as const };
     if (body.stream !== true) {
-      return c.json(await deps.run(parsed.workflow, trigger, { ...options, debug }));
+      return c.json(await runWorkflow(parsed.workflow, trigger, { ...options, debug }));
     }
     // 途中経過（event）を流し、最後に結果（result）を送る
     return streamSSE(
@@ -64,7 +68,7 @@ export function createTestRun(deps: UiRoutesDeps) {
             return stream.writeSSE({ event: "event", data: JSON.stringify(event) });
           });
         }
-        const run = await deps.run(parsed.workflow, trigger, {
+        const run = await runWorkflow(parsed.workflow, trigger, {
           ...options,
           debug: { ...debug, onEvent },
         });

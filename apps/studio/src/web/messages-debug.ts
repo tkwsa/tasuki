@@ -1,5 +1,9 @@
 /** テストとデバッグ（このステップだけ試す・ここまで実行・固定した出力・実行の途中経過）の文言 */
 export type DebugMessages = {
+  /** テスト実行もできない、見るだけの画面の説明 */
+  viewOnlyNote: string;
+  /** 定義や履歴を読めなかった（ログインが切れたときもここに来る） */
+  loadFailed: string;
   debugTitle: string;
   testStep: string;
   runUntil: string;
@@ -16,6 +20,9 @@ export type DebugMessages = {
 
 export const DEBUG_MESSAGES: Record<"ja" | "en", DebugMessages> = {
   ja: {
+    loadFailed:
+      "読み込めなかった。ページを再読み込みしてほしい（ログインが切れていることがある）。",
+    viewOnlyNote: "見るだけの画面。定義の変更はリポジトリ（PR）で行う。",
     debugTitle: "テスト",
     testStep: "このステップだけ試す",
     runUntil: "ここまで実行",
@@ -35,6 +42,8 @@ export const DEBUG_MESSAGES: Record<"ja" | "en", DebugMessages> = {
     },
   },
   en: {
+    loadFailed: "Couldn't load this. Reload the page (you may have been signed out).",
+    viewOnlyNote: "This UI is view-only. Change definitions in the repository (by pull request).",
     debugTitle: "Test",
     testStep: "Test this step",
     runUntil: "Run until here",

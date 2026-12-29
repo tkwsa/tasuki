@@ -4,6 +4,9 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseCommand, USAGE } from "./command.ts";
 
+// 画面のファイル（build-cli.ts が書き出す）
+const ASSETS_DIR = join(import.meta.dirname, "studio");
+
 function packageVersion(): string {
   const manifest = readFileSync(join(import.meta.dirname, "..", "package.json"), "utf8");
   return (JSON.parse(manifest) as { version: string }).version;
@@ -19,7 +22,7 @@ function loadEnv(): void {
 async function run(watch: boolean): Promise<void> {
   loadEnv();
   const { startStandalone } = await import("@tasuki/standalone/start.ts");
-  await startStandalone({ watch, assetsDir: join(import.meta.dirname, "studio") });
+  await startStandalone({ watch, assetsDir: ASSETS_DIR });
 }
 
 const command = parseCommand(process.argv.slice(2));
@@ -28,7 +31,7 @@ if (command.kind === "run") {
 } else if (command.kind === "build-cloudflare") {
   loadEnv();
   const { buildCloudflare } = await import("./build-cloudflare.ts");
-  await buildCloudflare().catch(function report(error: Error) {
+  await buildCloudflare(ASSETS_DIR).catch(function report(error: Error) {
     console.error(error.message);
     process.exitCode = 1;
   });

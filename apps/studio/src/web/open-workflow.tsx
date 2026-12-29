@@ -10,6 +10,7 @@ type Props = {
   t: Messages;
   route: OpenRoute;
   readOnly: boolean;
+  canTest: boolean;
   testRunNote: string;
   onOpened: (id: string | null) => void;
   onSaved: (id: string) => void;
@@ -41,6 +42,9 @@ export function OpenWorkflow({ api, t, route, onOpened, ...rest }: Props) {
   }
   if (opened.kind === "missing") {
     return <p className="empty">{t.notFound}</p>;
+  }
+  if (opened.kind === "failed") {
+    return <p className="empty failed">{t.loadFailed}</p>;
   }
   if (opened.kind === "run") {
     return (

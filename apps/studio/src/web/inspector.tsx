@@ -17,7 +17,7 @@ type Props = {
   source: string;
   gui: GuiEdit;
   variables: string[];
-  debug: DebugProps;
+  debug: DebugProps | null;
 };
 
 /** 選んだステップの設定。項目を変えると YAML を書き換える */
@@ -69,7 +69,7 @@ export function Inspector({ t, source, gui, variables, debug }: Props) {
       {field(ID)}
       {STEP_FIELDS[type].map(field)}
       {field(CONDITION)}
-      {typeof raw.id === "string" ? (
+      {debug !== null && typeof raw.id === "string" ? (
         <DebugSection t={t} path={path} stepId={raw.id} {...debug} />
       ) : null}
     </div>

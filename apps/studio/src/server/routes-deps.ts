@@ -9,12 +9,13 @@ export type ScheduledJob = { workflowId: string; nextRun: Date | null };
 export type Locale = "ja" | "en";
 
 export type UiRoutesDeps = {
-  store: WorkflowStore;
+  store: Pick<WorkflowStore, "list" | "get" | "create" | "update">;
   history: RunHistory;
-  run: Runner;
+  /** テスト実行に使う。null なら画面にテスト実行を出さず、API でも断る */
+  run: Runner | null;
   jobs: () => ScheduledJob[];
-  /** 画面を出す時点で Slack につながっているか（接続は画面の起動を待たずに進む） */
-  slackConnected: () => boolean;
+  /** 画面を出す時点で Slack につながっているか（接続は画面の起動を待たずに進む）。分からなければ null */
+  slackConnected: () => boolean | null;
   /** 画面の言語。省略時は日本語 */
   locale?: Locale;
   /** 編集画面に出す、テスト実行で何が実際に起きるかの説明。省略時はサーバーでの動き */

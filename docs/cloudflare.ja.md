@@ -55,7 +55,6 @@ Cloudflare の「Workers & Pages」→「Create application」→「GitHub」で
 ## 3. Slack App をつなぐ
 
 1. [`slack-app-manifest.yaml`](../slack-app-manifest.yaml) を写し、次のように書き換える
-
    - `settings.socket_mode_enabled` を `false` にする
    - `settings.event_subscriptions.request_url` を足し、`https://<Worker の URL>/slack/events` にする
    - `slash_commands` を自分のワークフローのコマンドにし、それぞれの `url` にも同じ URL を書く

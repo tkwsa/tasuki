@@ -55,7 +55,6 @@ When the deploy finishes, note the Worker's URL (`https://<Worker name>.<subdoma
 ## 3. Connect the Slack app
 
 1. Copy [`slack-app-manifest.yaml`](../slack-app-manifest.yaml) and change it as follows
-
    - Set `settings.socket_mode_enabled` to `false`
    - Add `settings.event_subscriptions.request_url` with `https://<Worker URL>/slack/events`
    - Replace `slash_commands` with your workflows' commands, and give each one the same URL as its `url`

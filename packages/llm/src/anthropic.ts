@@ -55,8 +55,12 @@ function toResponse(message: Anthropic.Beta.BetaMessage): LlmResponse {
  */
 export function createAnthropicLlm(client: Anthropic = new Anthropic()): LlmClient {
   return {
-    async complete(request, onText) {
-      const options = { timeout: request.timeoutMs, maxRetries: request.maxRetries };
+    async complete(request, onText, signal) {
+      const options = {
+        timeout: request.timeoutMs,
+        maxRetries: request.maxRetries,
+        ...(signal === undefined ? {} : { signal }),
+      };
       try {
         if (onText === undefined) {
           return toResponse(await client.beta.messages.create(params(request), options));

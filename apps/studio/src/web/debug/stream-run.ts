@@ -18,11 +18,13 @@ export async function streamRun(
   path: string,
   request: TestRunRequest,
   onEvent: (event: RunEvent) => void,
+  signal?: AbortSignal,
 ): Promise<Result<RunResult>> {
   const sent = await sendRequest(send, path, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ ...request, stream: true }),
+    ...(signal === undefined ? {} : { signal }),
   });
   if (!sent.ok) {
     return sent;

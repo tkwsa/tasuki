@@ -46,6 +46,7 @@ export async function runLlm(
         : function onText(text) {
             onEvent({ type: "llm-text", id: step.id, text });
           },
+      runtime.signal,
     );
   } catch (caught) {
     throw new StepError((caught as Error).message, input);

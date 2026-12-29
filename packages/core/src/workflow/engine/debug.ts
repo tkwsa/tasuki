@@ -5,12 +5,14 @@ import type { Runtime } from "./runtime.ts";
 /**
  * テスト実行だけで使う、デバッグ用の指定。
  * pins はステップ id ごとに固定した出力（そのステップは動かさずにこれを出力にする）。
- * until のステップまで動かしたら、残りは飛ばす。onEvent は実行の途中経過を受け取る
+ * until のステップまで動かしたら、残りは飛ばす。onEvent は実行の途中経過を受け取る。
+ * signal が中止になったら、通信を打ち切り、残りのステップも onError も動かさない
  */
 export type RunDebug = {
   pins?: Record<string, JsonValue>;
   until?: string;
   onEvent?: (event: RunEvent) => void;
+  signal?: AbortSignal;
 };
 
 /** 実行の途中経過。呼んだ先のワークフローの中のステップは流さない（id が別の定義のものなので）。loop の中は要素ごとに流す */

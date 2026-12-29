@@ -46,12 +46,12 @@ export function createApiClient(send: Fetch, base = "/api") {
         ? call<{ id: string }>("POST", "/workflows", { source })
         : call<{ id: string }>("PUT", `/workflows/${encodeURIComponent(id)}`, { source });
     },
-    /** onEvent を渡すと途中経過を受け取りながら待つ */
-    testRun(request: TestRunRequest, onEvent?: (event: RunEvent) => void) {
+    /** onEvent を渡すと途中経過を受け取りながら待つ。signal で途中で止められる */
+    testRun(request: TestRunRequest, onEvent?: (event: RunEvent) => void, signal?: AbortSignal) {
       if (onEvent === undefined) {
         return call<RunResult>("POST", "/test", request);
       }
-      return streamRun(send, `${base}/test`, request, onEvent);
+      return streamRun(send, `${base}/test`, request, onEvent, signal);
     },
     runs(workflowId?: string) {
       const query = workflowId === undefined ? "" : `?workflow=${encodeURIComponent(workflowId)}`;

@@ -10,6 +10,7 @@ export async function runLive(
   api: StudioApi,
   request: TestRunRequest,
   setLive: Dispatch<SetStateAction<LiveRun>>,
+  signal: AbortSignal,
 ): Promise<Result<RunResult>> {
   setLive(STARTED);
   // LLM の文字は細かく届くので、画面の 1 コマぶんまとめて当てる（届くたびにグラフを描き直さない）
@@ -26,10 +27,14 @@ export async function runLive(
     });
   }
   try {
-    return await api.testRun(request, function onEvent(event) {
-      pending.push({ event, at: Date.now() });
-      frame ??= requestAnimationFrame(flush);
-    });
+    return await api.testRun(
+      request,
+      function onEvent(event) {
+        pending.push({ event, at: Date.now() });
+        frame ??= requestAnimationFrame(flush);
+      },
+      signal,
+    );
   } finally {
     // 失敗しても「実行中」のまま残さない
     if (frame !== null) {

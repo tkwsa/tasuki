@@ -73,6 +73,7 @@ describe("Studio の API", () => {
       slackConnected: false,
       readOnly: false,
       canTest: true,
+      externalCalls: true,
       locale: "ja",
       testRunNote: null,
       jobs: [{ workflowId: "hello", nextRun: "2026-12-20T00:00:00.000Z" }],
@@ -146,6 +147,10 @@ describe("Studio の API", () => {
     assert.equal((await ctx.history.list())[0]?.trigger.channel, "C0123456789");
     const bad = await send(ctx.app, "POST", "/api/test", { source: hello, payload: [1] });
     assert.equal(bad.status, 422);
+    const unclear = await send(ctx.app, "POST", "/api/test", { source: hello, simulate: "yes" });
+    assert.equal(unclear.status, 422);
+    const simulated = await send(ctx.app, "POST", "/api/test", { source: hello, simulate: true });
+    assert.equal(((await simulated.json()) as RunResult).simulated, true);
   });
 
   it("JSON でない本文（他サイトのフォームなど）では書き換えない", async () => {

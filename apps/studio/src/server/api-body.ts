@@ -12,7 +12,8 @@ export function sourceOf(body: { source?: unknown } | null): string | null {
 
 /**
  * テスト実行の本文。id が null なら新しい定義、payload が null ならサンプル入力で動かす。
- * pins（ステップ id ごとの固定した出力）と until（ここまで動かす）はデバッグ用。stream なら途中経過を SSE で返す
+ * pins（ステップ id ごとの固定した出力）と until（ここまで動かす）はデバッグ用。stream なら途中経過を SSE で返す。
+ * simulate なら外部（http・llm）を呼ばずに動かす
  */
 export type TestRunBody = {
   id?: unknown;
@@ -21,6 +22,7 @@ export type TestRunBody = {
   pins?: JsonValue;
   until?: JsonValue;
   stream?: JsonValue;
+  simulate?: JsonValue;
 };
 
 /** デバッグ用の指定を読む。形が違えば null */

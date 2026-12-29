@@ -19,7 +19,7 @@ trigger:
   type: webhook
   provider: github
   events: [push, issues.opened]
-  secretEnv: WF_GITHUB_SECRET
+  secretEnv: WEBHOOK_SECRET_GITHUB
 steps:
   - id: s
     type: template
@@ -71,7 +71,7 @@ describe("Worker の /jobs", () => {
 
 describe("Webhook（GitHub）", () => {
   const secret = "s3cret";
-  const setup = (env: Record<string, string> = { WF_GITHUB_SECRET: secret }) => {
+  const setup = (env: Record<string, string> = { WEBHOOK_SECRET_GITHUB: secret }) => {
     const queued: Job[] = [];
     const app = createWebhookApp({
       store: { workflow: async (id) => (id === "hook" ? hook : null) },
@@ -128,7 +128,7 @@ describe("Webhook（GitHub）", () => {
     assert.deepEqual(queued, []);
   });
 
-  it("鍵は WF_ で始まる環境変数の名前にし、テスト実行は最初のイベントの形で試す", () => {
+  it("鍵は WEBHOOK_SECRET_ か WF_ で始まる環境変数の名前にし、テスト実行は最初のイベントの形で試す", () => {
     assert.equal(parseWorkflow(hookYaml("SECRET")).ok, false);
     assert.deepEqual(sampleInput(hook.trigger), {
       provider: "github",

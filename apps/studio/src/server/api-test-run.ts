@@ -52,8 +52,13 @@ export function createTestRun(deps: UiRoutesDeps) {
     if (debug === null) {
       return c.json({ errors: ["debug"] }, 422);
     }
+    // 読めない値を「実際に呼ぶ」と取り違えない
+    const { simulate = false } = body;
+    if (typeof simulate !== "boolean") {
+      return c.json({ errors: ["simulate"] }, 422);
+    }
     const trigger = payload ?? sampleInput(parsed.workflow.trigger);
-    const options = { mode: "test" as const, source: "ui" as const };
+    const options = { mode: "test" as const, source: "ui" as const, simulate };
     if (body.stream !== true) {
       const { signal } = c.req.raw;
       return c.json(

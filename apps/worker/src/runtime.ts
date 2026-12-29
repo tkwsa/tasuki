@@ -1,8 +1,9 @@
-import { positiveIntEnv, workflowEnv } from "@tasuki/core/env.ts";
+import { positiveIntEnv } from "@tasuki/core/env.ts";
 import type { EngineDeps, SlackPoster } from "@tasuki/core/workflow/engine.ts";
 import type { RunHistory } from "@tasuki/core/workflow/history.ts";
 import { createRunner, type Runner, trackInFlight } from "@tasuki/core/workflow/runner.ts";
 import type { WorkflowStore } from "@tasuki/core/workflow/store.ts";
+import { httpPolicyEnv, workflowEnv } from "@tasuki/core/workflow-env.ts";
 import { createAnthropicLlm } from "@tasuki/llm/anthropic.ts";
 import { limitConcurrency } from "@tasuki/llm/limit.ts";
 
@@ -28,6 +29,7 @@ export function createWorkerRuntime(
     fetch(input, init) {
       return fetch(input, init);
     },
+    http: httpPolicyEnv(),
     env: workflowEnv(process.env),
     llm: limitConcurrency(createAnthropicLlm(), positiveIntEnv("LLM_MAX_CONCURRENCY")),
     llmMaxCallsPerRun: positiveIntEnv("LLM_MAX_CALLS_PER_RUN"),

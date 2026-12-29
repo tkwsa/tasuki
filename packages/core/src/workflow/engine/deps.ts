@@ -1,4 +1,5 @@
 import type { LlmEffort, Workflow } from "../schema.ts";
+import type { HttpPolicy } from "./http-policy.ts";
 
 export type SlackMessage = { channel: string; text: string; threadTs?: string };
 
@@ -66,6 +67,8 @@ export type EngineDeps = {
   slack: SlackPoster | null;
   fetch: typeof fetch;
   httpTimeoutMs?: number;
+  /** http ステップの宛先と応答の大きさの制限 */
+  http?: HttpPolicy;
   /** テンプレートから `{{ env.NAME }}` で引ける値。実行結果には伏せ字で残す */
   env?: Record<string, string>;
   /** 省略時は llm ステップが失敗する */
@@ -76,6 +79,8 @@ export type EngineDeps = {
   sleep?: Sleep;
   /** true なら GET 以外の http を（sendInTest のステップを除いて）送らない。テスト実行で使う */
   dryRunWrites?: boolean;
+  /** true なら http と llm も外に出さず、模擬の出力にする（sendInTest より優先する） */
+  simulate?: boolean;
   /** workflow ステップが呼ぶ定義を id で引く（無い・不正なら null）。省略時は workflow ステップが失敗する */
   workflows?: (id: string) => Promise<Workflow | null>;
   /** datetime ステップの「今」。省略時は実際の時刻 */

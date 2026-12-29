@@ -1,7 +1,7 @@
-import { workflowEnv } from "./env.ts";
 import { configureLogs, type LogFormat } from "./log.ts";
+import { webhookEnv } from "./workflow-env.ts";
 
-// WF_ のほかに tasuki が読む秘密
+// WF_ と WEBHOOK_SECRET_ のほかに tasuki が読む秘密
 const SECRET_NAMES = [
   "SLACK_BOT_TOKEN",
   "SLACK_APP_TOKEN",
@@ -21,7 +21,7 @@ export function configureLogsFromEnv(env: NodeJS.ProcessEnv, fallback: LogFormat
     return value === undefined ? [] : [[name, value]];
   });
   configureLogs(raw === "" ? fallback : raw, {
-    ...workflowEnv(env),
+    ...webhookEnv(env),
     ...Object.fromEntries(secrets),
   });
 }

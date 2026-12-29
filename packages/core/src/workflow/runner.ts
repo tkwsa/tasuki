@@ -58,6 +58,7 @@ export function trackInFlight(run: Runner): {
 /**
  * 実行して履歴に残し、結果をログに出す。
  * テスト実行では Slack と wait、GET 以外の http を dry-run に差し替える（GET の http と llm は実際にリクエストする）。
+ * simulate のテスト実行では、http と llm も外に出さない。
  */
 export function createRunner(deps: EngineDeps, history: RunHistory): Runner {
   const testDeps: EngineDeps = {
@@ -66,17 +67,26 @@ export function createRunner(deps: EngineDeps, history: RunHistory): Runner {
     sleep: dryRunSleep,
     dryRunWrites: true,
   };
+  const simulationDeps: EngineDeps = {
+    ...testDeps,
+    simulate: true,
+    // ステップの側で送らないが、見落としがあっても外に出さない
+    async fetch() {
+      throw new Error("模擬の実行では外部を呼ばない");
+    },
+  };
+  function depsFor({ mode, simulate }: RunOptions): EngineDeps {
+    if (mode !== "test") {
+      return deps;
+    }
+    return simulate ? simulationDeps : testDeps;
+  }
   return async function (workflow, trigger, options) {
     const id = options.id ?? crypto.randomUUID();
     const { mode, source } = options;
     // 始まりのログだけがあって終わりが無ければ、途中で切れている
     logEvent("info", "run.started", { runId: id, workflowId: workflow.id, mode, source });
-    const run = await runWorkflow(
-      workflow,
-      trigger,
-      { ...options, id },
-      mode === "test" ? testDeps : deps,
-    );
+    const run = await runWorkflow(workflow, trigger, { ...options, id }, depsFor(options));
     await recordRun(history, run);
     return run;
   };

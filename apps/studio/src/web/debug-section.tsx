@@ -1,5 +1,6 @@
 import type { RunResult } from "@tasuki/core/workflow/engine.ts";
 import type { Workflow } from "@tasuki/core/workflow/schema.ts";
+import { llmCost } from "./debug/llm-cost.ts";
 import { lastOutput, type Pins, pinsBefore } from "./debug/pins.ts";
 import { formatJson } from "./format.ts";
 import type { Messages } from "./messages.ts";
@@ -12,15 +13,28 @@ export type DebugProps = {
   run: RunResult | null;
   pins: PinState;
   busy: boolean;
+  /** 模擬ではなく、外部を実際に呼ぶ */
+  external: boolean;
   onRun: (debug: { pins: Pins; until: string }) => void;
 };
 
 type Props = DebugProps & { t: Messages; path: string; stepId: string };
 
 /** このステップだけ試す・ここまで実行・固定した出力 */
-export function DebugSection({ t, path, stepId, workflow, run, pins, busy, onRun }: Props) {
+export function DebugSection(props: Props) {
+  const { t, path, stepId, workflow, run, pins, busy, external, onRun } = props;
   const pinned = pins.pins[stepId];
-  const last = lastOutput(run, stepId);
+  // 模擬の出力は固定させない（実際に呼ぶ実行に、作り物の値が混ざるため）
+  const last = run?.simulated ? undefined : lastOutput(run, stepId);
+  // 実際に呼ぶときは、模擬の実行の出力を前のステップの出力として使わない
+  const usable = external && run?.simulated ? null : run;
+  const stepPins = workflow === null ? {} : pinsBefore(workflow, path, usable, pins.pins);
+  const costs = external
+    ? [
+        { label: t.testStep, cost: llmCost(workflow, stepPins, path) },
+        { label: t.runUntil, cost: llmCost(workflow, pins.pins, path) },
+      ]
+    : [];
   const disabled = busy || workflow === null;
   return (
     <section className="debug-section">
@@ -30,9 +44,7 @@ export function DebugSection({ t, path, stepId, workflow, run, pins, busy, onRun
           type="button"
           disabled={disabled}
           onClick={function testStep() {
-            if (workflow !== null) {
-              onRun({ pins: pinsBefore(workflow, path, run, pins.pins), until: stepId });
-            }
+            onRun({ pins: stepPins, until: stepId });
           }}
         >
           {t.testStep}
@@ -56,6 +68,14 @@ export function DebugSection({ t, path, stepId, workflow, run, pins, busy, onRun
           {t.pinLast}
         </button>
       </div>
+      {costs.map(function renderCost({ label, cost }) {
+        return cost === null ? null : (
+          <p key={label} className="cost">
+            {label}: {t.llmCost[cost]}
+          </p>
+        );
+      })}
+      {external && usable === null ? <p className="muted">{t.runsBefore}</p> : null}
       <PinEditor
         key={`${stepId}:${pinned === undefined ? "" : formatJson(pinned)}`}
         t={t}

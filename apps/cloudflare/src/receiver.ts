@@ -1,7 +1,7 @@
-import { workflowEnv } from "@tasuki/core/env.ts";
 import type { JobQueue } from "@tasuki/core/jobs/job.ts";
 import { logEvent } from "@tasuki/core/log.ts";
 import type { WorkflowStore } from "@tasuki/core/workflow/store.ts";
+import { webhookEnv } from "@tasuki/core/workflow-env.ts";
 import { createDispatch } from "@tasuki/gateway/slack/dispatch.ts";
 import { createSlackHttpApp } from "@tasuki/gateway/slack/http.ts";
 import { createWebhookApp } from "@tasuki/gateway/webhook/app.ts";
@@ -16,7 +16,7 @@ export function createReceiver(
   queue: JobQueue,
 ): Hono {
   const app = new Hono();
-  app.route("/", createWebhookApp({ store, queue, env: workflowEnv(process.env) }));
+  app.route("/", createWebhookApp({ store, queue, env: webhookEnv(process.env) }));
   const signingSecret = env.SLACK_SIGNING_SECRET ?? "";
   if (signingSecret === "") {
     app.post("/slack/events", function (c) {

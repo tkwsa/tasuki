@@ -54,6 +54,9 @@ Cloudflare の「Workers & Pages」→「Create application」→「GitHub」で
    | `SLACK_BOT_TOKEN`      | 「OAuth & Permissions」の Bot User OAuth Token（`xoxb-`） |
    | `ANTHROPIC_API_KEY`    | `llm` ステップを使うときだけ                              |
    | `WF_*`                 | ワークフローから引くものがあるときだけ                    |
+   | `WEBHOOK_SECRET_*`     | Webhook で受けるワークフローがあるときだけ                |
+
+   `HTTP_ALLOWED_HOSTS` のような秘密でない設定は、`wrangler.jsonc` の `vars` に書く。管理画面で種類「Text」で足すと次のデプロイで消え、宛先の制限が外れる
 
 4. Slack App の「Event Subscriptions」で、Request URL が Verified になっているかを見る。なっていなければ「Retry」を押す
 5. 使うチャンネルに App を招待し、ワークフローを動かしてみる

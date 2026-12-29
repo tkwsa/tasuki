@@ -10,6 +10,8 @@ export type TestRunRequest = {
   payload: JsonObject | null;
   pins?: Record<string, JsonValue>;
   until?: string;
+  /** 外部（http・llm）を呼ばずに動かす */
+  simulate: boolean;
 };
 
 /** 途中経過を受け取りながらテスト実行し、最後の結果を返す */

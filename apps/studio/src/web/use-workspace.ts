@@ -13,8 +13,8 @@ import type { WorkspaceProps } from "./workspace-props.ts";
 
 export type { WorkspaceProps };
 
-/** 編集中の定義・テスト実行・グラフの状態をまとめて持つ */
-export function useWorkspace(props: WorkspaceProps) {
+/** 編集中の定義・テスト実行・グラフの状態をまとめて持つ。simulate ならテスト実行で外部を呼ばない */
+export function useWorkspace(props: WorkspaceProps, simulate: boolean) {
   const { api, t, id, initialRun, onSaved } = props;
   const [draft, dispatch] = useDraft(props.source);
   // 定義についてサーバーが返したエラー。トリガー入力のエラーは定義の印に混ぜず payloadError に持つ
@@ -74,7 +74,7 @@ export function useWorkspace(props: WorkspaceProps) {
     }
     begin();
     setTab("result");
-    const request = { id, source: draft.source, payload: input.value, ...debug };
+    const request = { id, source: draft.source, payload: input.value, simulate, ...debug };
     const result = await runLive(request);
     setBusy(false);
     if (!result.ok) {

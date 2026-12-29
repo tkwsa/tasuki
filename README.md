@@ -192,6 +192,20 @@ To combine conditions, list them under `all:` (every one) or `any:` (at least on
 - Posts by bots (such as alerts from monitoring tools) don't trigger workflows by default. Add `bots: true` to a `message` / `mention` trigger to allow them; `trigger.bot` then holds the posting bot's id. tasuki's own posts never trigger workflows, regardless of `bots`, to prevent infinite loops. However, a `bots: true` workflow that posts to the same channel through a webhook or another bot isn't recognized as its own post and could loop. So runs started by bot posts are limited to 5 per minute for each pair of workflow and channel (the rest don't start and are logged)
 - For posts by bots, the `message` pattern is matched against the text joined with the pretext / title / text of its attachments (or the fallback if those are missing), because alerts often have empty text with everything in attachments. `trigger.text` is this joined text too. Posts by people and `mention` still use only the text
 
+### Limiting where HTTP steps can connect
+
+By default, `http` steps can send anywhere. If a workflow puts Slack input or the like into a URL, set the destinations you allow with `HTTP_ALLOWED_HOSTS`. Anything else fails, in live runs and in test runs (even when the request wouldn't be sent).
+
+```bash
+HTTP_ALLOWED_HOSTS="api.github.com, *.example.com, http://internal.example:8080"
+```
+
+- Entries mean https on the default port unless you say otherwise. Write http or another port as shown above. `*.example.com` covers subdomains only, not `example.com` itself
+- Each redirect is checked too, and at most 5 are followed
+- Only the name in the URL is checked, not the IP address it resolves to. If someone else can change the DNS of an allowed name, block it at the network level as well
+- Responses over 10 MB fail even without an allowlist. Change the limit with `HTTP_MAX_RESPONSE_BYTES`
+- It doesn't apply to `llm` or `slack.post`
+
 ### Receiving webhooks (GitHub)
 
 Workflows with the `webhook` trigger are started by deliveries from other services. GitHub is the only provider for now.
@@ -201,16 +215,16 @@ trigger:
   type: webhook
   provider: github
   events: [push, issues.opened] # optional; omit to receive every event
-  secretEnv: WF_GITHUB_SECRET # the environment variable holding the webhook secret
+  secretEnv: WEBHOOK_SECRET_GITHUB # the environment variable holding the webhook secret
 ```
 
 1. Set `WEBHOOK_PORT` (and `WEBHOOK_HOST`, default 127.0.0.1) to open the receiver. Deliveries go to `/webhooks/<workflow id>`
-2. In the GitHub repository settings, add a webhook with that URL, content type `application/json`, and the same secret as `WF_GITHUB_SECRET`
+2. In the GitHub repository settings, add a webhook with that URL, content type `application/json`, and the same secret as `WEBHOOK_SECRET_GITHUB`
 
 - Deliveries whose `X-Hub-Signature-256` doesn't match are rejected with 401, and a workflow whose secret variable isn't set never runs (503)
 - `ping` and events not listed in `events` are answered with 202 without running anything. `events` takes an event name (`issues`) or an event plus action (`issues.opened`)
 - Bodies over 512 KB are rejected (the payload travels inside the job, and a Cloud Tasks task is limited to 1 MB). `WEBHOOK_PORT` must differ from the UI's `PORT` and `SLACK_PORT`
-- The secret lives in a `WF_` variable, so templates in any workflow can read it with `{{ env.WF_... }}`. Only people you trust should write workflows
+- Put the secret in an environment variable starting with `WEBHOOK_SECRET_`. It is used only to check signatures, and templates can't read it. Names starting with `WF_` still work, but any workflow's templates can read those as `{{ env.WF_... }}`, so moving to `WEBHOOK_SECRET_` is better
 - Each delivery (`X-GitHub-Delivery`) runs only once. GitHub's "Redeliver" keeps the same ID, so it runs a delivery that couldn't be queued, but not one that already ran (even if it failed). To run it again, trigger a new event. How long a delivery is remembered depends on where you run tasuki ([your own server](docs/self-hosting.md), [Cloudflare](docs/cloudflare.md))
 
 ## Logs
@@ -232,7 +246,7 @@ Each event is one line. `jobId` (receiving and queueing) and `runId` (the run an
 - A failed live run is logged as an error (a failed test run as info). A `runId` with a start but no end was cut off partway
 - The default is readable text. `LOG_FORMAT=json` writes one-line JSON, which services such as Cloud Logging can filter by field. On Cloudflare the default is JSON
 - There are no fields for trigger input or step input and output, but values inside error messages (up to 500 characters) do appear. If a `fail` step's `message` contains `{{ trigger.text }}`, the post's text is logged
-- `WF_` variables and the Slack, Anthropic and other tokens become `***` even inside error messages. Logs written directly by libraries such as Bolt aren't covered
+- `WF_` and `WEBHOOK_SECRET_` variables and the Slack, Anthropic and other tokens become `***` even inside error messages. Logs written directly by libraries such as Bolt aren't covered
 
 ## UI
 
@@ -245,9 +259,11 @@ The UI (Studio) is split into panes that can be resized and collapsed.
 - Views: switch between Graph (graph and form), Split (everything) and YAML (editor only) in the bar
 - On narrow screens such as phones, the list and the workflow are shown one at a time, with either Graph or YAML. A step's settings open below the graph only after you select its node
 - Bottom: the trigger input for test runs, the test result, and recent runs of the workflow
-- Test run: runs the unsaved definition (the saved one when `UI_READ_ONLY=true`) with any trigger input (JSON). `slack.post` shows the message instead of posting it. `wait` doesn't wait. `http` actually sends only GET requests; POST and the like aren't sent and return `{ status: null, ok: true, body: null, dryRun: true }` (so that writes and notifications aren't triggered by trying things out. To send a step even in test runs, set `sendInTest: true`. Because an unsent request has an empty output, later steps that read it in `if` / `filter` / `loop` or in other URLs may behave differently than in a live run. Some APIs write or notify even on GET, so don't try such URLs in test runs). `llm` makes real requests (and is billed)
+- Test run: runs the unsaved definition (the saved one when `UI_READ_ONLY=true`) with any trigger input (JSON). `slack.post` shows the message instead of posting it, and `wait` doesn't wait. Choose in the bar what happens to `http` and `llm` (the choice is remembered in the browser)
+  - **No external calls** (default): `http` isn't sent and returns `{ status: null, ok: true, body: null, dryRun: true }`, and `llm` isn't called and returns a fixed text. Nothing is billed. Because the output is empty, later steps that read it in `if` / `filter` / `loop` or in other URLs may behave differently than in a live run. Pin the output of steps whose content matters
+  - **Real calls**: `http` actually sends only GET requests. POST and the like aren't sent (so that writes and notifications aren't triggered by trying things out; to send a step even in test runs, set `sendInTest: true`). Some APIs write or notify even on GET, so don't try such URLs. `llm` makes real requests. When that is billed, a note appears next to the button. Calling the API (`POST /api/test`) directly uses this mode unless you pass `"simulate": true`
 - Run results: each step's status, time, input and output. For `loop`, the results for each item are shown too
-- Testing and debugging: select a step in the graph to get "Test this step" (runs up to that step, using the last run's outputs for the steps before it) and "Run until here" in the form on the far right. Write JSON under "Pinned output", or press "Pin the last run's output", and test runs use that value as the step's output instead of running it (write an external API's result by hand to mock it, or pin an LLM's reply and fix only the later steps). Pinned outputs are saved only in the browser and are never used in live runs
+- Testing and debugging: select a step in the graph to get "Test this step" (runs up to that step, using the last run's outputs for the steps before it; with real calls and no usable last run, the steps before it run too) and "Run until here" in the form on the far right. Write JSON under "Pinned output", or press "Pin the last run's output", and test runs use that value as the step's output instead of running it (write an external API's result by hand to mock it, or pin an LLM's reply and fix only the later steps). Pinned outputs are saved only in the browser and are never used in live runs
 - Run progress: during a test run, each step's state (pending, running, waiting, succeeded, failed, skipped) streams into the graph, and the running step glows. `llm` replies appear as they are generated, with the elapsed time and (once done) the token counts. Closing the page or moving to another one stops the test run there (the history records it as failed, and `onError` does not run)
 
 Run history is saved to SQLite (`.tasuki/runs.sqlite`, change it with `RUNS_DB`), so it survives restarts. The UI lists the last 50 runs, and only the last 1,000 are kept. `RUNS_DB=memory` keeps it in memory only. On Cloud Run the file system lives in memory, so `RUNS_DB=memory` is usually the better choice for a separately deployed Worker
@@ -260,7 +276,7 @@ To manage definitions in a repository and change them only through pull requests
 
 - Create and save actions are hidden, and create and save requests to the API are refused with 403. The editor is read-only
 - Test runs are still available, but they use the saved definition, not the submitted one (so the UI can't be used to run arbitrary definitions). Only the trigger input can be changed
-- Even read-only, there is no authentication, and it isn't meant to be exposed. Test runs actually execute the saved definition's `http` steps (GET and `sendInTest: true`) and `llm` steps, with the trigger input expanded into them. Even when read-only, don't make it reachable from other machines
+- Even read-only, there is no authentication, and it isn't meant to be exposed. Test runs with real calls actually execute the saved definition's `http` steps (GET and `sendInTest: true`) and `llm` steps, with the trigger input expanded into them. Even when read-only, don't make it reachable from other machines
 - Since nothing is saved from the UI, scheduled run registrations don't change until you restart after pulling the repository changes (`tasuki dev` watches the folder, so there they change right away)
 
 ## Development

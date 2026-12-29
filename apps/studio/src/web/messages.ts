@@ -4,12 +4,14 @@ import type { DebugMessages } from "./messages-debug.ts";
 import type { EditMessages } from "./messages-edit.ts";
 import { en } from "./messages-en.ts";
 import { ja } from "./messages-ja.ts";
+import type { TestModeMessages } from "./messages-test-mode.ts";
 
 export type { Locale };
 
 /** 画面の文言。エンジンが返すエラー文は含まない（日本語のまま出る） */
 export type Messages = EditMessages &
-  DebugMessages & {
+  DebugMessages &
+  TestModeMessages & {
     lang: Locale;
     dateLocale: string;
     slackStatus: (connected: boolean) => string;
@@ -38,8 +40,6 @@ export type Messages = EditMessages &
     workflows: string;
     newWorkflow: string;
     readOnlyNote: string;
-    testRunNote: string;
-    testRunNoteReadOnly: string;
     invalidDefinition: string;
     recentRuns: string;
     definition: string;

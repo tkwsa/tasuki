@@ -27,14 +27,14 @@ export async function runJob(
   const history = d1History(env.DB);
   const token = env.SLACK_BOT_TOKEN ?? "";
   const poster = token === "" ? null : slackPoster(token, fetch);
-  const { run } = createWorkerRuntime(store, history, function slack() {
-    return poster;
-  });
-  const handle = createJobHandler({ store, run, history, fetch });
   const startedAt = new Date().toISOString();
   try {
     await step.do("run", RUN_ONCE, async function () {
-      const result = await handle(job);
+      // 環境変数の書き間違いで投げたときも、下で失敗として残す
+      const { run } = createWorkerRuntime(store, history, function slack() {
+        return poster;
+      });
+      const result = await createJobHandler({ store, run, history, fetch })(job);
       return result?.cause ?? result?.status ?? "skipped";
     });
   } catch (error) {

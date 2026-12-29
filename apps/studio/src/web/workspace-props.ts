@@ -14,6 +14,8 @@ export type WorkspaceProps = {
   readOnly: boolean;
   /** テスト実行ができるか。できなければ、入力やボタンも出さない */
   canTest: boolean;
+  /** テスト実行が外部を実際に呼びうるか。false なら切り替えを出さない */
+  externalCalls: boolean;
   /** 保存できたとき（新規なら作った id へ移る） */
   onSaved: (id: string) => void;
 };

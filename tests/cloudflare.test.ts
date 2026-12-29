@@ -345,6 +345,21 @@ describe("Workflows で動かす Job", () => {
     );
   });
 
+  it("環境変数を書き間違えていたら、動かせなかったことを履歴に残す", async (t) => {
+    t.mock.method(console, "error", () => undefined);
+    process.env.HTTP_ALLOWED_HOSTS = "https://a.test/path";
+    t.after(() => {
+      delete process.env.HTTP_ALLOWED_HOSTS;
+    });
+    const env = setupEnv();
+    const step = {
+      do: async (_name: string, _config: object, callback: () => Promise<string>) => callback(),
+    };
+    await assert.rejects(runJob(env, store, job, step), /許可する宛先/);
+    const [run] = await d1History(env.DB).list();
+    assert.match(run?.error?.message ?? "", /許可する宛先を読めない/);
+  });
+
   it("ワークフローの失敗と、定義が無いことを、step の戻り値で見分けられる", async (t) => {
     t.mock.method(console, "error", () => undefined);
     const failing = staticStore({

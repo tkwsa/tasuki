@@ -91,6 +91,15 @@ describe("Cloudflare の画面", () => {
       for (const path of ["/", "/studio/studio.js", "/api/runs"]) {
         assert.equal((await open(path, jwt)).status, 403);
       }
+      for (const [method, path] of [
+        ["POST", "/api/workflows"],
+        ["PUT", "/api/workflows/daily"],
+        ["POST", "/api/test"],
+      ] as const) {
+        const response = await open(path, jwt, { method, body: "{}" });
+        assert.equal(await response.text(), await (await open("/", jwt)).text());
+        assert.equal(response.status, 403);
+      }
     }
   });
 
@@ -129,6 +138,14 @@ describe("Cloudflare の画面", () => {
     assert.equal((await write("POST", "/api/workflows")).status, 403);
     assert.equal((await write("PUT", "/api/workflows/daily")).status, 403);
     assert.equal((await write("POST", "/api/test")).status, 403);
+    // 途中経過を流す形でも、模擬の実行でも同じ。ほかのメソッドは受け口が無い
+    for (const extra of [{ stream: true }, { simulate: true }]) {
+      const body = JSON.stringify({ id: "daily", ...extra });
+      const headers = { "content-type": "application/json" };
+      assert.equal((await open("/api/test", jwt, { method: "POST", headers, body })).status, 403);
+    }
+    assert.equal((await write("PATCH", "/api/workflows/daily")).status, 404);
+    assert.equal((await write("DELETE", "/api/workflows/daily")).status, 404);
   });
 
   it("鍵が替わったら取り直すが、知らない鍵が続いても取りに行きすぎない", async (t) => {

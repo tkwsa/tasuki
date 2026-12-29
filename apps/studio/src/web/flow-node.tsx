@@ -1,8 +1,13 @@
 import { Handle, type Node, type NodeProps, Position } from "@xyflow/react";
 import type { GraphNode, InsertAt } from "./graph-model.ts";
+import { MAX_FIELDS } from "./graph-types.ts";
+import type { Messages } from "./messages.ts";
+import { NodeIcon } from "./node-icon.tsx";
+import { NodeStatusMark } from "./node-status.tsx";
 import type { NodeStatus } from "./run-status.ts";
 
 export type FlowNodeData = {
+  t: Messages;
   node: GraphNode;
   status?: NodeStatus;
   /** add の枠を押したとき */
@@ -16,35 +21,50 @@ function className(base: string, data: FlowNodeData): string {
   return [base, data.node.kind, data.status].filter(Boolean).join(" ");
 }
 
+/** 絵・名前・種類・状態の行。どの種類のノードにも出す */
+function NodeHead({ data }: { data: FlowNodeData }) {
+  const { node, t } = data;
+  return (
+    <div className="flow-node-head">
+      <NodeIcon type={node.badge} />
+      <div className="flow-node-name">
+        <strong title={node.title}>{node.title}</strong>
+        <span className="flow-node-type">{node.badge}</span>
+      </div>
+      {data.pinned === true ? <span className="pin-mark">{t.pinnedMark}</span> : null}
+      {data.status === undefined ? null : <NodeStatusMark t={t} status={data.status} />}
+    </div>
+  );
+}
+
+function ConditionRow({ data }: { data: FlowNodeData }) {
+  const { node, t } = data;
+  return node.condition === undefined ? null : (
+    <p className="flow-condition" title={`${node.condition}\n${t.ifHint}`}>
+      <span>{t.ifLabel}</span> <code>{node.condition}</code>
+    </p>
+  );
+}
+
 /** トリガーとステップ。上下に線の口を持つ */
 export function StepNode({ data }: NodeProps<FlowNode>) {
   const { node } = data;
   return (
     <div className={className("flow-node", data)}>
       <Handle type="target" position={Position.Top} isConnectable={false} />
-      <div className="flow-node-head">
-        <span className="badge">{node.badge}</span>
-        <strong title={node.title}>{node.title}</strong>
-        {data.pinned === true ? <span className="pin-mark">pin</span> : null}
-        {data.status === undefined ? null : (
-          <span className="status-dot" data-status={data.status} title={data.status} />
-        )}
-      </div>
+      <NodeHead data={data} />
+      <ConditionRow data={data} />
       <dl>
-        {node.fields
-          .filter(function withoutCondition([key]) {
-            return key !== "if";
-          })
-          .slice(0, 2)
-          .map(function renderField([key, value]) {
-            return (
-              <div key={key}>
-                <dt>{key}</dt>
-                <dd title={value}>{value}</dd>
-              </div>
-            );
-          })}
+        {node.fields.slice(0, MAX_FIELDS).map(function renderField([key, value]) {
+          return (
+            <div key={key}>
+              <dt>{key}</dt>
+              <dd title={value}>{value}</dd>
+            </div>
+          );
+        })}
       </dl>
+      {node.hint === undefined ? null : <p className="flow-hint">{node.hint}</p>}
       <Handle type="source" position={Position.Bottom} isConnectable={false} />
     </div>
   );
@@ -53,14 +73,16 @@ export function StepNode({ data }: NodeProps<FlowNode>) {
 /** 中にステップを持つ入れ物（loop と onError） */
 export function GroupNode({ data }: NodeProps<FlowNode>) {
   const { node } = data;
+  const [items] = node.fields;
   return (
     <div className={className("flow-group", data)}>
       <Handle type="target" position={Position.Top} isConnectable={false} />
-      <div className="flow-node-head">
-        <span className="badge">{node.badge}</span>
-        <strong title={node.title}>{node.title}</strong>
-        {node.fields[0] === undefined ? null : <code>{node.fields.at(-1)?.[1]}</code>}
-      </div>
+      <NodeHead data={data} />
+      <ConditionRow data={data} />
+      <p className="flow-hint" title={items?.[1]}>
+        {node.hint}
+        {items === undefined ? null : <code>{items[1]}</code>}
+      </p>
       <Handle type="source" position={Position.Bottom} isConnectable={false} />
     </div>
   );

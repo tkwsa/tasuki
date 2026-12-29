@@ -1,6 +1,7 @@
 import type { Messages } from "./messages.ts";
 import { DEBUG_MESSAGES } from "./messages-debug.ts";
 import { EDIT_MESSAGES } from "./messages-edit.ts";
+import { GRAPH_MESSAGES } from "./messages-graph.ts";
 import { TEST_MODE_MESSAGES } from "./messages-test-mode.ts";
 import { VERSION_MESSAGES } from "./messages-version.ts";
 
@@ -20,6 +21,7 @@ steps:
 
 export const ja: Messages = {
   ...EDIT_MESSAGES.ja,
+  ...GRAPH_MESSAGES.ja,
   ...DEBUG_MESSAGES.ja,
   ...TEST_MODE_MESSAGES.ja,
   ...VERSION_MESSAGES.ja,
@@ -65,7 +67,6 @@ export const ja: Messages = {
   stoppedBy(stepId) {
     return `${stepId} で止まった`;
   },
-  onError: "失敗したとき（onError）",
   skipCause(cause) {
     switch (cause.kind) {
       case "previous-failed":
@@ -97,12 +98,10 @@ export const ja: Messages = {
   saved: "保存した",
   payloadNotObject: "トリガー入力は JSON のオブジェクトにする",
   invalidDefinition: "定義エラー",
-  graph: "グラフ",
   testResult: "テスト結果",
   running: "実行中…",
   unsaved: "未保存の変更あり",
   valid: "正しい定義",
-  staleGraph: "定義にエラーがあるので、最後に正しかったときのグラフを出している",
   pickWorkflow: "左の一覧からワークフローを選ぶか、新しく作る",
   requestFailed(status) {
     return `サーバーへの依頼に失敗した（${status}）`;

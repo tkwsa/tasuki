@@ -1,0 +1,50 @@
+/* if。満たさなければこのステップだけ飛ばす */
+.flow-condition {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 20px;
+  margin: 0;
+}
+
+.flow-condition span {
+  flex: 0 0 auto;
+  padding: 0 6px;
+  border: 1px dashed currentColor;
+  border-radius: 4px;
+  font-size: 11px;
+  line-height: 1.4;
+}
+
+.flow-hint {
+  height: 20px;
+  margin: 0;
+  color: var(--wanoiro-muted);
+  font-size: 11px;
+  line-height: 20px;
+}
+
+.flow-hint code {
+  margin-left: 6px;
+  font-size: 11px;
+}
+
+.flow-node dl {
+  margin: 0;
+}
+
+.flow-node dl div {
+  display: flex;
+  gap: 6px;
+  height: 20px;
+}
+
+.flow-node dt {
+  flex: 0 0 auto;
+  color: var(--wanoiro-muted);
+}
+
+.flow-node dd {
+  margin: 0;
+  font-family: ui-monospace, monospace;
+}

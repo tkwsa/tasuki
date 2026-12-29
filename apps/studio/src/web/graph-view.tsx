@@ -1,15 +1,20 @@
-import { Background, Controls, ReactFlow, useNodesState } from "@xyflow/react";
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { Background, Controls, ReactFlow } from "@xyflow/react";
+import { useCallback, useMemo, useRef } from "react";
 import type { Pins } from "./debug/pins.ts";
 import { dropIndex } from "./drag-order.ts";
 import { toFlowEdges, toFlowNodes } from "./flow-elements.ts";
 import { NODE_TYPES } from "./flow-node.tsx";
+import { FollowWidth } from "./follow-width.tsx";
 import type { Graph, InsertAt } from "./graph-model.ts";
 import { EDGE_TYPES } from "./insert-edge.tsx";
+import type { Messages } from "./messages.ts";
 import type { NodeStatus } from "./run-status.ts";
+import { useFlowNodes } from "./use-flow-nodes.ts";
+import { useMoved } from "./use-moved.ts";
 import { useNarrow } from "./use-narrow.ts";
 
 type Props = {
+  t: Messages;
   graph: Graph;
   statuses: Map<string, NodeStatus>;
   selected: string | null;
@@ -29,7 +34,8 @@ type Props = {
 /** 定義のグラフ。並べ方は定義から決まり、編集できるときは同じ列の中でだけドラッグで並べ替えられる */
 export function GraphView(props: Props) {
   const narrow = useNarrow();
-  const { graph, statuses, selected, onSelect, editable, pinned, fitKey } = props;
+  const container = useRef<HTMLDivElement>(null);
+  const { t, graph, statuses, selected, onSelect, editable, pinned, fitKey } = props;
   // ＋ の押し先は描くたびに変わるので、ノードを作り直さないよう最新のものを参照で引く
   const latest = useRef(props);
   latest.current = props;
@@ -37,20 +43,16 @@ export function GraphView(props: Props) {
     latest.current.onInsert(at);
   }, []);
   const onInsert = editable ? insertAt : undefined;
+  const viewKey = `${fitKey}:${narrow}`;
+  // 利用者が表示範囲を動かしたか。別のワークフローを開いたら忘れる
+  const { moved, markMoved } = useMoved(viewKey);
   const model = useMemo(
     function buildNodes() {
-      return toFlowNodes(graph, { statuses, selected, onInsert, pinned });
+      return toFlowNodes(graph, { t, statuses, selected, onInsert, pinned });
     },
-    [graph, statuses, selected, onInsert, pinned],
+    [t, graph, statuses, selected, onInsert, pinned],
   );
-  // ドラッグの途中は位置を手元で動かし、定義が変わったら定義の並びに戻す
-  const [nodes, setNodes, onNodesChange] = useNodesState(model);
-  useEffect(
-    function followModel() {
-      setNodes(model);
-    },
-    [model, setNodes],
-  );
+  const { nodes, onNodesChange, resetNodes } = useFlowNodes(model);
   const edges = useMemo(
     function buildEdges() {
       return toFlowEdges(graph, { statuses, onInsert });
@@ -58,18 +60,18 @@ export function GraphView(props: Props) {
     [graph, statuses, onInsert],
   );
   return (
-    <div className="graph-view">
+    <div className="graph-view" ref={container}>
       <ReactFlow
-        key={`${fitKey}:${narrow}`}
+        key={viewKey}
         nodes={nodes}
         edges={edges}
         nodeTypes={NODE_TYPES}
         edgeTypes={EDGE_TYPES}
         onNodesChange={onNodesChange}
-        // 既定（0.5）では、狭い画面で全体が入りきらない
-        minZoom={narrow ? 0.2 : 0.5}
-        fitView
-        fitViewOptions={{ maxZoom: 1 }}
+        // 最初の倍率は FollowWidth が決める。ここは、手で縮めて全体を見られる下限
+        minZoom={0.2}
+        maxZoom={1.5}
+        onMoveStart={markMoved}
         nodesConnectable={false}
         onNodeClick={function selectNode(_event, node) {
           if (node.type !== "add") {
@@ -79,14 +81,21 @@ export function GraphView(props: Props) {
         onNodeDragStop={function reorder(_event, node) {
           const toIndex = dropIndex(graph.nodes, node.id, node.position.y + (node.height ?? 0) / 2);
           if (toIndex === null) {
-            setNodes(model);
+            resetNodes();
           } else {
             latest.current.onMove(node.id, toIndex);
           }
         }}
       >
         <Background gap={20} size={1} />
-        <Controls showInteractive={false} />
+        <FollowWidth graph={graph} container={container} moved={moved} />
+        <Controls
+          showInteractive={false}
+          fitViewOptions={{ maxZoom: 1 }}
+          onZoomIn={markMoved}
+          onZoomOut={markMoved}
+          onFitView={markMoved}
+        />
       </ReactFlow>
     </div>
   );

@@ -1,14 +1,16 @@
 import type { Workflow } from "@tasuki/core/workflow/schema.ts";
 import { describeTrigger, triggerFields } from "./describe-trigger.ts";
-import { addNode, column, type LayoutContext } from "./graph-column.ts";
+import { column, type LayoutContext } from "./graph-column.ts";
+import { addNode } from "./graph-content.ts";
 import {
+  centerIn,
   GAP,
   type Graph,
   type GraphNode,
   HEADER,
   LANE_GAP,
-  NODE_HEIGHT,
   NODE_WIDTH,
+  nodeHeight,
   PAD,
 } from "./graph-types.ts";
 import type { Messages } from "./messages.ts";
@@ -21,18 +23,21 @@ export type { Graph, GraphEdge, GraphNode, InsertAt, NodeKind } from "./graph-ty
  */
 export function buildGraph(t: Messages, workflow: Workflow, editable = false): Graph {
   const ctx: LayoutContext = { t, editable };
+  const fields = triggerFields(workflow.trigger);
+  const height = nodeHeight({ fields });
   const trigger: GraphNode = {
     id: "trigger",
     kind: "trigger",
-    badge: "trigger",
+    badge: workflow.trigger.type,
     title: describeTrigger(t, workflow.trigger),
-    fields: triggerFields(workflow.trigger),
+    fields,
     x: 0,
     y: 0,
     width: NODE_WIDTH,
-    height: NODE_HEIGHT,
+    height,
   };
-  const main = column(ctx, workflow.steps, "steps", 0, NODE_HEIGHT + GAP);
+  const main = column(ctx, workflow.steps, "steps", 0, height + GAP);
+  centerIn([trigger], 0, main.width);
   const edges = [...main.edges];
   if (workflow.steps.length > 0) {
     const insert = { seq: "steps", index: 0 };
@@ -45,7 +50,7 @@ export function buildGraph(t: Messages, workflow: Workflow, editable = false): G
     const lane = column(ctx, handlers, "onError", PAD, HEADER, "onError");
     const size = { width: lane.width + PAD * 2, height: HEADER + lane.height + PAD };
     const node = { id: "onError", kind: "lane" as const, badge: "onError", title: t.onError };
-    graph.nodes.push({ ...node, fields: [], x, y: 0, ...size }, ...lane.nodes);
+    graph.nodes.push({ ...node, fields: [], hint: t.onErrorHint, x, y: 0, ...size }, ...lane.nodes);
     graph.edges.push(...lane.edges);
   } else if (editable) {
     graph.nodes.push({ ...addNode("onError", 0, x, 0), title: t.onError });

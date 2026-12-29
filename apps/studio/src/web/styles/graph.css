@@ -30,48 +30,33 @@
 .flow-node-head {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   min-width: 0;
 }
 
-.flow-node-head .status-dot {
-  margin-left: auto;
-}
-
-.flow-node-head code {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--wanoiro-muted);
-}
-
-.flow-node-head strong {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.flow-group .flow-node-head strong {
-  flex-shrink: 0;
-}
-
-.flow-node dl {
-  margin: 4px 0 0;
-}
-
-.flow-node dl div {
+.flow-node-name {
   display: flex;
-  gap: 6px;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.3;
 }
 
-.flow-node dt {
+.flow-node-name strong {
+  font-size: 13px;
+}
+
+.flow-node-type {
   color: var(--wanoiro-muted);
+  font-size: 11px;
 }
 
+.flow-node-name strong,
+.flow-node code,
+.flow-group code,
+.flow-hint,
 .flow-node dd {
-  margin: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-family: ui-monospace, monospace;
 }

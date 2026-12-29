@@ -6,7 +6,7 @@ function describeComparison({ value, operator, operand }: Comparison): string {
   return `${value} ${operator} ${String(operand)}`;
 }
 
-function describeCondition(t: Messages, condition: Condition): string {
+export function describeCondition(t: Messages, condition: Condition): string {
   if ("all" in condition) {
     return condition.all.map(describeComparison).join(t.and);
   }
@@ -16,7 +16,8 @@ function describeCondition(t: Messages, condition: Condition): string {
   return describeComparison(condition);
 }
 
-function typeFields(t: Messages, step: Step): Field[] {
+/** グラフのステップに並べる項目（if は別に出す） */
+export function stepFields(t: Messages, step: Step): Field[] {
   switch (step.type) {
     case "template":
       return [["text", step.text]];
@@ -67,12 +68,4 @@ function typeFields(t: Messages, step: Step): Field[] {
     case "loop":
       return [["items", step.items]];
   }
-}
-
-/** フロー図のステップに並べる項目 */
-export function stepFields(t: Messages, step: Step): Field[] {
-  return [
-    ...opt("if", step.if === undefined ? undefined : describeCondition(t, step.if)),
-    ...typeFields(t, step),
-  ];
 }

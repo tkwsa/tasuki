@@ -1,6 +1,7 @@
 import type { Messages } from "./messages.ts";
 import { DEBUG_MESSAGES } from "./messages-debug.ts";
 import { EDIT_MESSAGES } from "./messages-edit.ts";
+import { GRAPH_MESSAGES } from "./messages-graph.ts";
 import { TEST_MODE_MESSAGES } from "./messages-test-mode.ts";
 import { VERSION_MESSAGES } from "./messages-version.ts";
 
@@ -20,6 +21,7 @@ steps:
 
 export const en: Messages = {
   ...EDIT_MESSAGES.en,
+  ...GRAPH_MESSAGES.en,
   ...DEBUG_MESSAGES.en,
   ...TEST_MODE_MESSAGES.en,
   ...VERSION_MESSAGES.en,
@@ -65,7 +67,6 @@ export const en: Messages = {
   stoppedBy(stepId) {
     return `Stopped at ${stepId}`;
   },
-  onError: "When a step fails (onError)",
   skipCause(cause) {
     switch (cause.kind) {
       case "previous-failed":
@@ -97,12 +98,10 @@ export const en: Messages = {
   saved: "Saved",
   payloadNotObject: "The trigger input must be a JSON object",
   invalidDefinition: "Invalid definition",
-  graph: "Graph",
   testResult: "Test result",
   running: "Running…",
   unsaved: "Unsaved changes",
   valid: "Valid definition",
-  staleGraph: "The definition has errors, so this is the graph from when it was last valid",
   pickWorkflow: "Pick a workflow on the left, or create a new one",
   requestFailed(status) {
     return `The request to the server failed (${status})`;

@@ -33,7 +33,18 @@ function declarations(id: WanoiroThemeId): string {
     .join(" ");
 }
 
+/** グラフのノードの種類の色。テーマのトークンは実行の状態と同じ色になるので、別の色を決めておく */
+const TONES = Object.entries({
+  external: WANOIRO_HEX.asagiiro,
+  ai: WANOIRO_HEX.sumireiro,
+  flow: WANOIRO_HEX.yamabukiiro,
+})
+  .map(function ([name, color]) {
+    return `--tone-${name}: ${color};`;
+  })
+  .join(" ");
+
 /** テーマのトークンを --wanoiro-* として定義し、ページの地と文字を塗る CSS（画面・デモ・LP で共通） */
-export const THEME_CSS = `:root { color-scheme: light dark; ${declarations(LIGHT_THEME)} }
+export const THEME_CSS = `:root { color-scheme: light dark; ${declarations(LIGHT_THEME)} ${TONES} }
 @media (prefers-color-scheme: dark) { :root { ${declarations(DARK_THEME)} } }
 body { background: var(--wanoiro-background); color: var(--wanoiro-foreground); }`;

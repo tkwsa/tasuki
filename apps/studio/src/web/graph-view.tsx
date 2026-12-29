@@ -73,6 +73,8 @@ export function GraphView(props: Props) {
         maxZoom={1.5}
         onMoveStart={markMoved}
         nodesConnectable={false}
+        // 選んだ loop の枠が、中の線の ＋ を覆わないように
+        elevateNodesOnSelect={false}
         onNodeClick={function selectNode(_event, node) {
           if (node.type !== "add") {
             onSelect(node.id);

@@ -30,7 +30,7 @@ export function initialViewport(graph: Graph, width: number, height: number): Vi
   const bottom = edge("bottom", roots);
   const [roomX, roomY] = [width - MARGIN * 2, height - MARGIN * 2];
   const fit = Math.min(1, roomX / all, roomY / bottom);
-  const zoom = Math.max(fit, Math.min(1, Math.max(READABLE_ZOOM, roomX / all)));
+  const zoom = fit >= READABLE_ZOOM ? fit : Math.min(1, Math.max(READABLE_ZOOM, roomX / all));
   const shown = all * zoom <= roomX ? all : column;
   return {
     // steps の列も入りきらないほど狭ければ、左端を合わせる

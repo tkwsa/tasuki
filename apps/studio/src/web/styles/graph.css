@@ -23,8 +23,9 @@
   background: color-mix(in srgb, var(--wanoiro-surface) 30%, transparent);
 }
 
+/* 赤は失敗の色なので使わない */
 .flow-group.lane {
-  border-color: var(--wanoiro-error);
+  border-color: var(--tone-flow);
 }
 
 .flow-node-head {

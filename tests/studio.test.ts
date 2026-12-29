@@ -136,6 +136,14 @@ steps:
     const roomy = initialViewport(graph, 2000, 3000);
     assert.equal(roomy.zoom, 1);
     assert.ok(roomy.y > 24);
+    // 高さが少し足りないだけなら、読める範囲で縮めて全体を入れる
+    const bottom = Math.max(
+      ...graph.nodes
+        .filter((node) => node.parent === undefined)
+        .map((node) => node.y + node.height),
+    );
+    const snug = initialViewport(graph, 2000, bottom * 0.9 + 48);
+    assert.ok(Math.abs(snug.zoom - 0.9) < 0.001);
     // onError の列まで入らない幅なら、steps の列を中央に出す
     const lane = buildGraph(t, parse(source));
     const narrow = initialViewport(lane, 390, 300);

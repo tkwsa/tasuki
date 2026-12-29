@@ -1,7 +1,6 @@
 import type { JsonObject, JsonValue, LeafStep } from "../schema.ts";
 import { render } from "../template.ts";
-import type { EngineDeps } from "./deps.ts";
-import { StepError, type StepOutcome } from "./runtime.ts";
+import { type Runtime, StepError, type StepOutcome } from "./runtime.ts";
 
 const DEFAULT_HTTP_TIMEOUT_MS = 10_000;
 
@@ -22,7 +21,7 @@ type HttpStep = Extract<LeafStep, { type: "http" }>;
 export async function runHttp(
   step: HttpStep,
   context: JsonObject,
-  deps: EngineDeps,
+  { deps, signal }: Runtime,
 ): Promise<StepOutcome> {
   const url = render(step.url, context);
   const headers: Record<string, string> = {};
@@ -39,11 +38,12 @@ export async function runHttp(
     return { input, output: { status: null, ok: true, body: null, dryRun: true } };
   }
 
+  const timeout = AbortSignal.timeout(deps.httpTimeoutMs ?? DEFAULT_HTTP_TIMEOUT_MS);
   const response = await deps.fetch(url, {
     method: step.method,
     headers,
     body,
-    signal: AbortSignal.timeout(deps.httpTimeoutMs ?? DEFAULT_HTTP_TIMEOUT_MS),
+    signal: signal === undefined ? timeout : AbortSignal.any([timeout, signal]),
   });
   const output: JsonObject = {
     status: response.status,

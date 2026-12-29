@@ -401,6 +401,44 @@ describe("新しいステップ", () => {
     assert.equal(peak, 2);
   });
 
+  it("途中経過を渡し、枠を待っている呼び出しは止めると列から抜ける", {
+    timeout: 1000,
+  }, async () => {
+    const finish: (() => void)[] = [];
+    const limited = limitConcurrency(
+      {
+        complete: (request, onText) =>
+          new Promise((done) => {
+            onText?.(request.prompt);
+            finish.push(() => done(inner.complete(request)));
+          }),
+      },
+      1,
+    );
+    const inner = fakeLlm();
+    const texts: string[] = [];
+    const call = (prompt: string, signal?: AbortSignal) =>
+      limited.complete(
+        { model: "m", prompt, maxTokens: 1, timeoutMs: 1, maxRetries: 0 },
+        (text) => texts.push(text),
+        signal,
+      );
+    const tick = (): Promise<void> => new Promise((done) => setImmediate(done));
+    const controller = new AbortController();
+    const first = call("1");
+    const second = call("2", controller.signal);
+    const third = call("3");
+    await tick();
+    controller.abort();
+    await assert.rejects(second);
+    finish.shift()?.();
+    await first;
+    await tick();
+    finish.shift()?.();
+    await third;
+    assert.deepEqual(texts, ["1", "3"]);
+  });
+
   // 枠が漏れると次の呼び出しが永久に待つので、時間で打ち切る
   it("呼び出しが失敗しても同時実行の枠を返す", { timeout: 1000 }, async () => {
     const failing = limitConcurrency(

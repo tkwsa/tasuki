@@ -1,3 +1,4 @@
+import { isCancelled } from "./engine/cancel.ts";
 import type { RunDebug } from "./engine/debug.ts";
 import type { EngineDeps } from "./engine/deps.ts";
 import { redactor } from "./engine/redact.ts";
@@ -55,6 +56,7 @@ export async function runWorkflow(
   };
   if (options.mode === "test" && options.debug !== undefined) {
     runtime.debug = options.debug;
+    runtime.signal = options.debug.signal;
   }
   const sequence = await runSequence(workflow.steps, context, outputs, runtime);
   // 失敗を知らせる手順。steps の出力に加えて、失敗したステップと理由（伏せ字にしたもの）を引ける。
@@ -63,7 +65,7 @@ export async function runWorkflow(
     runtime.stepsRun = 0;
   }
   const onError =
-    sequence.error !== undefined && workflow.onError !== undefined
+    sequence.error !== undefined && workflow.onError !== undefined && !isCancelled(runtime)
       ? await runSequence(
           workflow.onError,
           { ...context, error: { ...sequence.error } },

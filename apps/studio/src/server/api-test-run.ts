@@ -55,9 +55,12 @@ export function createTestRun(deps: UiRoutesDeps) {
     const trigger = payload ?? sampleInput(parsed.workflow.trigger);
     const options = { mode: "test" as const, source: "ui" as const };
     if (body.stream !== true) {
-      return c.json(await runWorkflow(parsed.workflow, trigger, { ...options, debug }));
+      const { signal } = c.req.raw;
+      return c.json(
+        await runWorkflow(parsed.workflow, trigger, { ...options, debug: { ...debug, signal } }),
+      );
     }
-    // 途中経過（event）を流し、最後に結果（result）を送る
+    // 途中経過（event）を流し、最後に結果（result）を送る。画面が閉じたら実行も止める
     return streamSSE(
       c,
       async function send(stream) {
@@ -68,9 +71,14 @@ export function createTestRun(deps: UiRoutesDeps) {
             return stream.writeSSE({ event: "event", data: JSON.stringify(event) });
           });
         }
+        const closed = new AbortController();
+        stream.onAbort(function stop() {
+          closed.abort();
+        });
+        const signal = AbortSignal.any([closed.signal, c.req.raw.signal]);
         const run = await runWorkflow(parsed.workflow, trigger, {
           ...options,
-          debug: { ...debug, onEvent },
+          debug: { ...debug, onEvent, signal },
         });
         await tail;
         await stream.writeSSE({ event: "result", data: JSON.stringify(run) });

@@ -6,6 +6,7 @@ import { describe, it } from "node:test";
 import { createUiApp } from "../apps/studio/src/server/app.ts";
 import { pinsBefore } from "../apps/studio/src/web/debug/pins.ts";
 import {
+  type LlmClient,
   type RunEvent,
   type RunResult,
   runWorkflow,
@@ -14,7 +15,7 @@ import { MemoryRunHistory } from "../packages/core/src/workflow/history.ts";
 import { createRunner } from "../packages/core/src/workflow/runner.ts";
 import { WorkflowStore } from "../packages/core/src/workflow/store.ts";
 import { directoryFiles } from "../packages/core/src/workflow/store-fs.ts";
-import { fakeDeps, fakeLlm, loadWorkflow } from "./helpers.ts";
+import { fakeDeps, fakeLlm, load, loadWorkflow } from "./helpers.ts";
 
 const source = `id: debug
 name: Debug
@@ -168,6 +169,75 @@ describe("テスト実行のデバッグ", () => {
   });
 });
 
+describe("テスト実行の中止", () => {
+  /** signal が中止になるまで返らない LLM */
+  const hanging = () => ({
+    complete: (_request: object, _onText?: (text: string) => void, signal?: AbortSignal) =>
+      new Promise<never>((_done, reject) => {
+        signal?.addEventListener("abort", () => reject(new Error("aborted")));
+      }),
+  });
+  const guarded = loadWorkflow(`${source}onError:
+  - id: report
+    type: slack.post
+    text: failed
+`);
+
+  it("待っている llm を打ち切り、残りも onError も動かさない", async () => {
+    const deps = { ...fakeDeps(), llm: hanging() };
+    const controller = new AbortController();
+    const running = runWorkflow(
+      guarded,
+      trigger,
+      { ...test, debug: { signal: controller.signal } },
+      deps,
+    );
+    controller.abort();
+    const run = await running;
+    assert.deepEqual(ids(run), ["ask:failed", "compose:skipped", "each:skipped", "done:skipped"]);
+    assert.deepEqual(run.error, { stepId: "ask", message: "テスト実行を途中で止めた" });
+    assert.equal(run.onError, undefined);
+  });
+
+  it("呼んだ先と loop の中でも、http を打ち切って次へ進まない", async () => {
+    const inner = load(
+      "  - id: get\n    type: http\n    url: https://example.com\n  - id: after\n    type: http\n    url: https://example.com",
+      "inner",
+    );
+    const outer = load(
+      '  - id: each\n    type: loop\n    items: "{{ trigger.items }}"\n    steps:\n      - id: call\n        type: workflow\n        workflow: inner',
+    );
+    const controller = new AbortController();
+    let requests = 0;
+    const hangingFetch = ((_url: string, init?: RequestInit) => {
+      requests += 1;
+      return new Promise((_done, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(new Error("aborted")));
+        setImmediate(() => controller.abort());
+      });
+    }) as typeof fetch;
+    const run = await runWorkflow(
+      outer,
+      trigger,
+      { ...test, debug: { signal: controller.signal } },
+      { ...fakeDeps(), fetch: hangingFetch, workflows: async () => inner },
+    );
+    assert.equal(run.status, "failed");
+    assert.match(run.error?.message ?? "", /途中で止めた/);
+    assert.equal(requests, 1);
+  });
+
+  it("本番の実行は、合図があっても止まらない", async () => {
+    const run = await runWorkflow(
+      workflow,
+      trigger,
+      { mode: "live", source: "ui", debug: { signal: AbortSignal.abort() } },
+      { ...fakeDeps(), llm: fakeLlm() },
+    );
+    assert.equal(run.status, "succeeded");
+  });
+});
+
 describe("テスト実行の API", () => {
   const setup = async () => {
     const dir = await mkdtemp(join(tmpdir(), "tasuki-debug-"));
@@ -197,6 +267,35 @@ describe("テスト実行の API", () => {
     const result = text.split("event: result\ndata: ")[1] ?? "";
     const run = JSON.parse(result.trim()) as RunResult;
     assert.deepEqual(ids(run).slice(2), ["each:skipped", "done:skipped"]);
+  });
+
+  it("途中経過を読むのをやめると、実行を止めて履歴に残す", { timeout: 5000 }, async () => {
+    const dir = await mkdtemp(join(tmpdir(), "tasuki-debug-"));
+    const history = new MemoryRunHistory();
+    const llm: LlmClient = {
+      complete: (_request, onText, signal) =>
+        new Promise((_done, reject) => {
+          onText?.("a");
+          signal?.addEventListener("abort", () => reject(new Error("aborted")));
+        }),
+    };
+    const app = createUiApp({
+      store: new WorkflowStore(directoryFiles(dir)),
+      history,
+      run: createRunner({ ...fakeDeps(), llm }, history),
+      jobs: () => [],
+      slackConnected: () => false,
+      allowedHosts: ["localhost:80"],
+    });
+    const response = await app.request("/api/test", post({ stream: true }));
+    const reader = response.body?.getReader();
+    await reader?.read();
+    await reader?.cancel();
+    while ((await history.list()).length === 0) {
+      await new Promise((done) => setImmediate(done));
+    }
+    const [run] = await history.list();
+    assert.match(run?.error?.message ?? "", /途中で止めた/);
   });
 
   it("実行が例外で止まったら、理由を error として送る", async () => {

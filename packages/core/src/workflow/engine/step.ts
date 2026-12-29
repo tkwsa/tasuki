@@ -22,7 +22,7 @@ export async function runStep(
       return { input: { text }, output: { text } };
     }
     case "http":
-      return runHttp(step, context, deps);
+      return runHttp(step, context, runtime);
     case "slack.post":
       return runSlackPost(step, context, deps);
     case "set": {

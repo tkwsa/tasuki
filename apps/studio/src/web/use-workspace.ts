@@ -1,9 +1,9 @@
 import type { RunResult } from "@tasuki/core/workflow/engine.ts";
 import { useState } from "react";
 import type { BottomTab } from "./bottom-panel.tsx";
-import { IDLE, type LiveRun } from "./debug/live-run.ts";
+import { IDLE } from "./debug/live-run.ts";
 import type { Pins } from "./debug/pins.ts";
-import { runLive } from "./debug/run-live.ts";
+import { useRunLive } from "./debug/use-run-live.ts";
 import { useDraft } from "./draft.ts";
 import { initialPayload, parsePayload } from "./payload.ts";
 import { failureText } from "./result.ts";
@@ -30,7 +30,7 @@ export function useWorkspace(props: WorkspaceProps) {
   const [focus, setFocus] = useState<{ line: number; nonce: number } | null>(null);
   const [payload, setPayload] = useState(initialPayload(draft.lastValid));
 
-  const [live, setLive] = useState<LiveRun>(IDLE);
+  const { live, setLive, runLive } = useRunLive(api);
   const derived = useDerived(t, draft, serverErrors, run, live, !props.readOnly);
 
   function edit(next: string): void {
@@ -75,7 +75,7 @@ export function useWorkspace(props: WorkspaceProps) {
     begin();
     setTab("result");
     const request = { id, source: draft.source, payload: input.value, ...debug };
-    const result = await runLive(api, request, setLive);
+    const result = await runLive(request);
     setBusy(false);
     if (!result.ok) {
       setServerErrors(failureText(result, t.requestFailed));

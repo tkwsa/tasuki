@@ -31,6 +31,8 @@ export type Runtime = {
   stepsRun: number;
   /** テスト実行のデバッグ用の指定（固定した出力・どこまで動かすか・途中経過の受け手） */
   debug?: RunDebug;
+  /** 途中で止める合図（debug.signal）。呼んだ先のワークフローでは debug を外すので、別に持つ */
+  signal?: AbortSignal | undefined;
   /** debug.until のステップまで動かし終えたら、その id。以降のステップは飛ばす */
   reachedUntil?: string;
   /** この実行の中で読んだ、workflow ステップが呼ぶ定義（loop の中で何度呼んでも読むのは 1 回） */

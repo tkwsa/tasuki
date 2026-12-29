@@ -1,5 +1,6 @@
 import { evaluate } from "../condition.ts";
 import type { JsonObject, Step } from "../schema.ts";
+import { describeFailure, throwIfCancelled } from "./cancel.ts";
 import { emit, markUntil, pinnedResult, skipCause } from "./debug.ts";
 import { describeSkip, type Sequence, type SkipCause, type StepResult } from "./result.ts";
 import { type Runtime, StepError } from "./runtime.ts";
@@ -19,6 +20,7 @@ async function attempt(
   outputs: JsonObject,
   runtime: Runtime,
 ): Promise<Executed | null> {
+  throwIfCancelled(runtime);
   if (step.if !== undefined && !evaluate(step.if, context)) {
     return null;
   }
@@ -86,7 +88,7 @@ export async function runSequence(
         }
       }
     } catch (caught) {
-      record(failedResult(step, caught, begin, runtime.redact));
+      record(failedResult(step, describeFailure(caught, runtime), begin, runtime.redact));
     }
     markUntil(step, runtime);
   }

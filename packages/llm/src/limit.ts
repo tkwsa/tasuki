@@ -16,13 +16,24 @@ export function limitConcurrency(
   }
   let running = 0;
   const waiting: (() => void)[] = [];
-  async function acquire(): Promise<void> {
+  async function acquire(signal: AbortSignal | undefined): Promise<void> {
+    signal?.throwIfAborted();
     if (running < max) {
       running += 1;
       return;
     }
-    await new Promise<void>(function (resolve) {
-      waiting.push(resolve);
+    await new Promise<void>(function (resolve, reject) {
+      function enter(): void {
+        signal?.removeEventListener("abort", leave);
+        resolve();
+      }
+      // 止められたら列から抜ける（残すと、使わない呼び出しに枠が渡る）
+      function leave(): void {
+        waiting.splice(waiting.indexOf(enter), 1);
+        reject(signal?.reason as Error);
+      }
+      waiting.push(enter);
+      signal?.addEventListener("abort", leave, { once: true });
     });
   }
   // 待っている呼び出しがあれば、枠を返さずにそのまま渡す
@@ -35,10 +46,10 @@ export function limitConcurrency(
     }
   }
   return {
-    async complete(request) {
-      await acquire();
+    async complete(request, onText, signal) {
+      await acquire(signal);
       try {
-        return await client.complete(request);
+        return await client.complete(request, onText, signal);
       } finally {
         release();
       }

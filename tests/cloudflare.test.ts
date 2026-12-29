@@ -302,8 +302,8 @@ describe("Workflows で動かす Job", () => {
     await runJob(env, store, job, { do: (_name, _config, callback) => callback() });
     const runs = await d1History(env.DB).list();
     assert.deepEqual(
-      runs.map(({ status }) => status),
-      ["succeeded"],
+      runs.map(({ id, status }) => [id, status]),
+      [["job-1", "succeeded"]],
     );
   });
 
@@ -321,6 +321,46 @@ describe("Workflows で動かす Job", () => {
     await assert.rejects(runJob(env, store, job, step), /timed out/);
     const [run] = await d1History(env.DB).list();
     assert.equal(run?.status, "failed");
+    assert.deepEqual([run?.id, run?.cause], ["job-1", "interrupted"]);
     assert.match(run?.error?.message ?? "", /timed out/);
+  });
+
+  it("結果を残し終えてから切れたら、残っている結果を失敗で書き換えない", async (t) => {
+    t.mock.method(console, "error", () => undefined);
+    const env = setupEnv();
+    const step = {
+      do: async (name: string, _config: object, callback: () => Promise<string>) => {
+        const result = await callback();
+        if (name === "run") {
+          throw new Error("lost");
+        }
+        return result;
+      },
+    };
+    await assert.rejects(runJob(env, store, job, step), /lost/);
+    const runs = await d1History(env.DB).list();
+    assert.deepEqual(
+      runs.map(({ status }) => status),
+      ["succeeded"],
+    );
+  });
+
+  it("ワークフローの失敗と、定義が無いことを、step の戻り値で見分けられる", async (t) => {
+    t.mock.method(console, "error", () => undefined);
+    const failing = staticStore({
+      cmd: "id: cmd\nname: cmd\ntrigger: { type: command, command: /hello }\nsteps:\n  - id: s\n    type: fail\n    message: no\n",
+    });
+    const returned = async (target: Job) => {
+      const results: string[] = [];
+      await runJob(setupEnv(), failing, target, {
+        do: async (_name, _config, callback) => {
+          results.push(await callback());
+          return results[0] ?? "";
+        },
+      });
+      return results;
+    };
+    assert.deepEqual(await returned(job), ["failed"]);
+    assert.deepEqual(await returned({ ...job, workflowId: "gone" }), ["missing-definition"]);
   });
 });

@@ -82,6 +82,14 @@ Cloudflare の「Workers & Pages」→「Create application」→「GitHub」で
 - tasuki を新しくするときは、作り直した tgz を別のファイル名で `vendor/` に置き、`package.json` のパスを変えて `pnpm install` する
 - 手元で Workers の環境を試すときは、secret を `.dev.vars` に書いて `pnpm dev:cf`
 
+## 失敗に気づく
+
+**Workflows の成功は、ワークフローの成功ではない。** ステップが失敗しても、tasuki は失敗を履歴に残して処理を終えるので、Cloudflare の Workflows の画面では完了（Complete）になる。エラー（Errored）になるのは、時間切れなどで途中で切れたときだけ。
+
+- Worker の「Logs」で `event` が `run.finished`、`status` が `failed` の行を探す。項目の意味は [README の「ログ」](../README.ja.md#ログ)
+- Workflows の instance の id は、ログの `jobId` / `runId`、画面の URL（`/#/runs/<id>`）と同じ。instance の `run` ステップの戻り値にも、`succeeded` か `failed`、定義が無ければ `missing-definition` が出る
+- Slack で知らせたいワークフローには `onError` を書く。途中で切れたときは `onError` が動かないので、`run.interrupted` のログか履歴で見る
+
 ## 制限
 
 - 定期実行には `timezone` を書く（Workers の時刻は UTC なので、無ければデプロイを止める）。cron に秒は書けない（毎分しか起きないため）

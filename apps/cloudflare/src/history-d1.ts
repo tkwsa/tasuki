@@ -35,8 +35,13 @@ function serialize(run: RunResult): string {
 // テーブルを作り終えた DB（Worker が起動している間に 1 回で済ませる）
 const ready = new WeakSet<D1>();
 
+type D1RunHistory = RunHistory & {
+  /** 同じ id がもうあれば何もしない */
+  addIfMissing: (run: RunResult) => Promise<void>;
+};
+
 /** 実行結果を D1 に残す。テーブルは最初に使うときに作る */
-export function d1History(db: D1): RunHistory {
+export function d1History(db: D1): D1RunHistory {
   async function prepare(sql: string) {
     if (!ready.has(db)) {
       await db.batch(
@@ -55,13 +60,19 @@ export function d1History(db: D1): RunHistory {
       return run === undefined ? [] : [run];
     });
   }
+  async function insert(onConflict: "REPLACE" | "IGNORE", run: RunResult): Promise<void> {
+    const add = await prepare(
+      `INSERT OR ${onConflict} INTO runs (id, workflow_id, result) VALUES (?, ?, ?)`,
+    );
+    const trim = await prepare("DELETE FROM runs WHERE seq <= (SELECT MAX(seq) FROM runs) - ?");
+    await db.batch([add.bind(run.id, run.workflowId, serialize(run)), trim.bind(KEEP)]);
+  }
   return {
-    async add(run) {
-      const insert = await prepare(
-        "INSERT OR REPLACE INTO runs (id, workflow_id, result) VALUES (?, ?, ?)",
-      );
-      const trim = await prepare("DELETE FROM runs WHERE seq <= (SELECT MAX(seq) FROM runs) - ?");
-      await db.batch([insert.bind(run.id, run.workflowId, serialize(run)), trim.bind(KEEP)]);
+    add(run) {
+      return insert("REPLACE", run);
+    },
+    addIfMissing(run) {
+      return insert("IGNORE", run);
     },
     async list(workflowId) {
       return workflowId === undefined

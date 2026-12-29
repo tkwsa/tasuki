@@ -82,6 +82,14 @@ You can deploy a view-only UI for definitions and run history as a separate Work
 - To update tasuki, put the new tarball in `vendor/` under a different file name, change the path in `package.json` and run `pnpm install`
 - To try the Workers environment locally, put the secrets in `.dev.vars` and run `pnpm dev:cf`
 
+## Noticing failures
+
+**A completed Workflows instance doesn't mean the workflow succeeded.** When a step fails, tasuki records the failure and ends normally, so Cloudflare's Workflows page shows the instance as Complete. It shows Errored only when the run was cut off, for example by a timeout.
+
+- In the Worker's "Logs", look for lines where `event` is `run.finished` and `status` is `failed`. The fields are described in "[Logs](../README.md#logs)" in the README
+- The Workflows instance ID is the same as `jobId` / `runId` in the logs and the ID in the UI's URL (`/#/runs/<id>`). The return value of the instance's `run` step also shows `succeeded`, `failed`, or `missing-definition` when there is no definition
+- For workflows that should report failures to Slack, write `onError`. It doesn't run when the run is cut off, so check the `run.interrupted` logs or the history for those
+
 ## Limits
 
 - Set `timezone` on scheduled workflows. Workers run in UTC, so the build stops when it is missing. Cron expressions can't include seconds, because the Worker only wakes up every minute

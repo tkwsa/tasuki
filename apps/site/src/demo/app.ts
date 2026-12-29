@@ -32,7 +32,9 @@ export async function createDemoApp(
   };
   const run = createRunner(deps, history);
   // 定期実行の次回時刻を画面に出すために登録する。時刻が来ても投稿は作り物のまま
-  const scheduler = new Scheduler(memoryQueue(createJobHandler({ store, run, fetch: demoFetch })));
+  const scheduler = new Scheduler(
+    memoryQueue(createJobHandler({ store, run, history, fetch: demoFetch })),
+  );
   await scheduleFromStore(scheduler, store);
   const api = createStudioApi({
     store,

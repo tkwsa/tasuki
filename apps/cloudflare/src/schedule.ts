@@ -39,16 +39,11 @@ export function nextRuns(workflows: Workflow[]): { workflowId: string; nextRun: 
   });
 }
 
-/** 積む。1 件が積めなくてもほかは積む */
+/** 積む。1 件が積めなくてもほかは積む（理由は loggedQueue がログに残す） */
 export async function enqueueDue(queue: JobQueue, jobs: Job[]): Promise<void> {
-  const results = await Promise.allSettled(
+  await Promise.allSettled(
     jobs.map(function (job) {
       return enqueueScheduled(queue, job);
     }),
   );
-  for (const result of results) {
-    if (result.status === "rejected") {
-      console.error("[schedule] 積めなかった:", result.reason);
-    }
-  }
 }

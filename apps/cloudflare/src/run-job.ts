@@ -1,6 +1,8 @@
 import type { WorkflowStep } from "cloudflare:workers";
+import { failedRun } from "@tasuki/core/jobs/failed-run.ts";
 import { createJobHandler } from "@tasuki/core/jobs/handle-job.ts";
 import type { Job } from "@tasuki/core/jobs/job.ts";
+import { logEvent } from "@tasuki/core/log.ts";
 import type { WorkflowStore } from "@tasuki/core/workflow/store.ts";
 import { createWorkerRuntime } from "@tasuki/worker/runtime.ts";
 import { slackPoster } from "@tasuki/worker/slack-poster.ts";
@@ -13,7 +15,8 @@ const RECORD = { retries: { limit: 3, delay: 1000 }, timeout: "1 minute" };
 
 /**
  * Job を 1 つ動かす。時間切れや Worker の再起動で途中で切れると、エンジンは履歴を残せないので、
- * 失敗したことだけをここで残す
+ * 失敗したことだけをここで残す。ワークフローの失敗では instance は完了になり、step の戻り値と履歴・ログに失敗が出る。
+ * instance がエラーになるのは、途中で切れたときだけ
  */
 export async function runJob(
   env: TasukiEnv,
@@ -27,29 +30,23 @@ export async function runJob(
   const { run } = createWorkerRuntime(store, history, function slack() {
     return poster;
   });
-  const handle = createJobHandler({ store, run, fetch });
+  const handle = createJobHandler({ store, run, history, fetch });
   const startedAt = new Date().toISOString();
   try {
     await step.do("run", RUN_ONCE, async function () {
-      return (await handle(job))?.status ?? "missing";
+      const result = await handle(job);
+      return result?.cause ?? result?.status ?? "skipped";
     });
   } catch (error) {
     const message = `途中で切れた: ${(error as Error).message}`;
-    console.error(`[run] ${job.workflowId} ${message}`);
+    const { id: runId, workflowId, source } = job;
+    logEvent("error", "run.interrupted", { runId, workflowId, source, error: message });
     await step.do("record-failure", RECORD, async function () {
-      await history.add({
-        id: crypto.randomUUID(),
-        workflowId: job.workflowId,
-        workflowName: (await store.workflow(job.workflowId))?.name ?? job.workflowId,
-        mode: "live",
-        source: job.source,
-        status: "failed",
-        startedAt,
-        finishedAt: new Date().toISOString(),
-        trigger: job.trigger,
-        steps: [],
-        error: { stepId: "-", message },
-      });
+      const workflowName = (await store.workflow(workflowId))?.name;
+      // 結果を残し終えてから切れることもあるので、残っている結果は書き換えない
+      await history.addIfMissing(
+        failedRun(job, "interrupted", message, { startedAt, workflowName }),
+      );
       return "recorded";
     });
     throw error;

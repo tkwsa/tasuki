@@ -213,6 +213,25 @@ trigger:
 - The secret lives in a `WF_` variable, so templates in any workflow can read it with `{{ env.WF_... }}`. Only people you trust should write workflows
 - Each delivery (`X-GitHub-Delivery`) runs only once. GitHub's "Redeliver" keeps the same ID, so it runs a delivery that couldn't be queued, but not one that already ran (even if it failed). To run it again, trigger a new event. How long a delivery is remembered depends on where you run tasuki ([your own server](docs/self-hosting.md), [Cloudflare](docs/cloudflare.md))
 
+## Logs
+
+Each event is one line. `jobId` (receiving and queueing) and `runId` (the run and its history) hold the same value, so one ID follows an event from arrival to the end of the run.
+
+| `event`                             | Meaning                                                                             |
+| ----------------------------------- | ----------------------------------------------------------------------------------- |
+| `job.queued`                        | A received event was queued                                                         |
+| `job.duplicate` / `job.already_ran` | The same event arrived again, so it didn't run                                      |
+| `job.enqueue_failed`                | It couldn't be queued (Slack resends it over HTTP)                                  |
+| `job.throttled`                     | Too many runs triggered by a bot's posts, so it didn't run                          |
+| `run.started` / `run.finished`      | The start and end of a run. When `status` is `failed`, `stepId` and `error` say why |
+| `run.history_failed`                | The run finished but couldn't be saved to the history. `status` is the run's result |
+| `run.interrupted`                   | The run was cut off partway (Cloudflare only)                                       |
+| `request.rejected`                  | Refused because the signature didn't match or the secret is missing                 |
+
+- A failed live run is logged as an error (a failed test run as info). A `runId` with a start but no end was cut off partway
+- The default is readable text. `LOG_FORMAT=json` writes one-line JSON, which services such as Cloud Logging can filter by field. On Cloudflare the default is JSON
+- Trigger input and step input and output are never logged. `WF_` variables and the Slack, Anthropic and other tokens become `***` even inside error messages
+
 ## UI
 
 The UI (Studio) is split into panes that can be resized and collapsed.

@@ -213,6 +213,25 @@ trigger:
 - secret は `WF_` の環境変数に置くので、どのワークフローのテンプレートからも `{{ env.WF_... }}` で読める。ワークフローを書くのは信頼できる人だけにする
 - 同じ配信（`X-GitHub-Delivery`）は 1 回しか動かさない。GitHub の「Redeliver」は同じ id で届くので、積めなかった配信は動かし直せるが、一度動いた配信はもう一度は動かない（失敗していても）。もう一度動かすには、新しいイベントを起こす。動いた配信を覚えている長さは動かし方で変わる（[自分のサーバー](docs/self-hosting.ja.md)・[Cloudflare](docs/cloudflare.ja.md)）
 
+## ログ
+
+1 つの出来事を 1 行で出す。`jobId`（受けて積むまで）と `runId`（実行と履歴）は同じ値なので、1 つの id で受けてから終わるまでを追える。
+
+| `event`                             | 意味                                                                             |
+| ----------------------------------- | -------------------------------------------------------------------------------- |
+| `job.queued`                        | 受けたイベントを積んだ                                                           |
+| `job.duplicate` / `job.already_ran` | 同じイベントがもう一度届いたので、動かさなかった                                 |
+| `job.enqueue_failed`                | 積めなかった（Slack の HTTP では再送される）                                     |
+| `job.throttled`                     | bot の投稿での起動が上限を超えたので、動かさなかった                             |
+| `run.started` / `run.finished`      | 実行の始まりと終わり。`status` が `failed` なら `stepId` と `error` に理由が出る |
+| `run.history_failed`                | 実行は終わったが、履歴に残せなかった。`status` は実行の結果                      |
+| `run.interrupted`                   | 実行が途中で切れた（Cloudflare だけ）                                            |
+| `request.rejected`                  | 署名が合わないか、鍵が無いので断った                                             |
+
+- 本番の実行の失敗は error で出る（テスト実行の失敗は info）。始まりだけがあって終わりが無い `runId` は、途中で切れている
+- 既定は読みやすい文で、`LOG_FORMAT=json` なら 1 行の JSON にする（Cloud Logging などで項目ごとに絞れる）。Cloudflare では既定が JSON
+- トリガーの入力とステップの入出力は出さない。`WF_` の環境変数と Slack・Anthropic などのトークンは、エラーの文に入っていても `***` にする
+
 ## 画面
 
 画面（Studio）はペインに分かれていて、大きさを変えたり折りたたんだりできる。

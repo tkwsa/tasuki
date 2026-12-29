@@ -1,3 +1,4 @@
+import { logEvent } from "@tasuki/core/log.ts";
 import type { Workflow } from "@tasuki/core/workflow/schema.ts";
 import { createBotRateLimit } from "./match.ts";
 
@@ -30,9 +31,8 @@ export async function throttleBotRuns(
     if (await allowBotRun(`${workflow.id}:${channel}${retry ? ":retry" : ""}`)) {
       allowed.push(workflow);
     } else {
-      console.warn(
-        `[slack] bot の投稿での起動が 1 分あたりの上限を超えたので止めた（${workflow.id} / ${channel}）`,
-      );
+      // bot の投稿での起動が 1 分あたりの上限を超えた
+      logEvent("warn", "job.throttled", { workflowId: workflow.id, source: "slack", channel });
     }
   }
   return allowed;

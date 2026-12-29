@@ -1,0 +1,30 @@
+import type { JsonObject, Workflow } from "../schema.ts";
+import type { RunOptions, RunResult, Sequence, StepResult } from "./result.ts";
+
+type Finished = Sequence & { onError: StepResult[] | undefined; cancelled: boolean };
+
+/** 動かし終えたステップの結果から、1 回の実行の結果を作る */
+export function runResult(
+  workflow: Workflow,
+  trigger: JsonObject,
+  options: RunOptions,
+  startedAt: Date,
+  { results, error, stoppedBy, onError, cancelled }: Finished,
+): RunResult {
+  return {
+    id: options.id ?? crypto.randomUUID(),
+    workflowId: workflow.id,
+    workflowName: workflow.name,
+    mode: options.mode,
+    source: options.source,
+    status: error === undefined ? "succeeded" : "failed",
+    ...(error !== undefined && cancelled ? { cause: "cancelled" as const } : {}),
+    startedAt: startedAt.toISOString(),
+    finishedAt: new Date().toISOString(),
+    trigger,
+    steps: results,
+    ...(error === undefined ? {} : { error }),
+    ...(stoppedBy === undefined ? {} : { stoppedBy }),
+    ...(onError === undefined ? {} : { onError }),
+  };
+}

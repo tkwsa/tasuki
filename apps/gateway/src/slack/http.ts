@@ -1,4 +1,5 @@
 import { createHmac } from "node:crypto";
+import { logEvent } from "@tasuki/core/log.ts";
 import { safeEqual } from "@tasuki/core/safe-equal.ts";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
@@ -47,6 +48,7 @@ export function createSlackHttpApp({ signingSecret, dispatch, botId }: Deps): Ho
     const body = await c.req.text();
     const { headers } = c.req.raw;
     if (!verifySlackSignature(body, headers, signingSecret, Date.now() / 1000)) {
+      logEvent("warn", "request.rejected", { source: "slack", reason: "bad signature" });
       return c.json({ error: "bad signature" }, 401);
     }
     if (headers.get("content-type")?.startsWith("application/x-www-form-urlencoded") === true) {

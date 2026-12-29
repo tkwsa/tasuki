@@ -1,3 +1,5 @@
+import { logEvent } from "@tasuki/core/log.ts";
+
 // 起動している間は変わらないので、分かったものを覚えておく
 const known = new Map<string, string>();
 
@@ -19,7 +21,7 @@ export async function fetchBotId(token: string, send: typeof fetch): Promise<str
     known.set(token, body.bot_id);
     return body.bot_id;
   } catch (error) {
-    console.error("[slack] 自分の bot id を引けなかった:", error);
+    logEvent("error", "slack.bot_id_failed", { error: (error as Error).message });
     return undefined;
   }
 }

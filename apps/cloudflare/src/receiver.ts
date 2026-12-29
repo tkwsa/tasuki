@@ -1,5 +1,6 @@
 import { workflowEnv } from "@tasuki/core/env.ts";
 import type { JobQueue } from "@tasuki/core/jobs/job.ts";
+import { logEvent } from "@tasuki/core/log.ts";
 import type { WorkflowStore } from "@tasuki/core/workflow/store.ts";
 import { createDispatch } from "@tasuki/gateway/slack/dispatch.ts";
 import { createSlackHttpApp } from "@tasuki/gateway/slack/http.ts";
@@ -19,7 +20,8 @@ export function createReceiver(
   const signingSecret = env.SLACK_SIGNING_SECRET ?? "";
   if (signingSecret === "") {
     app.post("/slack/events", function (c) {
-      console.error("[slack] SLACK_SIGNING_SECRET が無いので受けない");
+      const reason = "SLACK_SIGNING_SECRET が無い";
+      logEvent("error", "request.rejected", { source: "slack", reason });
       return c.json({ error: "not configured" }, 503);
     });
     return app;

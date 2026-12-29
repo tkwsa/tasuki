@@ -217,20 +217,22 @@ trigger:
 
 Each event is one line. `jobId` (receiving and queueing) and `runId` (the run and its history) hold the same value, so one ID follows an event from arrival to the end of the run.
 
-| `event`                             | Meaning                                                                             |
-| ----------------------------------- | ----------------------------------------------------------------------------------- |
-| `job.queued`                        | A received event was queued                                                         |
-| `job.duplicate` / `job.already_ran` | The same event arrived again, so it didn't run                                      |
-| `job.enqueue_failed`                | It couldn't be queued (Slack resends it over HTTP)                                  |
-| `job.throttled`                     | Too many runs triggered by a bot's posts, so it didn't run                          |
-| `run.started` / `run.finished`      | The start and end of a run. When `status` is `failed`, `stepId` and `error` say why |
-| `run.history_failed`                | The run finished but couldn't be saved to the history. `status` is the run's result |
-| `run.interrupted`                   | The run was cut off partway (Cloudflare only)                                       |
-| `request.rejected`                  | Refused because the signature didn't match or the secret is missing                 |
+| `event`                             | Meaning                                                                                                                                                              |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `job.queued`                        | A received event was queued                                                                                                                                          |
+| `job.duplicate` / `job.already_ran` | The same event arrived again, so it didn't run                                                                                                                       |
+| `job.enqueue_failed`                | It couldn't be queued. Slack resends it over HTTP, and scheduled runs are tried once more (a later `job.queued` with the same ID means it was queued)                |
+| `job.throttled`                     | Too many runs triggered by a bot's posts, so it didn't run                                                                                                           |
+| `run.started` / `run.finished`      | The start and end of a run. When `status` is `failed`, `stepId` and `error` say why                                                                                  |
+| `run.history_failed`                | The run finished but couldn't be saved to the history. `status` is the run's result                                                                                  |
+| `run.interrupted`                   | The run was cut off partway (Cloudflare only)                                                                                                                        |
+| `job.reply_failed`                  | The failure couldn't be sent back to the person who typed the command                                                                                                |
+| `request.rejected`                  | Refused because the signature or token didn't match, or the secret is missing (with `SLACK_MODE=http` on your own server, signature mismatches appear in Bolt's log) |
 
 - A failed live run is logged as an error (a failed test run as info). A `runId` with a start but no end was cut off partway
 - The default is readable text. `LOG_FORMAT=json` writes one-line JSON, which services such as Cloud Logging can filter by field. On Cloudflare the default is JSON
-- Trigger input and step input and output are never logged. `WF_` variables and the Slack, Anthropic and other tokens become `***` even inside error messages
+- There are no fields for trigger input or step input and output, but values inside error messages (up to 500 characters) do appear. If a `fail` step's `message` contains `{{ trigger.text }}`, the post's text is logged
+- `WF_` variables and the Slack, Anthropic and other tokens become `***` even inside error messages. Logs written directly by libraries such as Bolt aren't covered
 
 ## UI
 

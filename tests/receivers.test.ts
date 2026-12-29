@@ -27,7 +27,8 @@ steps:
 `);
 
 describe("Worker の /jobs", () => {
-  it("合言葉が合わなければ 401、形が違えば 400、合えば動かし終えてから 200", async () => {
+  it("合言葉が合わなければ 401、形が違えば 400（どちらもログに残す）、合えば動かし終えてから 200", async (t) => {
+    const errors = t.mock.method(console, "error", () => undefined);
     const handled: Job[] = [];
     const app = createWorkerApp(async (received) => {
       handled.push(received);
@@ -40,6 +41,7 @@ describe("Worker の /jobs", () => {
       });
     assert.equal((await post(job, "x".repeat(32))).status, 401);
     assert.equal((await post({ nope: true })).status, 400);
+    assert.equal(errors.mock.callCount(), 2);
     assert.equal((await post(job)).status, 200);
     assert.deepEqual(handled, [job]);
   });

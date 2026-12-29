@@ -58,13 +58,15 @@ export async function runWorkflow(
     runtime.signal = options.debug.signal;
   }
   const sequence = await runSequence(workflow.steps, context, outputs, runtime);
+  // onError の途中で止めても、失敗の理由はステップの失敗のまま
+  const cancelled = isCancelled(runtime);
   // 失敗を知らせる手順。steps の出力に加えて、失敗したステップと理由（伏せ字にしたもの）を引ける。
   // ここで失敗しても実行の結果は steps の失敗のまま。ステップ数の上限で止まったときも知らせられるよう数え直す
   if (sequence.error !== undefined) {
     runtime.stepsRun = 0;
   }
   const onError =
-    sequence.error !== undefined && workflow.onError !== undefined && !isCancelled(runtime)
+    sequence.error !== undefined && workflow.onError !== undefined && !cancelled
       ? await runSequence(
           workflow.onError,
           { ...context, error: { ...sequence.error } },
@@ -76,6 +78,6 @@ export async function runWorkflow(
   return runResult(workflow, trigger, options, startedAt, {
     ...sequence,
     onError: onError?.results,
-    cancelled: isCancelled(runtime),
+    cancelled,
   });
 }

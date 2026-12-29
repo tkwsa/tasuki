@@ -3,6 +3,7 @@ import type { RunResult } from "../workflow/engine.ts";
 import type { RunHistory } from "../workflow/history.ts";
 import { recordRun } from "../workflow/run-record.ts";
 import type { Runner } from "../workflow/runner.ts";
+import type { Workflow } from "../workflow/schema.ts";
 import type { WorkflowStore } from "../workflow/store.ts";
 import type { ClaimJob } from "./claims-sqlite.ts";
 import { failedRun } from "./failed-run.ts";
@@ -31,13 +32,12 @@ type Deps = {
 export function createJobHandler(deps: Deps): (job: Job) => Promise<RunResult | null> {
   // Cloudflare Workers の fetch は、オブジェクトのメソッドとして呼ぶと失敗する
   const { fetch: send } = deps;
-  async function start(job: Job): Promise<RunResult> {
-    const startedAt = new Date().toISOString();
-    const workflow = await deps.store.workflow(job.workflowId);
+  async function start(job: Job, workflow: Workflow | null): Promise<RunResult> {
     if (workflow !== null) {
       return deps.run(workflow, job.trigger, { id: job.id, mode: "live", source: job.source });
     }
     const message = "ワークフローの定義が無いか読めない";
+    const startedAt = new Date().toISOString();
     const run = failedRun(job, "missing-definition", message, { startedAt });
     await recordRun(deps.history, run);
     return run;
@@ -45,11 +45,13 @@ export function createJobHandler(deps: Deps): (job: Job) => Promise<RunResult | 
 
   return async function handle(job) {
     const { id, source, workflowId } = job;
+    // 読み込みの一時的な失敗なら、投げてキューに送り直させる。id を押さえた後だと、届き直しても動かなくなる
+    const workflow = await deps.store.workflow(workflowId);
     if (deps.claim !== undefined && !(await deps.claim(id))) {
       logEvent("info", "job.already_ran", { jobId: id, workflowId, source });
       return null;
     }
-    const run = await start(job);
+    const run = await start(job, workflow);
     if (job.replyUrl?.startsWith(REPLY_URL_PREFIX) === true) {
       for (const text of failureReplies([run])) {
         // 返せなくても投げない（Job の失敗にすると、キューが送り直してワークフローがもう一度動く）

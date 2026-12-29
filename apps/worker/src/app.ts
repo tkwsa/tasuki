@@ -5,6 +5,7 @@ import {
   WORKER_TOKEN_HEADER,
 } from "@tasuki/core/jobs/job.ts";
 import { jobId } from "@tasuki/core/jobs/job-id.ts";
+import { logEvent } from "@tasuki/core/log.ts";
 import { safeEqual } from "@tasuki/core/safe-equal.ts";
 import { Hono } from "hono";
 
@@ -33,6 +34,7 @@ export function createWorkerApp(handle: (job: Job) => Promise<unknown>, token: s
   });
   app.post("/jobs", async function (c) {
     if (!safeEqual(c.req.header(WORKER_TOKEN_HEADER), token)) {
+      logEvent("error", "request.rejected", { source: "worker", reason: "bad token" });
       return c.json({ error: "unauthorized" }, 401);
     }
     const job = parseJob(
@@ -41,6 +43,7 @@ export function createWorkerApp(handle: (job: Job) => Promise<unknown>, token: s
       }),
     );
     if (job === null) {
+      logEvent("error", "request.rejected", { source: "worker", reason: "bad job" });
       return c.json({ error: "bad job" }, 400);
     }
     await handle(

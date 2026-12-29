@@ -217,20 +217,22 @@ trigger:
 
 1 つの出来事を 1 行で出す。`jobId`（受けて積むまで）と `runId`（実行と履歴）は同じ値なので、1 つの id で受けてから終わるまでを追える。
 
-| `event`                             | 意味                                                                             |
-| ----------------------------------- | -------------------------------------------------------------------------------- |
-| `job.queued`                        | 受けたイベントを積んだ                                                           |
-| `job.duplicate` / `job.already_ran` | 同じイベントがもう一度届いたので、動かさなかった                                 |
-| `job.enqueue_failed`                | 積めなかった（Slack の HTTP では再送される）                                     |
-| `job.throttled`                     | bot の投稿での起動が上限を超えたので、動かさなかった                             |
-| `run.started` / `run.finished`      | 実行の始まりと終わり。`status` が `failed` なら `stepId` と `error` に理由が出る |
-| `run.history_failed`                | 実行は終わったが、履歴に残せなかった。`status` は実行の結果                      |
-| `run.interrupted`                   | 実行が途中で切れた（Cloudflare だけ）                                            |
-| `request.rejected`                  | 署名が合わないか、鍵が無いので断った                                             |
+| `event`                             | 意味                                                                                                                      |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `job.queued`                        | 受けたイベントを積んだ                                                                                                    |
+| `job.duplicate` / `job.already_ran` | 同じイベントがもう一度届いたので、動かさなかった                                                                          |
+| `job.enqueue_failed`                | 積めなかった。Slack の HTTP では再送され、定期実行は 1 回やり直す（あとに同じ id の `job.queued` があれば積めている）     |
+| `job.throttled`                     | bot の投稿での起動が上限を超えたので、動かさなかった                                                                      |
+| `run.started` / `run.finished`      | 実行の始まりと終わり。`status` が `failed` なら `stepId` と `error` に理由が出る                                          |
+| `run.history_failed`                | 実行は終わったが、履歴に残せなかった。`status` は実行の結果                                                               |
+| `run.interrupted`                   | 実行が途中で切れた（Cloudflare だけ）                                                                                     |
+| `job.reply_failed`                  | 失敗をコマンドの本人に返せなかった                                                                                        |
+| `request.rejected`                  | 署名や合言葉が合わないか、鍵が無いので断った（自分のサーバーの `SLACK_MODE=http` では、署名の不一致は Bolt のログに出る） |
 
 - 本番の実行の失敗は error で出る（テスト実行の失敗は info）。始まりだけがあって終わりが無い `runId` は、途中で切れている
 - 既定は読みやすい文で、`LOG_FORMAT=json` なら 1 行の JSON にする（Cloud Logging などで項目ごとに絞れる）。Cloudflare では既定が JSON
-- トリガーの入力とステップの入出力は出さない。`WF_` の環境変数と Slack・Anthropic などのトークンは、エラーの文に入っていても `***` にする
+- トリガーの入力とステップの入出力の項目は無い。ただし、エラーの文（500 文字まで）に入った値は出る。`fail` の `message` に `{{ trigger.text }}` を書けば、投稿の本文がログに出る
+- `WF_` の環境変数と Slack・Anthropic などのトークンは、エラーの文に入っていても `***` にする。Bolt などのライブラリが直接出すログは対象外
 
 ## 画面
 

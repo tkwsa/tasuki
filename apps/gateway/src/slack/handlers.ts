@@ -1,5 +1,6 @@
 import type { App } from "@slack/bolt";
 import type { JobQueue } from "@tasuki/core/jobs/job.ts";
+import { logEvent } from "@tasuki/core/log.ts";
 import type { WorkflowStore } from "@tasuki/core/workflow/store.ts";
 import { memoryBotLimit } from "./bot-throttle.ts";
 import { createDispatch } from "./dispatch.ts";
@@ -38,7 +39,7 @@ export function registerHandlers(app: App, store: WorkflowStore, queue: JobQueue
   });
 
   app.error(async function (error) {
-    console.error("[slack]", error);
+    logEvent("error", "slack.failed", { error: error.message });
     // 投げ直すと、HTTP では失敗を返して Slack に送り直してもらえる（Socket Mode は先に ack しているので送り直されない）
     throw error;
   });

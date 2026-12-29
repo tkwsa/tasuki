@@ -94,7 +94,7 @@ You can deploy a view-only UI for definitions and run history as a separate Work
 
 - Set `timezone` on scheduled workflows. Workers run in UTC, so the build stops when it is missing. Cron expressions can't include seconds, because the Worker only wakes up every minute
 - A run can take up to 6 hours. If it is cut off, the history records it as failed (`onError` does not run)
-- The same event or scheduled run starts only one Workflows instance. Cloudflare remembers instance IDs only as long as it keeps finished instances (3 days on the free plan), so the same event would run again after that
+- The same event or scheduled run starts only one Workflows instance. Cloudflare remembers instance IDs only as long as it keeps finished instances (3 days on the free plan), so the same event would run again after that (the history keeps one entry per ID, so the new result replaces the old one; if the second run is cut off, the old result stays and only the `run.interrupted` log shows it)
 - The limit on runs triggered by other bots (5 per minute) is approximate, because Cloudflare counts it per location
 - `LLM_MAX_CONCURRENCY` applies within a single run only, since each run executes separately
 - If a result is too large for one D1 row (2 MB), its inputs and outputs are dropped and only the outcome is kept

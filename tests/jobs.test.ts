@@ -132,6 +132,28 @@ describe("createJobHandler", () => {
     assert.equal(runs, 2);
   });
 
+  it("定義を読めずに投げた Job は、届き直したら動かす", async () => {
+    let reads = 0;
+    const flaky = {
+      workflow: async () => {
+        reads += 1;
+        if (reads === 1) {
+          throw new Error("EMFILE");
+        }
+        return workflow;
+      },
+    };
+    const handle = createJobHandler({
+      store: flaky,
+      run: async () => failed,
+      history: new MemoryRunHistory(),
+      fetch: recorder().send,
+      claim: sqliteClaims(new DatabaseSync(":memory:")),
+    });
+    await assert.rejects(handle(job), /EMFILE/);
+    assert.equal(await handle(job), failed);
+  });
+
   it("claimOrRun は、確かめられないときは動かす", async (t) => {
     t.mock.method(console, "error", () => undefined);
     const broken = claimOrRun(async () => {

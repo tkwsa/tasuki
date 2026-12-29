@@ -197,6 +197,27 @@ describe("テスト実行の中止", () => {
     assert.deepEqual(ids(run), ["ask:failed", "compose:skipped", "each:skipped", "done:skipped"]);
     assert.deepEqual(run.error, { stepId: "ask", message: "テスト実行を途中で止めた" });
     assert.equal(run.onError, undefined);
+    assert.equal(run.cause, "cancelled");
+  });
+
+  it("onError の途中で止めても、失敗の理由は元のステップの失敗のまま", async () => {
+    const controller = new AbortController();
+    const failing = loadWorkflow(
+      "id: f\nname: f\ntrigger: { type: command, command: /f }\nsteps:\n  - id: s\n    type: fail\n    message: broken\nonError:\n  - id: ask\n    type: llm\n    prompt: why\n",
+    );
+    const onEvent = (event: { type: string; id: string }) => {
+      if (event.type === "step-start" && event.id === "ask") {
+        setImmediate(() => controller.abort());
+      }
+    };
+    const run = await runWorkflow(
+      failing,
+      trigger,
+      { ...test, debug: { signal: controller.signal, onEvent } },
+      { ...fakeDeps(), llm: hanging() },
+    );
+    assert.equal(run.onError?.[0]?.status, "failed");
+    assert.deepEqual([run.error?.message, run.cause], ["broken", undefined]);
   });
 
   it("呼んだ先と loop の中でも、http を打ち切って次へ進まない", async () => {

@@ -22,7 +22,8 @@ export function configureLogs(next: LogFormat, secrets: Record<string, string>):
 
 /**
  * 出来事を 1 行で残す。jobId（受け口・キュー）と runId（実行・履歴）は同じ値なので、受けてから終わるまでを 1 つの id で追える。
- * トリガーの入力やステップの入出力は渡さない（Slack の投稿や外の API の応答が入るため）
+ * トリガーの入力やステップの入出力は渡さない（Slack の投稿や外の API の応答が入るため）。
+ * エラーの文には、テンプレートで埋めた値が入ることがある
  */
 export function logEvent(level: Level, event: string, fields: Fields): void {
   const entries = Object.entries(fields).flatMap(function ([key, value]) {

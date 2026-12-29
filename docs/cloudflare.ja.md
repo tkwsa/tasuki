@@ -1,0 +1,117 @@
+# Cloudflare Workers で常時動かす
+
+[English](cloudflare.md) | 日本語
+
+Slack の受け口・定期実行・Webhook を Cloudflare で動かし、GitHub に push するたびにデプロイする。上から順に進める。
+
+| 役割                    | 使うもの                                      |
+| ----------------------- | --------------------------------------------- |
+| Slack・Webhook を受ける | Worker（`/slack/events`、`/webhooks/<id>`）   |
+| ワークフローを動かす    | Workflows（失敗しても自動では動かし直さない） |
+| 定期実行                | 毎分の Cron Trigger                           |
+| 実行履歴                | D1（テーブルは最初に使うときに作る）          |
+| 定義                    | デプロイのときに `workflows/` を同梱          |
+
+先に要るもの:
+
+- 「[自分のリポジトリで使う](../README.ja.md#自分のリポジトリで使う)」まで済んだリポジトリ（tgz は `vendor/` に置いてコミットする）
+- Cloudflare と GitHub のアカウント、App を入れられる Slack のワークスペース
+
+## 1. 設定ファイルを置く
+
+1. `pnpm-workspace.yaml` に下を書いてから、`pnpm add -D wrangler` で足す（書かないと、未承認のビルドスクリプトがあるとして pnpm が止まる）
+
+   ```yaml
+   allowBuilds:
+     esbuild: false
+     workerd: false
+     sharp: false
+   ```
+
+2. [`wrangler.example.jsonc`](../apps/cloudflare/wrangler.example.jsonc) を `wrangler.jsonc` として置く
+3. `package.json` の `scripts` に足す
+
+   ```json
+   { "scripts": { "dev:cf": "wrangler dev", "deploy": "wrangler deploy" } }
+   ```
+
+4. `.gitignore` に `.wrangler/` と `.dev.vars` を足す
+5. `pnpm run deploy --dry-run` で確かめる。デプロイはせず、読めない定義があれば止まる
+6. lockfile も含めてコミットし、GitHub に push する
+
+## 2. GitHub とつないでデプロイする
+
+Cloudflare の「Workers & Pages」→「Create application」→「GitHub」でリポジトリを選び、下の値でつなぐ。
+
+| 項目            | 値                                            |
+| --------------- | --------------------------------------------- |
+| Worker の名前   | `wrangler.jsonc` の `name` と同じ（`tasuki`） |
+| Build command   | 空のまま                                      |
+| Deploy command  | `pnpm run deploy`                             |
+| Preview command | `pnpm run deploy --dry-run`                   |
+
+デプロイが終わったら、Worker の URL（`https://<Worker の名前>.<サブドメイン>.workers.dev`）を控える。開いても 404 になるのが正しい。D1 はこのとき作られる。
+
+## 3. Slack App をつなぐ
+
+1. [`slack-app-manifest.yaml`](../slack-app-manifest.yaml) を写し、次のように書き換える
+   - `settings.socket_mode_enabled` を `false` にする
+   - `settings.event_subscriptions.request_url` を足し、`https://<Worker の URL>/slack/events` にする
+   - `slash_commands` を自分のワークフローのコマンドにし、それぞれの `url` にも同じ URL を書く
+
+2. [Slack API](https://api.slack.com/apps) の「Create New App」→「From an app manifest」に貼り付け、ワークスペースにインストールする
+3. Cloudflare の Worker の「Settings」→「Variables and Secrets」に、種類「Secret」で足してデプロイする
+
+   | 名前                   | 値                                                        |
+   | ---------------------- | --------------------------------------------------------- |
+   | `SLACK_SIGNING_SECRET` | 「Basic Information」の Signing Secret                    |
+   | `SLACK_BOT_TOKEN`      | 「OAuth & Permissions」の Bot User OAuth Token（`xoxb-`） |
+   | `ANTHROPIC_API_KEY`    | `llm` ステップを使うときだけ                              |
+   | `WF_*`                 | ワークフローから引くものがあるときだけ                    |
+
+4. Slack App の「Event Subscriptions」で、Request URL が Verified になっているかを見る。なっていなければ「Retry」を押す
+5. 使うチャンネルに App を招待し、ワークフローを動かしてみる
+
+手元の `pnpm dev` と同じチャンネルで使うなら、手元用と本番用で App を分ける。HTTP に切り替えた App は、手元の Socket Mode では受けられない。
+
+## 4. 画面を載せる（任意）
+
+定義と実行履歴を見るだけの画面を、受け口とは別の Worker で載せられる。編集とテスト実行はできない。[Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/access-controls/) でログインした人だけが開ける。Access の設定が外れても中身が見えないよう、Worker でも Access の JWT を確かめる。
+
+1. [`wrangler.studio.example.jsonc`](../apps/cloudflare/wrangler.studio.example.jsonc) を `wrangler.studio.jsonc` として置き、`database_id` に受け口の D1 の ID を書く（Cloudflare の画面の「D1」→ `tasuki` で見る）
+2. `package.json` の `scripts` に `"deploy:studio": "wrangler deploy -c wrangler.studio.jsonc"` を足して push する
+3. 「2. GitHub とつないでデプロイする」と同じリポジトリを、もう一度つなぐ。Worker の名前は `tasuki-studio`、Deploy command は `pnpm run deploy:studio`、Preview command は `pnpm run deploy:studio --dry-run`。この時点では、開くと 503 になる
+4. この Worker の「Access」→「Protect this Worker behind Access」で「All traffic」を選び、見てよい人だけを許可して「Apply Access」を押す
+5. `wrangler.studio.jsonc` に下の 2 つを書いて push する。どちらも秘密の値ではない
+
+   | 名前                 | 値                                                                                                                                   |
+   | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+   | `ACCESS_TEAM_DOMAIN` | `https://<チーム名>.cloudflareaccess.com`                                                                                            |
+   | `ACCESS_AUD`         | Zero Trust の「Access controls」→「Applications」→ このアプリの「Edit」→「Additional settings」にある Application Audience (AUD) Tag |
+
+6. Worker の URL を開き、ログインすると画面が出ることと、シークレットウィンドウではログイン画面で止まることを確かめる
+
+## 使い続けるとき
+
+- 定義は両方の Worker に同梱する。`workflows/` を変えて main に push すると、どちらもデプロイし直される
+- tasuki を新しくするときは、作り直した tgz を別のファイル名で `vendor/` に置き、`package.json` のパスを変えて `pnpm install` する
+- 手元で Workers の環境を試すときは、secret を `.dev.vars` に書いて `pnpm dev:cf`
+
+## 制限
+
+- 定期実行には `timezone` を書く（Workers の時刻は UTC なので、無ければデプロイを止める）。cron に秒は書けない（毎分しか起きないため）
+- 1 回の実行は 6 時間まで。途中で切れたら、履歴に失敗として残る（`onError` は動かない）
+- ほかの bot の投稿での起動の上限（1 分 5 回）は、Cloudflare の拠点ごとに数えるおおよその値になる
+- `LLM_MAX_CONCURRENCY` は 1 回の実行の中だけで効く（実行ごとに別々に動くため）
+- 結果が大きすぎて D1 の 1 行（2 MB）に収まらない実行は、入力と出力を落として成否だけを残す
+- 無料プランは 1 回の CPU 時間が 10 ms まで、外への通信は 1 回の起動で 50 件までなので、足りずに失敗するなら有料プランにする
+
+## うまくいかないとき
+
+| 起きること                                     | 見るところ                                                                                                                                        |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ビルドが `Fetching repository failed` で止まる | リポジトリが空でないか。GitHub 側で、Cloudflare にこのリポジトリへのアクセスを許可しているか                                                      |
+| Request URL が Verified にならない             | `/slack/events` に署名なしで POST する。503 なら secret が Worker に届いていない。401 なら届いているので、Signing Secret の値を見直す             |
+| 入れた secret が届かない                       | ビルド用の変数の欄に入れていないか（動いている Worker には渡らない）。種類が「Text」になっていないか（次のデプロイで消える）                      |
+| 画面が 503                                     | `ACCESS_TEAM_DOMAIN` か `ACCESS_AUD` が無いか読めない。または、チーム名の違いや一時的な障害で Access の鍵を取れない（理由は Worker のログに出る） |
+| ログインしたのに画面が 403                     | `ACCESS_AUD` などの値が違うか、Access がこの URL を守っていない                                                                                   |

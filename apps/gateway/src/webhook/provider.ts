@@ -4,6 +4,8 @@ import type { JsonObject, JsonValue, Trigger } from "@tasuki/core/workflow/schem
 export type WebhookProvider = {
   verify: (body: string, headers: Headers, secret: string) => boolean;
   toInput: (headers: Headers, payload: JsonValue) => JsonObject;
+  /** 配信の識別子。同じ配信が届き直しても変わらないもの */
+  deliveryId: (headers: Headers) => string | undefined;
   /** 登録したときの確かめなど、動かさずに 2xx を返す配信 */
   isPing: (headers: Headers) => boolean;
 };

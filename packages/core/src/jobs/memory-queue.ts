@@ -12,6 +12,7 @@ export function memoryQueue(handle: (job: Job) => Promise<unknown>): JobQueue {
           console.error(`[queue] ${job.workflowId} を動かせなかった:`, error);
         });
       }, 0);
+      return "queued";
     },
   };
 }

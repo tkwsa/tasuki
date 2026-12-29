@@ -5,12 +5,13 @@ import { registerHandlers } from "../apps/gateway/src/slack/handlers.ts";
 import { createWebhookApp } from "../apps/gateway/src/webhook/app.ts";
 import { createWorkerApp } from "../apps/worker/src/app.ts";
 import type { Job } from "../packages/core/src/jobs/job.ts";
+import { jobId } from "../packages/core/src/jobs/job-id.ts";
 import { parseWorkflow } from "../packages/core/src/workflow/schema.ts";
 import { sampleInput } from "../packages/core/src/workflow/trigger-input.ts";
 import { loadWorkflow } from "./helpers.ts";
 
 const TOKEN = "t".repeat(32);
-const job: Job = { workflowId: "wf", trigger: {}, source: "schedule" };
+const job: Job = { id: "job-1", workflowId: "wf", trigger: {}, source: "schedule" };
 
 const hook = loadWorkflow(`id: hook
 name: hook
@@ -42,6 +43,28 @@ describe("Worker の /jobs", () => {
     assert.equal((await post(job)).status, 200);
     assert.deepEqual(handled, [job]);
   });
+
+  it("id の無い Job は、Cloud Scheduler の同じ予定なら同じ id、見分けられなければ毎回別の id にする", async () => {
+    const ids: string[] = [];
+    const app = createWorkerApp(async (received) => void ids.push(received.id), TOKEN);
+    const post = (headers: Record<string, string>) =>
+      app.request("/jobs", {
+        method: "POST",
+        headers: { "x-tasuki-token": TOKEN, ...headers },
+        body: JSON.stringify({ workflowId: "wf", trigger: {}, source: "schedule" }),
+      });
+    const scheduled = (name: string, time: string) =>
+      post({ "x-cloudscheduler-jobname": name, "x-cloudscheduler-scheduletime": time });
+    await scheduled("a", "2026-12-30T00:00:00Z");
+    await scheduled("a", "2026-12-30T00:00:00Z");
+    await scheduled("a", "2026-12-31T00:00:00Z");
+    await scheduled("b", "2026-12-30T00:00:00Z");
+    assert.equal(ids[0], ids[1]);
+    assert.equal(new Set(ids).size, 3);
+    await post({});
+    await post({});
+    assert.equal(new Set(ids).size, 5);
+  });
 });
 
 describe("Webhook（GitHub）", () => {
@@ -50,7 +73,12 @@ describe("Webhook（GitHub）", () => {
     const queued: Job[] = [];
     const app = createWebhookApp({
       store: { workflow: async (id) => (id === "hook" ? hook : null) },
-      queue: { enqueue: async (received) => void queued.push(received) },
+      queue: {
+        enqueue: async (received) => {
+          queued.push(received);
+          return "queued";
+        },
+      },
       env,
     });
     const deliver = (event: string, payload: unknown, signWith = secret, id = "hook") => {
@@ -74,6 +102,7 @@ describe("Webhook（GitHub）", () => {
     assert.equal((await deliver("issues", { action: "opened", n: 1 })).status, 202);
     assert.deepEqual(queued, [
       {
+        id: jobId("webhook", "d1", "hook"),
         workflowId: "hook",
         source: "webhook",
         trigger: {
@@ -139,8 +168,10 @@ steps:
     const order: string[] = [];
     const store = { workflows: async () => [command] };
     registerHandlers(fakeApp as never, store as never, {
-      enqueue: async (received) =>
-        void order.push(`enqueue ${received.workflowId} ${received.replyUrl}`),
+      enqueue: async (received) => {
+        order.push(`enqueue ${received.workflowId} ${received.replyUrl}`);
+        return "queued";
+      },
     });
     const ack = async (reply?: { text: string }) => void order.push(`ack ${reply?.text ?? ""}`);
     const base = {

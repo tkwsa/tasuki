@@ -1,5 +1,6 @@
 import { serve } from "@hono/node-server";
 import { booleanEnv, onShutdown, SHUTDOWN_GRACE_MS, WORKFLOWS_DIR } from "@tasuki/core/env.ts";
+import { jobClaimsFromEnv } from "@tasuki/core/jobs/claims-sqlite.ts";
 import { createJobHandler } from "@tasuki/core/jobs/handle-job.ts";
 import { runHistoryFromEnv } from "@tasuki/core/workflow/history-sqlite.ts";
 import { openWorkflowStore } from "@tasuki/core/workflow/store-fs.ts";
@@ -28,7 +29,8 @@ export async function startStandalone(options: StandaloneOptions = {}): Promise<
   const { run, drain } = createWorkerRuntime(store, history, function slack() {
     return gateway?.poster() ?? null;
   });
-  const queue = queueFromEnv(process.env, createJobHandler({ store, run, fetch }));
+  const claim = jobClaimsFromEnv(process.env);
+  const queue = queueFromEnv(process.env, createJobHandler({ store, run, fetch, claim }));
   gateway = createGateway(store, queue, { PORT });
 
   // 画面は Slack の接続を待たずに起動する（Slack に出られなくても画面とテスト実行は使える）

@@ -1,6 +1,23 @@
-import { type Job, parseJob, WORKER_TOKEN_HEADER } from "@tasuki/core/jobs/job.ts";
+import {
+  type Job,
+  parseJob,
+  type ReceivedJob,
+  WORKER_TOKEN_HEADER,
+} from "@tasuki/core/jobs/job.ts";
+import { jobId } from "@tasuki/core/jobs/job-id.ts";
 import { safeEqual } from "@tasuki/core/safe-equal.ts";
 import { Hono } from "hono";
+
+/**
+ * id の無い Job に id を付ける。Cloud Scheduler は 1 回の予定ごとに同じヘッダーを付けて送り直すので、それで見分ける。
+ * ほかから届いたものは見分けられないので、毎回別の Job として動かす
+ */
+function withId(job: ReceivedJob, header: (name: string) => string | undefined): Job {
+  const time = header("x-cloudscheduler-scheduletime");
+  const event =
+    time === undefined ? undefined : `${header("x-cloudscheduler-jobname") ?? ""} ${time}`;
+  return { ...job, id: job.id ?? jobId(job.source, event, job.workflowId) };
+}
 
 /**
  * POST /jobs で Job を受けて、動かし終えてから応答する（Cloud Tasks は応答までを 1 件の処理とみなす）。
@@ -23,7 +40,11 @@ export function createWorkerApp(handle: (job: Job) => Promise<unknown>, token: s
     if (job === null) {
       return c.json({ error: "bad job" }, 400);
     }
-    await handle(job);
+    await handle(
+      withId(job, function header(name) {
+        return c.req.header(name);
+      }),
+    );
     return c.json({ status: "done" });
   });
   return app;

@@ -20,6 +20,9 @@ export const github: WebhookProvider = {
       payload,
     });
   },
+  deliveryId(headers) {
+    return headers.get("x-github-delivery") ?? undefined;
+  },
   isPing(headers) {
     return headers.get("x-github-event") === "ping";
   },

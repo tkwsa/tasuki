@@ -2,8 +2,8 @@ import { createHmac } from "node:crypto";
 import { safeEqual } from "@tasuki/core/safe-equal.ts";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
-import type { SlackCommand, SlackDispatch, SlackPost, SlackSelf } from "./dispatch.ts";
-import { isDuplicateDelivery } from "./match.ts";
+import type { SlackDispatch } from "./dispatch.ts";
+import type { SlackCommand, SlackPost, SlackSelf } from "./payload.ts";
 
 const MAX_BODY_BYTES = 1024 * 1024;
 // 盗み見た配信を後から送り直されないよう、これより古いものは断る（Slack の推奨と同じ 5 分）
@@ -13,6 +13,7 @@ type Payload =
   | { type: "url_verification"; challenge: string }
   | {
       type: "event_callback";
+      event_id?: string;
       event: { type: string } & SlackPost;
       authorizations?: { user_id?: string }[];
     };
@@ -39,7 +40,7 @@ export function verifySlackSignature(
   return safeEqual(headers.get("x-slack-signature") ?? undefined, `v0=${digest}`);
 }
 
-/** Bolt を使わずに Slack の HTTP（コマンドと Events API）を受ける。積み終えてから応答する */
+/** Bolt を使わずに Slack の HTTP（コマンドと Events API）を受ける。積み終えてから応答し、積めなければ 500 を返す */
 export function createSlackHttpApp({ signingSecret, dispatch, botId }: Deps): Hono {
   const app = new Hono();
   app.post("/slack/events", bodyLimit({ maxSize: MAX_BODY_BYTES }), async function (c) {
@@ -47,10 +48,6 @@ export function createSlackHttpApp({ signingSecret, dispatch, botId }: Deps): Ho
     const { headers } = c.req.raw;
     if (!verifySlackSignature(body, headers, signingSecret, Date.now() / 1000)) {
       return c.json({ error: "bad signature" }, 401);
-    }
-    const retryNum = Number(headers.get("x-slack-retry-num") ?? 0);
-    if (isDuplicateDelivery(retryNum, headers.get("x-slack-retry-reason") ?? undefined)) {
-      return c.body(null, 200);
     }
     if (headers.get("content-type")?.startsWith("application/x-www-form-urlencoded") === true) {
       const form = Object.fromEntries(new URLSearchParams(body));
@@ -67,15 +64,15 @@ export function createSlackHttpApp({ signingSecret, dispatch, botId }: Deps): Ho
       return c.json({ challenge: payload.challenge });
     }
     if (payload.type === "event_callback") {
-      const { event } = payload;
+      const { event, event_id: eventId } = payload;
       const self: SlackSelf = { botUserId: payload.authorizations?.[0]?.user_id };
       if (event.bot_id !== undefined) {
         self.botId = await botId();
       }
       if (event.type === "message") {
-        await dispatch.message(event, self);
+        await dispatch.message(event, self, eventId);
       } else if (event.type === "app_mention") {
-        await dispatch.mention(event, self);
+        await dispatch.mention(event, self, eventId);
       }
     }
     return c.body(null, 200);

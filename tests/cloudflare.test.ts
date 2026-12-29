@@ -4,12 +4,14 @@ import { DatabaseSync } from "node:sqlite";
 import { describe, it } from "node:test";
 import { d1History } from "../apps/cloudflare/src/history-d1.ts";
 import type { D1, D1Statement } from "../apps/cloudflare/src/platform.ts";
+import { workflowsQueue } from "../apps/cloudflare/src/queue.ts";
 import { runJob } from "../apps/cloudflare/src/run-job.ts";
-import { dueJobs } from "../apps/cloudflare/src/schedule.ts";
+import { dueJobs, enqueueScheduled } from "../apps/cloudflare/src/schedule.ts";
 import { staticStore } from "../apps/cloudflare/src/static-store.ts";
 import { createDispatch } from "../apps/gateway/src/slack/dispatch.ts";
 import { createSlackHttpApp } from "../apps/gateway/src/slack/http.ts";
 import type { Job } from "../packages/core/src/jobs/job.ts";
+import { jobId } from "../packages/core/src/jobs/job-id.ts";
 import type { RunResult } from "../packages/core/src/workflow/engine.ts";
 import { loadWorkflow } from "./helpers.ts";
 
@@ -17,14 +19,32 @@ const SECRET = "secret";
 const yaml = (id: string, trigger: string) =>
   `id: ${id}\nname: ${id}\ntrigger: ${trigger}\nsteps:\n  - id: s\n    type: template\n    text: x\n`;
 
-const setup = (allow = true) => {
+/** Workflows の binding と同じく、同じ id を断る。failures 回までは積めない */
+const fakeJobs = (failures = 0) => {
   const jobs: Job[] = [];
+  let left = failures;
+  const create = async ({ id, params }: { id?: string; params: object }) => {
+    if (left > 0) {
+      left -= 1;
+      throw new Error("unavailable");
+    }
+    if (jobs.some((job) => job.id === id)) {
+      throw new Error("instance exists (instance.already_exists)");
+    }
+    jobs.push(params as Job);
+  };
+  return { jobs, binding: { create } };
+};
+
+const setup = (allow = true, failures = 0) => {
+  const { jobs, binding } = fakeJobs(failures);
   const store = staticStore({
     cmd: yaml("cmd", "{ type: command, command: /hello }"),
     msg: yaml("msg", '{ type: message, pattern: "^hi", bots: true }'),
     ask: yaml("ask", "{ type: mention }"),
+    ask2: yaml("ask2", "{ type: mention, pattern: twice }"),
   });
-  const queue = { enqueue: async (job: Job) => void jobs.push(job) };
+  const queue = workflowsQueue(binding);
   const app = createSlackHttpApp({
     signingSecret: SECRET,
     dispatch: createDispatch(store, queue, async () => allow),
@@ -46,14 +66,15 @@ const setup = (allow = true) => {
       body,
     });
   };
-  const event = (value: object, headers = {}) =>
+  let events = 0;
+  const event = (value: object, eventId = `Ev${++events}`) =>
     post(
       JSON.stringify({
         type: "event_callback",
+        event_id: eventId,
         event: { channel: "C1", ts: "1.0", ...value },
         authorizations: [{ user_id: "USELF" }],
       }),
-      { headers },
     );
   return { jobs, post, event };
 };
@@ -79,11 +100,13 @@ describe("Slack の HTTP の受け口（Bolt なし）", () => {
         user_id: "U1",
         channel_id: "C1",
         response_url: "https://hooks.slack.com/r",
+        trigger_id: "T1",
       }).toString();
     const ok = await post(body("/hello"), { headers: form });
     assert.deepEqual([ok.status, await ok.text()], [200, ""]);
     assert.deepEqual(jobs, [
       {
+        id: jobId("slack", "T1", "cmd"),
         workflowId: "cmd",
         source: "slack",
         trigger: { user: "U1", channel: "C1", command: "/hello", text: "a b" },
@@ -94,7 +117,7 @@ describe("Slack の HTTP の受け口（Bolt なし）", () => {
     assert.match(await missing.text(), /対応するワークフローが無い/);
   });
 
-  it("メッセージとメンションを積み、自分の投稿・編集・遅れによる送り直しは捨てる", async () => {
+  it("メッセージとメンションを積み、自分の投稿と編集は捨てる", async () => {
     const { jobs, event } = setup();
     await event({ type: "message", user: "U1", text: "hi" });
     await event({ type: "app_mention", user: "U1", text: "<@USELF> do it" });
@@ -110,11 +133,32 @@ describe("Slack の HTTP の受け口（Bolt なし）", () => {
     await event({ type: "message", bot_id: "BSELF", text: "hi" });
     await event({ type: "message", user: "USELF", text: "hi" });
     await event({ type: "message", subtype: "message_changed", text: "hi" });
-    await event(
-      { type: "message", user: "U1", text: "hi" },
-      { "x-slack-retry-num": "1", "x-slack-retry-reason": "http_timeout" },
-    );
     assert.equal(jobs.length, 3);
+  });
+
+  it("同じイベントは、送り直しでも同時でも、当たったワークフローごとに 1 回だけ積む", async (t) => {
+    t.mock.method(console, "info", () => undefined);
+    const { jobs, event } = setup();
+    const send = () => event({ type: "app_mention", user: "U1", text: "twice" }, "Ev1");
+    const responses = [...(await Promise.all([send(), send()])), await send()];
+    assert.deepEqual(
+      responses.map(({ status }) => status),
+      [200, 200, 200],
+    );
+    assert.deepEqual(jobs.map(({ workflowId }) => workflowId).sort(), ["ask", "ask2"]);
+    await event({ type: "app_mention", user: "U1", text: "twice" }, "Ev2");
+    assert.equal(jobs.length, 4);
+  });
+
+  it("積めなければ 500 を返し、送り直しでは積めなかった分だけを積む", async (t) => {
+    t.mock.method(console, "error", () => undefined);
+    t.mock.method(console, "info", () => undefined);
+    const { jobs, event } = setup(true, 1);
+    const send = () => event({ type: "app_mention", user: "U1", text: "twice" }, "Ev1");
+    assert.equal((await send()).status, 500);
+    assert.equal(jobs.length, 1);
+    assert.equal((await send()).status, 200);
+    assert.deepEqual(jobs.map(({ workflowId }) => workflowId).sort(), ["ask", "ask2"]);
   });
 
   it("回数の上限を超えたら、bot の投稿だけ止める", async () => {
@@ -134,16 +178,25 @@ describe("Cloudflare の定期実行", () => {
       yaml("daily", '{ type: schedule, cron: "0 9 * * 1-5", timezone: Asia/Tokyo, channel: C1 }'),
     );
     const due = (at: string) =>
-      dueJobs([daily], Date.parse(at)).map(({ id, params }) => ({ id, trigger: params.trigger }));
+      dueJobs([daily], Date.parse(at)).map(({ id, trigger }) => ({ id, trigger }));
     // 月曜の 9:00（日本時間）。起動が数秒ずれても同じ分として扱う
     assert.deepEqual(due("2026-12-28T00:00:07Z"), [
       {
-        id: `cron-${Date.parse("2026-12-28T00:00:00Z") / 60_000}-daily`,
+        id: jobId("schedule", "2026-12-28T00:00:00.000Z", "daily"),
         trigger: { channel: "C1", firedAt: "2026-12-28T00:00:00.000Z" },
       },
     ]);
     assert.deepEqual(due("2026-12-28T00:01:00Z"), []);
     assert.deepEqual(due("2026-12-27T00:00:00Z"), []);
+  });
+
+  it("同じ分が 2 回届いても 1 回だけ積み、積めなければやり直す", async () => {
+    const { jobs, binding } = fakeJobs(1);
+    const every = loadWorkflow(yaml("every", '{ type: schedule, cron: "* * * * *", channel: C1 }'));
+    const due = dueJobs([every], Date.parse("2026-12-28T00:00:07Z"));
+    await enqueueScheduled(workflowsQueue(binding), due);
+    await enqueueScheduled(workflowsQueue(binding), due);
+    assert.equal(jobs.length, 1);
   });
 });
 
@@ -204,7 +257,7 @@ describe("D1 の実行履歴", () => {
 
 describe("Workflows で動かす Job", () => {
   const store = staticStore({ cmd: yaml("cmd", "{ type: command, command: /hello }") });
-  const job: Job = { workflowId: "cmd", trigger: {}, source: "slack" };
+  const job: Job = { id: "job-1", workflowId: "cmd", trigger: {}, source: "slack" };
   const setupEnv = () => ({
     DB: fakeD1(),
     JOBS: { create: async () => undefined },

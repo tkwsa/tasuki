@@ -1,6 +1,7 @@
 // Worker だけを動かす入口。POST /jobs で Job を受けて動かす（Cloud Tasks や Cloud Scheduler から呼ぶ）
 import { serve } from "@hono/node-server";
 import { onShutdown, portEnv, SHUTDOWN_GRACE_MS, WORKFLOWS_DIR } from "@tasuki/core/env.ts";
+import { jobClaimsFromEnv } from "@tasuki/core/jobs/claims-sqlite.ts";
 import { createJobHandler } from "@tasuki/core/jobs/handle-job.ts";
 import { workerTokenFromEnv } from "@tasuki/core/jobs/job.ts";
 import { runHistoryFromEnv } from "@tasuki/core/workflow/history-sqlite.ts";
@@ -19,7 +20,9 @@ const poster = botToken === "" ? null : slackPoster(botToken, fetch);
 const runtime = createWorkerRuntime(store, runHistoryFromEnv(process.env), function slack() {
   return poster;
 });
-const app = createWorkerApp(createJobHandler({ store, run: runtime.run, fetch }), token);
+const claim = jobClaimsFromEnv(process.env);
+const handle = createJobHandler({ store, run: runtime.run, fetch, claim });
+const app = createWorkerApp(handle, token);
 const server = serve({ fetch: app.fetch, port: PORT, hostname: HOST }, function (info) {
   console.info(`[worker] http://${HOST}:${info.port}/jobs で受ける（定義: ${WORKFLOWS_DIR}）`);
 });

@@ -1,4 +1,9 @@
-import { type Job, type JobQueue, WORKER_TOKEN_HEADER } from "@tasuki/core/jobs/job.ts";
+import {
+  type EnqueueResult,
+  type Job,
+  type JobQueue,
+  WORKER_TOKEN_HEADER,
+} from "@tasuki/core/jobs/job.ts";
 
 export type CloudTasksConfig = {
   /** projects/<project>/locations/<location>/queues/<queue> */
@@ -14,7 +19,7 @@ export type CloudTasksConfig = {
 const API = "https://cloudtasks.googleapis.com/v2";
 
 /**
- * Cloud Tasks に積むキュー。積んだら返り、Cloud Tasks が Worker の /jobs に届ける（失敗の送り直しはキューの設定で決まる）。
+ * Cloud Tasks に積むキュー。タスクの名前を Job の id にするので、同じ Job は 1 回しか積まれない。積んだら返り、Cloud Tasks が Worker の /jobs に届ける（失敗の送り直しはキューの設定で決まる）。
  * accessToken は Cloud Tasks の API を呼ぶトークン（Cloud Run ではメタデータサーバーから取る）
  */
 export function cloudTasksQueue(
@@ -23,7 +28,7 @@ export function cloudTasksQueue(
   accessToken: () => Promise<string>,
 ): JobQueue {
   return {
-    async enqueue(job: Job) {
+    async enqueue(job: Job): Promise<EnqueueResult> {
       const httpRequest = {
         url: config.workerUrl,
         httpMethod: "POST",
@@ -45,13 +50,19 @@ export function cloudTasksQueue(
           authorization: `Bearer ${await accessToken()}`,
           "content-type": "application/json",
         },
-        body: JSON.stringify({ task: { httpRequest } }),
+        body: JSON.stringify({
+          task: { name: `${config.queue}/tasks/${job.id}`, httpRequest },
+        }),
       });
-      if (!response.ok) {
-        throw new Error(
-          `Cloud Tasks に積めなかった（${response.status}）: ${await response.text()}`,
-        );
+      if (response.ok) {
+        return "queued";
       }
+      const reason = await response.text();
+      // 409 は ABORTED（競合。積めていない）でも返るので、理由まで見る
+      if (response.status === 409 && reason.includes("ALREADY_EXISTS")) {
+        return "duplicate";
+      }
+      throw new Error(`Cloud Tasks に積めなかった（${response.status}）: ${reason}`);
     },
   };
 }

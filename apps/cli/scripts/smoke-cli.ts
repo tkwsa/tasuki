@@ -1,7 +1,7 @@
 // tgz にしたパッケージをリポの外の空のフォルダに入れ、起動して画面と定義が読めるかを確かめる
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdir, writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { freePort, withServer, withTarball } from "./smoke-helpers.ts";
 
@@ -25,15 +25,20 @@ async function check(dir: string, command: "dev" | "start"): Promise<void> {
     assert.equal((await fetch(`${base}/studio/studio.js`)).status, 200);
     assert.equal((await fetch(`${base}/studio/studio.css`)).status, 200);
     assert.match(await (await fetch(`${base}/api/workflows/smoke`)).text(), /Smoke/);
+    assert.match(await (await fetch(`${base}/api/workflows/hello`)).text(), /"ok":true/);
   });
   console.info(`[smoke] tasuki ${command} は動いた`);
 }
 
 await withTarball(async function (dir, tarball) {
-  const scripts = { dev: "tasuki dev", start: "tasuki start" };
+  const scripts = { init: "tasuki init" };
   await writeFile(join(dir, "package.json"), JSON.stringify({ private: true, scripts }));
   execFileSync("pnpm", ["add", tarball], { cwd: dir, stdio: "inherit" });
-  await mkdir(join(dir, "workflows"));
+  // init で置いたものだけで動くことを確かめる。もう一度動かしても何も変えない
+  execFileSync("pnpm", ["run", "init"], { cwd: dir, stdio: "inherit" });
+  const manifest = await readFile(join(dir, "package.json"), "utf8");
+  execFileSync("pnpm", ["run", "init"], { cwd: dir, stdio: "inherit" });
+  assert.equal(await readFile(join(dir, "package.json"), "utf8"), manifest);
   await writeFile(join(dir, "workflows", "smoke.yaml"), WORKFLOW);
   await check(dir, "start");
   await check(dir, "dev");

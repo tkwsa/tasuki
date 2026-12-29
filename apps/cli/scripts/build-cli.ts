@@ -3,6 +3,7 @@ import { chmod, copyFile, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { serverStudioOptions } from "@tasuki/studio/scripts/studio-build.ts";
 import { build } from "esbuild";
+import { copyTemplates } from "./copy-templates.ts";
 
 const CLI = join(import.meta.dirname, "..");
 const OUT = join(CLI, "dist");
@@ -29,6 +30,7 @@ const [server] = await Promise.all([
     logLevel: "warning",
   }),
   build(serverStudioOptions(join(OUT, "studio"), false)),
+  copyTemplates(join(OUT, "templates")),
 ]);
 
 // 依存に書き忘れたライブラリは黙って取り込まれるので、ここで止める

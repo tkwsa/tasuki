@@ -12,6 +12,7 @@ import {
   moveStep,
   removeStep,
 } from "../apps/studio/src/web/edit/yaml-ops.ts";
+import { toFlowNodes } from "../apps/studio/src/web/flow-elements.ts";
 import { buildGraph } from "../apps/studio/src/web/graph-model.ts";
 import { MESSAGES } from "../apps/studio/src/web/messages.ts";
 import { parseWorkflow, type Workflow } from "../packages/core/src/workflow/schema.ts";
@@ -239,6 +240,22 @@ describe("フォームの値", function () {
 
 describe("編集できるグラフ", function () {
   const t = MESSAGES.ja;
+
+  it("指で操作する画面では、＋ を残したままドラッグだけを止める", () => {
+    const view = {
+      t,
+      statuses: new Map(),
+      selected: null,
+      onInsert() {},
+      pinned: {},
+      warnings: new Map(),
+    };
+    const graph = buildGraph(t, parsed(source), true);
+    const mouse = toFlowNodes(graph, { ...view, draggable: true });
+    const touch = toFlowNodes(graph, { ...view, draggable: false });
+    assert.ok(mouse.some((node) => node.draggable));
+    assert.ok(touch.every((node) => !node.draggable && node.data.onInsert !== undefined));
+  });
 
   it("線に足す位置を持たせ、列の最後と onError に足す枠を置く", function () {
     const graph = buildGraph(t, parsed(source), true);

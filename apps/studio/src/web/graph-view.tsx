@@ -25,7 +25,7 @@ type Props = {
   pinned: Pins;
   /** 引けない値のあるステップ。ノードに印を付ける */
   warnings: Warnings;
-  /** 編集できるときだけ ＋ とドラッグを出す */
+  /** 編集できるときだけ ＋ とドラッグを出す（指で操作する画面では ＋ だけ） */
   editable: boolean;
   onInsert: (at: InsertAt) => void;
   /** toIndex は同じ列の中の、移したあとの位置 */

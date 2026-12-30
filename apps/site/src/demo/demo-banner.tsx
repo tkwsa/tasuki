@@ -1,10 +1,11 @@
-import { useNarrow } from "@tasuki/studio/web/use-narrow.ts";
+import { useMedia } from "@tasuki/studio/web/media.ts";
 import { useState } from "react";
 
-/** デモの説明。狭い画面では 1 行で始め、試し方は押したときに出す。× で消せる（再読み込みで戻る） */
+/** デモの説明。スマホでは 1 行で始め、試し方は押したときに出す。× で消せる（再読み込みで戻る） */
 export function DemoBanner() {
-  const narrow = useNarrow();
-  const [guide, setGuide] = useState(!narrow);
+  // 横向きのスマホは幅があっても低いので、高さも見る
+  const compact = useMedia("(max-width: 720px), (max-height: 600px)");
+  const [guide, setGuide] = useState(!compact);
   const [closed, setClosed] = useState(false);
   if (closed) {
     return null;
@@ -13,7 +14,7 @@ export function DemoBanner() {
     <aside className="demo-banner" aria-label="About this demo">
       <span>
         <strong>Demo</strong>
-        {narrow
+        {compact
           ? ": all simulated"
           : ": runs entirely in your browser. Slack posts, HTTP calls and LLM replies are simulated, and edits are lost on reload."}
       </span>
@@ -30,14 +31,14 @@ export function DemoBanner() {
       <button
         type="button"
         className="demo-close"
-        aria-label="Close"
+        aria-label="Close the demo note"
         onClick={function close() {
           setClosed(true);
         }}
       >
         ×
       </button>
-      {guide && narrow ? (
+      {guide && compact ? (
         <p className="demo-note">
           Slack posts, HTTP calls and LLM replies are simulated, and edits are lost on reload.
         </p>

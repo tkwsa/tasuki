@@ -4,6 +4,7 @@ import { LiveView } from "./live-view.tsx";
 import type { Messages } from "./messages.ts";
 import { RunList } from "./run-list.tsx";
 import { RunView } from "./run-view.tsx";
+import { useNarrow } from "./use-narrow.ts";
 import type { ShownRun } from "./use-shown-run.ts";
 
 export type BottomTab = "input" | "result" | "runs";
@@ -27,9 +28,10 @@ type Props = {
 /** 下のペイン。テスト用の入力・実行結果・実行の一覧を切り替える */
 export function BottomPanel(props: Props) {
   const { t, tab } = props;
+  const narrow = useNarrow();
   const { run, version, otherVersion } = props.shown;
   const labels: Partial<Record<BottomTab, string>> = {
-    ...(props.canTest ? { input: t.testInput } : {}),
+    ...(props.canTest ? { input: narrow ? t.testInputShort : t.testInput } : {}),
     result: t.testResult,
     runs: t.recentRuns,
   };

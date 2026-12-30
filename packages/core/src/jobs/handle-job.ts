@@ -9,11 +9,8 @@ import { failedRun } from "./failed-run.ts";
 import type { Job } from "./job.ts";
 import { checkDefinition } from "./job-problem.ts";
 import type { JobStore } from "./job-store.ts";
-import { failureReplies } from "./replies.ts";
+import { replyFailure } from "./reply-failure.ts";
 import { runClaimed } from "./run-claimed.ts";
-
-// 失敗を返してよい先。積まれた内容が偽物でも、ほかの宛先へは送らない
-const REPLY_URL_PREFIX = "https://hooks.slack.com/";
 
 type Deps = {
   store: Pick<WorkflowStore, "workflow">;
@@ -74,19 +71,7 @@ export function createJobHandler(deps: Deps): (job: Job) => Promise<RunResult | 
         : await runClaimed(jobs, job, claim.attempt, function () {
             return start(job, workflow);
           });
-    if (job.replyUrl?.startsWith(REPLY_URL_PREFIX) === true) {
-      for (const text of failureReplies([run])) {
-        // 返せなくても投げない（Job の失敗にすると、キューが送り直してワークフローがもう一度動く）
-        await send(job.replyUrl, {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ response_type: "ephemeral", text }),
-        }).catch(function report(error: unknown) {
-          const { message } = error as Error;
-          logEvent("error", "job.reply_failed", { jobId: id, workflowId, source, error: message });
-        });
-      }
-    }
+    await replyFailure(job, run, send);
     return run;
   };
 }

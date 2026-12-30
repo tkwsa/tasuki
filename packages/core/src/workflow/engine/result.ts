@@ -6,9 +6,11 @@ export type RunSource = "slack" | "schedule" | "webhook" | "ui";
 /**
  * ステップの失敗ではない理由で失敗した実行の、その理由。
  * interrupted: 時間切れや再起動で途中で切れた / missing-definition: 定義が無いか読めない /
- * version-mismatch: 積んだあとに定義が変わった / cancelled: 人が止めた
+ * version-mismatch: 積んだあとに定義が変わった / cancelled: 人が止めた /
+ * unknown-outcome: 外への書き込みなどが済んだか分からない（人が確かめる）
  */
-export type RunCause = "interrupted" | "missing-definition" | "version-mismatch" | "cancelled";
+export type RunCause =
+  "interrupted" | "missing-definition" | "version-mismatch" | "cancelled" | "unknown-outcome";
 /**
  * id・mode・source は結果に記録する（id が無ければ作る）。debug と simulate はテスト実行のときだけ効く。
  * simulate なら外部を一切呼ばない
@@ -19,6 +21,8 @@ export type RunOptions = {
   source: RunSource;
   debug?: RunDebug;
   simulate?: boolean;
+  /** 途中から動かし直すときの、最初に動き始めた時刻 */
+  startedAt?: string;
 };
 export type StepStatus = "succeeded" | "failed" | "skipped";
 
@@ -53,6 +57,8 @@ export type StepResult = {
   input?: JsonObject;
   output?: JsonValue;
   error?: string;
+  /** failed のうち、済んだか分からないもの */
+  unknown?: true;
   durationMs: number;
   /** テスト実行で、動かさずに固定した出力を使った */
   pinned?: true;

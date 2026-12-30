@@ -21,6 +21,7 @@ export {
   type SlackPoster,
   type Sleep,
 } from "./engine/deps.ts";
+export { type Durable, isResumable, RejectedError, UnknownOutcomeError } from "./engine/durable.ts";
 export type {
   RunCause,
   RunMode,
@@ -40,7 +41,7 @@ export async function runWorkflow(
   options: RunOptions,
   deps: EngineDeps,
 ): Promise<RunResult> {
-  const startedAt = new Date();
+  const startedAt = options.startedAt === undefined ? new Date() : new Date(options.startedAt);
   const outputs: JsonObject = {};
   const env = deps.env ?? {};
   const context = rootContext(trigger, outputs, env);

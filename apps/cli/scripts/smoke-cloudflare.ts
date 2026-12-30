@@ -5,7 +5,7 @@ import { execFileSync } from "node:child_process";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { rejectsBroken, waitForRuns } from "./smoke-definitions.ts";
-import { freePort, withServer, withTarball } from "./smoke-helpers.ts";
+import { withServer, withTarball } from "./smoke-helpers.ts";
 import { withRedirects, writeVars } from "./smoke-redirect.ts";
 import { slackCommand } from "./smoke-slack.ts";
 import { checkStudio } from "./smoke-studio.ts";
@@ -28,14 +28,13 @@ steps:
 }
 
 async function smoke(dir: string, tarball: string, origin: string, seen: unknown[]) {
-  const port = await freePort();
   const { devDependencies } = JSON.parse(await readFile(join(CLI, "package.json"), "utf8")) as {
     devDependencies: { wrangler: string };
   };
   const scripts = {
     init: "tasuki init --cloudflare",
-    dev: `wrangler dev --port ${port}`,
-    studio: `wrangler dev -c wrangler.studio.jsonc --port ${port}`,
+    dev: "wrangler dev --port $SMOKE_PORT --inspector-port 0",
+    studio: "wrangler dev -c wrangler.studio.jsonc --port $SMOKE_PORT --inspector-port 0",
     runs: "wrangler d1 execute tasuki --local --json --command 'SELECT workflow_id, result FROM runs'",
   };
   await writeFile(join(dir, "package.json"), JSON.stringify({ private: true, scripts }));
@@ -60,8 +59,7 @@ async function smoke(dir: string, tarball: string, origin: string, seen: unknown
 
   await rejectsBroken(dir);
 
-  const base = `http://127.0.0.1:${port}`;
-  await withServer(dir, "dev", base, async function () {
+  await withServer({ dir, script: "dev" }, async function (base) {
     assert.equal((await slackCommand(base, "wrong")).status, 401);
     // 同じコマンドが 2 回届いても、1 回だけ動く（2 回目も失敗とは伝えない）
     for (let sent = 0; sent < 2; sent += 1) {
@@ -80,7 +78,7 @@ async function smoke(dir: string, tarball: string, origin: string, seen: unknown
     assert.match(runs.report ?? "", /別のオリジンへのリダイレクトは追わない/);
     assert.deepEqual(seen, [new URL(origin).host]);
   });
-  await checkStudio(dir, port, 2);
+  await checkStudio(dir, 2);
   console.info("[smoke] Cloudflare Workers（手元の環境）で動いた");
 }
 

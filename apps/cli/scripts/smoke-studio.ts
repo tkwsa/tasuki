@@ -5,7 +5,7 @@ import { appendFile, readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { join } from "node:path";
 import { sign } from "hono/jwt";
-import { freePort, withServer } from "./smoke-helpers.ts";
+import { withServer } from "./smoke-helpers.ts";
 
 const EXAMPLE = join(
   import.meta.dirname,
@@ -27,7 +27,7 @@ async function writeConfig(dir: string, teamDomain: string): Promise<void> {
 }
 
 /** ログインしていなければ何も返さず、していれば受け口の Worker が残した履歴を見られることを確かめる */
-export async function checkStudio(dir: string, port: number, runs: number): Promise<void> {
+export async function checkStudio(dir: string, runs: number): Promise<void> {
   const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
   const jwk = function (key: KeyObject) {
     return { ...key.export({ format: "jwk" }), kid: "smoke", alg: "RS256" };
@@ -35,7 +35,7 @@ export async function checkStudio(dir: string, port: number, runs: number): Prom
   const certs = createServer(function (_request, response) {
     response.setHeader("content-type", "application/json");
     response.end(JSON.stringify({ keys: [jwk(publicKey)] }));
-  }).listen(await freePort(), "127.0.0.1");
+  }).listen(0, "127.0.0.1");
   await once(certs, "listening");
   const address = certs.address();
   assert(address !== null && typeof address === "object");
@@ -45,8 +45,7 @@ export async function checkStudio(dir: string, port: number, runs: number): Prom
     const exp = Math.floor(Date.now() / 1000) + 600;
     const token = await sign({ iss: teamDomain, aud: [AUD], exp }, jwk(privateKey), "RS256");
     const headers = { "cf-access-jwt-assertion": token };
-    const base = `http://127.0.0.1:${port}`;
-    await withServer(dir, "studio", base, async function () {
+    await withServer({ dir, script: "studio" }, async function (base) {
       for (const path of ["/", "/studio/studio.js", "/api/runs"]) {
         assert.equal((await fetch(base + path)).status, 403, path);
         assert.equal((await fetch(base + path, { headers })).status, 200, path);

@@ -1,0 +1,25 @@
+id: alert-triage
+name: Alert triage
+description: Has Claude read an alert that a monitoring tool posted to Slack and reply in its thread
+# Works with the Slack notifications of Sentry, Cloud Monitoring and so on. Direct webhooks are GitHub only for now
+trigger:
+  type: message
+  pattern: "^\\[(ALERT|FIRING)"
+  bots: true
+steps:
+  - id: triage
+    type: llm
+    system: Read the alert and write likely causes and what to check first. Say so when you are guessing.
+    prompt: |
+      Summarize this alert in three lines or fewer.
+      {{ trigger.text }}
+    effort: low
+  - id: reply
+    type: slack.post
+    text: "{{ steps.triage.text }}"
+    thread: true
+onError:
+  - id: report-failure
+    type: slack.post
+    text: "Couldn't look into the alert ({{ error.stepId }}: {{ error.message }})"
+    thread: true

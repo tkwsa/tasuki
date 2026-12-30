@@ -82,7 +82,7 @@ You can deploy a view-only UI for definitions and run history as a separate Work
 ## Day to day
 
 - Both Workers bundle the definitions. Changing `workflows/` and pushing to main redeploys both
-- To update tasuki, put the new tarball in `vendor/` under a different file name, change the path in `package.json` and run `pnpm install`
+- To update tasuki or go back, see "[Updating tasuki and going back](../README.md#updating-tasuki-and-going-back)"
 - To try the Workers environment locally, put the secrets in `.dev.vars` and run `pnpm dev:cf`
 
 ## Noticing failures

@@ -3,10 +3,10 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>tasuki — Slack workflows as YAML you can see, edit and test</title>
+    <title>tasuki — Visual workflows for Slack, versioned as code</title>
     <meta
       name="description"
-      content="tasuki runs Slack workflows defined in YAML, with a web UI to view, edit and test-run them. Try the in-browser demo."
+      content="Build, test and run Slack workflows with a visual editor and YAML files you keep in Git. Try the in-browser demo."
     >
     <link rel="stylesheet" href="/theme.css">
     <link rel="stylesheet" href="/style.css">
@@ -19,6 +19,7 @@
       <nav>
         <a href="#how">How it works</a>
         <a href="#steps">Steps</a>
+        <a href="#start">Get started</a>
         <a href="https://github.com/tkwsa/tasuki">GitHub</a>
         <a class="button small" href="/demo/">Try the demo</a>
       </nav>
@@ -26,12 +27,12 @@
 
     <main>
       <section class="hero">
-        <p class="eyebrow">Slack workflows, passed along step by step</p>
-        <h1>Write Slack workflows as YAML.<br>See them, edit them, test them in the browser.</h1>
+        <p class="eyebrow">Workflow automation for Slack</p>
+        <h1>Visual workflows.<br>Versioned as code.</h1>
         <p class="lead">
-          tasuki is a small workflow runner for Slack built on Bolt. Each workflow is one YAML file:
-          a trigger, then steps that hand their results to the next &mdash; like the
-          <em>tasuki</em> sash that runners pass along in an ekiden relay.
+          Build, test and run Slack workflows with a visual editor and Git-friendly YAML. Each
+          workflow is one file: a trigger, then steps that hand their results to the next &mdash;
+          like the <em>tasuki</em> sash that runners pass along in an ekiden relay.
         </p>
         <div class="cta">
           <a class="button" href="/demo/">Try the demo</a>
@@ -41,6 +42,8 @@
           The demo runs entirely in your browser: nothing is posted to Slack and no API is called.
         </p>
       </section>
+
+      <!-- include: shot.html -->
 
       <section class="example" aria-label="Example workflow">
         <div class="code">
@@ -69,19 +72,9 @@
 
       <!-- include: steps.html -->
 
-      <section id="start">
-        <h2>Run it yourself</h2>
-        <p>Requires Node.js 24 or later and pnpm.</p>
-        <pre class="shell"><code>git clone https://github.com/tkwsa/tasuki.git
-cd tasuki
-pnpm install
-pnpm dev   # http://127.0.0.1:3000</code></pre>
-        <p>
-          The UI and test runs work without Slack. To connect a workspace, create an app from
-          <code>slack-app-manifest.yaml</code> and set the tokens, as described in the
-          <a href="https://github.com/tkwsa/tasuki#readme">README</a>.
-        </p>
-      </section>
+      <!-- include: run.html -->
+
+      <!-- include: start.html -->
     </main>
 
     <footer>

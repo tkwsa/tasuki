@@ -90,6 +90,18 @@ describe("デモ", () => {
     assert.ok(run.steps.some((step) => step.skip?.kind === "condition-false"));
   });
 
+  it("日本語のサンプルと同じものがデモにもあり、アラートの見本は LLM の返答をスレッドに返す", async () => {
+    const samples = await readAllFiles(directoryFiles("workflows"));
+    assert.deepEqual(Object.keys(sources).sort(), Object.keys(samples).sort());
+    const body = { id: "alert-triage", source: sources["alert-triage"], payload: null };
+    const response = await app.request("/api/test", json("POST", body));
+    const run = (await response.json()) as RunResult;
+    assert.equal(run.status, "succeeded");
+    // 見本の入力は、定義の pattern に合うアラートの形
+    assert.match(String(run.trigger.text), /^\[(ALERT|FIRING)/);
+    assert.match(JSON.stringify(run.steps.at(-1)?.input), /Simulated reply/);
+  });
+
   it("LLM の出力を固定すると、模擬の返答の代わりに Slack の投稿に使う", async () => {
     const pins = { summary: { text: "手で書いた要約" } };
     const response = await app.request(

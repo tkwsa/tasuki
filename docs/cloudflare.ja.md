@@ -82,7 +82,7 @@ Cloudflare の「Workers & Pages」→「Create application」→「GitHub」で
 ## 使い続けるとき
 
 - 定義は両方の Worker に同梱する。`workflows/` を変えて main に push すると、どちらもデプロイし直される
-- tasuki を新しくするときは、作り直した tgz を別のファイル名で `vendor/` に置き、`package.json` のパスを変えて `pnpm install` する
+- tasuki の更新と戻し方は「[tasuki を更新する・戻す](../README.ja.md#tasuki-を更新する戻す)」
 - 手元で Workers の環境を試すときは、secret を `.dev.vars` に書いて `pnpm dev:cf`
 
 ## 失敗に気づく

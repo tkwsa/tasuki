@@ -62,6 +62,19 @@ To set environment variables, copy `.env.example` to `.env`.
 - `tasuki dev` also watches `workflows/` and re-registers scheduled runs when you edit a file directly. With `tasuki start`, restart it after such an edit (saving in the UI works with either)
 - Commit the tarball too; a path outside the repository doesn't exist for other people or CI
 
+### Updating tasuki and going back
+
+1. Put the new tarball in `vendor/` under a **different file name** (for example `tasuki-0.1.0-<commit>.tgz`; with the same name, the new contents may not be installed)
+2. Change the path of `tasuki` in `package.json` and run `pnpm install`
+3. Start `pnpm dev`, check that no definition shows an error, and test-run the workflows you use. If you run on Cloudflare, also run `pnpm run deploy --dry-run`
+4. Commit the tarball, `package.json` and the lockfile together
+
+To go back, `git revert` that commit, run `pnpm install` and restart (on Cloudflare, push). Definitions live in `workflows/`, so replacing tasuki never rewrites them.
+
+- tasuki is still 0.x, so the definition format isn't guaranteed to stay compatible. A definition the installed version can't read shows an error in the UI, and on Cloudflare it stops the deploy
+- A definition that uses something added in a newer version (a step type or a field) can't be read by the older version, or the field is ignored. Go back with the definitions too
+- Run history is kept
+
 ## Connecting to Slack
 
 1. On [Slack API](https://api.slack.com/apps), choose "Create New App" → "From an app manifest" and paste [`slack-app-manifest.yaml`](slack-app-manifest.yaml); in your own repository, use the one `tasuki init` created and list your commands under `slash_commands`
@@ -81,6 +94,22 @@ tasuki answers Slack only while `pnpm dev` is running. To keep it running, pick 
 | ------------------ | ------------------------------------------------------------------------------------------------ | -------------------------------------------- |
 | Cloudflare Workers | You don't want to manage a server. Pushes deploy it, and only people who sign in can open the UI | [docs/cloudflare.md](docs/cloudflare.md)     |
 | Your own server    | You have a server that stays up, or a container platform such as Cloud Run                       | [docs/self-hosting.md](docs/self-hosting.md) |
+
+## Samples
+
+These are in `workflows/`, in Japanese. The [demo](https://tasuki.tkwsa.dev/demo/) runs the same ones in English.
+
+| Definition         | Started by                             | Shows                                                                                                             |
+| ------------------ | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `hello`            | A message                              | The smallest workflow: a reply in the thread                                                                      |
+| `ask`              | A mention                              | Sending back the text it received                                                                                 |
+| `github-status`    | `/gh-status`                           | Fetching over HTTP and posting, with `onError` to report a failure                                                |
+| `daily-report`     | 9:00 on weekdays                       | A scheduled run. Change `channel` to your own                                                                     |
+| `github-incidents` | `/gh-incidents`                        | Shaping data with `filter` and `loop`, then summarizing it with `llm`                                             |
+| `recent-incidents` | `/gh-recent`                           | Calling `latest-incidents` with `workflow`, which sorts and limits with `list`                                    |
+| `alert-triage`     | A monitoring tool's Slack notification | Having `llm` read bot posts that start with `[ALERT]` or `[FIRING]`. Change `pattern` to match your notifications |
+
+Samples with `llm` can also be tried to the end without an API key or any cost: leave test runs on simulated calls, or pin the output of the `llm` step.
 
 ## Writing workflows
 

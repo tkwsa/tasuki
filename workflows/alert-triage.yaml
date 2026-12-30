@@ -1,0 +1,25 @@
+id: alert-triage
+name: アラートの一次調査
+description: 監視ツールが Slack に投稿したアラートを、Claude に読ませてスレッドで返す
+# Sentry や Cloud Monitoring などの Slack 通知を受ける形。webhook で直接受けられるのは今は GitHub だけ
+trigger:
+  type: message
+  pattern: "^\\[(ALERT|FIRING)"
+  bots: true
+steps:
+  - id: triage
+    type: llm
+    system: アラートを読み、考えられる原因と最初に見る所を短く書く。推測は推測と書く。
+    prompt: |
+      次のアラートについて、日本語で 3 行以内にまとめて。
+      {{ trigger.text }}
+    effort: low
+  - id: reply
+    type: slack.post
+    text: "{{ steps.triage.text }}"
+    thread: true
+onError:
+  - id: report-failure
+    type: slack.post
+    text: "アラートを調べられなかった（{{ error.stepId }}: {{ error.message }}）"
+    thread: true

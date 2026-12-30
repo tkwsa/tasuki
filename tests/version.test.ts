@@ -4,10 +4,11 @@ import { describe, it } from "node:test";
 import { dueJobs } from "../apps/cloudflare/src/schedule.ts";
 import { staticStore } from "../apps/cloudflare/src/static-store.ts";
 import {
-  afterSave,
+  type Current,
+  fitsCurrent,
   isOtherVersion,
-  showsOtherVersion,
-} from "../apps/studio/src/web/use-shown-run.ts";
+  openedRun,
+} from "../apps/studio/src/web/run-fit.ts";
 import { createJobHandler } from "../packages/core/src/jobs/handle-job.ts";
 import { type Job, parseJob } from "../packages/core/src/jobs/job.ts";
 import type { RunResult } from "../packages/core/src/workflow/engine.ts";
@@ -151,13 +152,45 @@ describe("画面で見る実行の版", () => {
     assert.equal(isOtherVersion({} as RunResult, "b"), false);
   });
 
-  it("編集中の定義で試した実行は比べず、書き換えて保存したら比べる", () => {
-    const run = { workflowVersion: "a" } as RunResult;
-    const tested = { run, fromDraft: true, version: "old" };
-    assert.equal(showsOtherVersion(tested), false);
-    assert.equal(showsOtherVersion(afterSave(tested, "a")), false);
-    assert.equal(showsOtherVersion(afterSave(tested, "b")), true);
-    assert.equal(showsOtherVersion({ ...tested, fromDraft: false }), true);
-    assert.equal(showsOtherVersion({ run: null, fromDraft: false, version: "b" }), false);
+  const run = { workflowVersion: "v1" } as RunResult;
+  const saved: Current = {
+    source: "one",
+    saved: "one",
+    savedVersion: "v1",
+    draftVersion: undefined,
+  };
+  const editing: Current = { ...saved, source: "two" };
+
+  it("この画面で試した実行は、始めた時点の定義と同じあいだだけ重ねる", () => {
+    const tested = { run, source: "two" };
+    assert.equal(fitsCurrent(tested, editing), true);
+    assert.equal(fitsCurrent(tested, { ...editing, source: "three" }), false);
+    // 保存しても、書き換えずに保存したのでなければ重ねない
+    assert.equal(fitsCurrent(tested, { ...editing, saved: "two", savedVersion: "v2" }), true);
+    assert.equal(fitsCurrent(tested, { ...saved, source: "three", saved: "three" }), false);
+  });
+
+  it("履歴の実行は、保存した定義とも編集中の定義とも版で比べる", () => {
+    assert.equal(fitsCurrent({ run }, saved), true);
+    assert.equal(fitsCurrent({ run }, { ...saved, savedVersion: "v2" }), false);
+    // 書き換えたら、編集中の版が同じと分かるまで重ねない
+    assert.equal(fitsCurrent({ run }, editing), false);
+    assert.equal(fitsCurrent({ run }, { ...editing, draftVersion: "v2" }), false);
+    assert.equal(fitsCurrent({ run }, { ...editing, draftVersion: "v1" }), true);
+  });
+
+  it("版を残していない実行は、書き換えるまでは重ねる", () => {
+    const old = openedRun({} as RunResult, "one");
+    assert.equal(fitsCurrent(old, saved), true);
+    assert.equal(fitsCurrent(old, editing), false);
+    // 書き換えたまま保存しても、開いたときの定義の結果のまま
+    assert.equal(fitsCurrent(old, { ...editing, saved: "two", savedVersion: "v2" }), false);
+    assert.deepEqual(openedRun(run, "one"), { run });
+  });
+
+  it("保存されている定義の版が分からなければ、計算した版で比べる", () => {
+    const unknown = { ...saved, savedVersion: undefined };
+    assert.equal(fitsCurrent({ run }, unknown), true);
+    assert.equal(fitsCurrent({ run }, { ...unknown, draftVersion: "v2" }), false);
   });
 });

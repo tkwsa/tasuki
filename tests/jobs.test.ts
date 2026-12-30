@@ -1,16 +1,15 @@
 import assert from "node:assert/strict";
-import { DatabaseSync } from "node:sqlite";
 import { describe, it } from "node:test";
-import { cloudTasksQueue, metadataAccessToken } from "../apps/gateway/src/queue/cloud-tasks.ts";
+import { cloudTasksQueue } from "../apps/gateway/src/queue/cloud-tasks.ts";
 import { queueConfigFromEnv } from "../apps/gateway/src/queue/queue.ts";
-import { claimOrRun, sqliteClaims } from "../packages/core/src/jobs/claims-sqlite.ts";
 import { createJobHandler } from "../packages/core/src/jobs/handle-job.ts";
 import { type Job, parseJob } from "../packages/core/src/jobs/job.ts";
 import { jobId } from "../packages/core/src/jobs/job-id.ts";
 import { memoryQueue } from "../packages/core/src/jobs/memory-queue.ts";
 import type { RunResult } from "../packages/core/src/workflow/engine.ts";
 import { MemoryRunHistory } from "../packages/core/src/workflow/history.ts";
-import { load } from "./helpers.ts";
+import { metadataAccessToken } from "../packages/gcp/src/access-token.ts";
+import { load, sqliteJobs } from "./helpers.ts";
 
 const job: Job = { id: "job-1", workflowId: "wf", trigger: { text: "hi" }, source: "slack" };
 const TOKEN = "t".repeat(32);
@@ -118,13 +117,12 @@ describe("createJobHandler", () => {
       return failed;
     };
     const { send } = recorder();
-    const claim = sqliteClaims(new DatabaseSync(":memory:"));
     const handle = createJobHandler({
       store,
       run,
       history: new MemoryRunHistory(),
       fetch: send,
-      claim,
+      jobs: sqliteJobs(),
     });
     await Promise.all([handle(job), handle(job)]);
     assert.equal(runs, 1);
@@ -148,29 +146,10 @@ describe("createJobHandler", () => {
       run: async () => failed,
       history: new MemoryRunHistory(),
       fetch: recorder().send,
-      claim: sqliteClaims(new DatabaseSync(":memory:")),
+      jobs: sqliteJobs(),
     });
     await assert.rejects(handle(job), /EMFILE/);
     assert.equal(await handle(job), failed);
-  });
-
-  it("claimOrRun は、確かめられないときは動かす", async (t) => {
-    t.mock.method(console, "error", () => undefined);
-    const broken = claimOrRun(async () => {
-      throw new Error("disk full");
-    });
-    assert.equal(await broken("a"), true);
-    assert.equal(await claimOrRun(async () => false)("a"), false);
-  });
-
-  it("動かした Job の id は 7 日たったら忘れる", async () => {
-    let now = 0;
-    const claim = sqliteClaims(new DatabaseSync(":memory:"), () => now);
-    assert.equal(await claim("a"), true);
-    now = 6 * 24 * 60 * 60 * 1000;
-    assert.equal(await claim("a"), false);
-    now = 8 * 24 * 60 * 60 * 1000;
-    assert.equal(await claim("a"), true);
   });
 
   it("失敗を返せなくても投げない（キューに送り直させない）", async () => {
@@ -214,7 +193,9 @@ describe("Cloud Tasks", () => {
       serviceAccountEmail: config.serviceAccount,
       audience: "https://worker.example.com",
     });
-    assert.deepEqual(JSON.parse(Buffer.from(httpRequest.body, "base64").toString()), job);
+    const { queuedAt, ...sent } = JSON.parse(Buffer.from(httpRequest.body, "base64").toString());
+    assert.deepEqual(sent, job);
+    assert.ok(!Number.isNaN(Date.parse(queuedAt)));
   });
 
   it("積めなければ投げる（受け口が Slack にエラーを返せるように）", async () => {

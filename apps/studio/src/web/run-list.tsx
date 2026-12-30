@@ -1,7 +1,7 @@
 import type { RunResult } from "@tasuki/core/workflow/engine.ts";
 import { formatTime } from "./format.ts";
 import type { Messages } from "./messages.ts";
-import { isOtherVersion } from "./use-shown-run.ts";
+import { isOtherVersion } from "./run-fit.ts";
 
 type RunListProps = {
   t: Messages;

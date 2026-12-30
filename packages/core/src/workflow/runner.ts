@@ -18,17 +18,19 @@ export type Runner = (
 ) => Promise<RunResult>;
 
 /**
- * 実行中のワークフローを数え、停止するときに終わるのを待てるようにする。
+ * 動いている処理（ワークフローの実行や Job）を数え、停止するときに終わるのを待てるようにする。
  * drain は、すべて終わるか timeoutMs が過ぎたら返る
  */
-export function trackInFlight(run: Runner): {
-  run: Runner;
+export function trackInFlight<Args extends unknown[], Result>(
+  run: (...args: Args) => Promise<Result>,
+): {
+  run: (...args: Args) => Promise<Result>;
   drain: (timeoutMs: number) => Promise<void>;
 } {
-  const running = new Set<Promise<RunResult>>();
+  const running = new Set<Promise<Result>>();
   return {
-    run(workflow, trigger, options) {
-      const promise = run(workflow, trigger, options);
+    run(...args) {
+      const promise = run(...args);
       running.add(promise);
       function forget() {
         return running.delete(promise);

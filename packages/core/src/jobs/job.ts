@@ -15,6 +15,8 @@ export type Job = {
   version?: string;
   trigger: JsonObject;
   source: Exclude<RunSource, "ui">;
+  /** キューに積んだ時刻（ISO 8601）。同じプロセスの中のキューでは付けない */
+  queuedAt?: string;
   /** 失敗を本人に返す先（Slack のコマンドの response_url） */
   replyUrl?: string;
 };
@@ -40,6 +42,7 @@ const jobSchema = z.object({
     .optional(),
   trigger: jsonObjectSchema,
   source: z.enum(["slack", "schedule", "webhook"]),
+  queuedAt: z.string().optional(),
   replyUrl: z.string().optional(),
 });
 
@@ -49,12 +52,13 @@ export function parseJob(value: unknown): ReceivedJob | null {
   if (!parsed.success) {
     return null;
   }
-  const { id, version, replyUrl, ...job } = parsed.data;
+  const { id, version, queuedAt, replyUrl, ...job } = parsed.data;
   return {
     ...job,
     trigger: job.trigger as JsonObject,
     ...(id === undefined ? {} : { id }),
     ...(version === undefined ? {} : { version }),
+    ...(queuedAt === undefined ? {} : { queuedAt }),
     ...(replyUrl === undefined ? {} : { replyUrl }),
   };
 }

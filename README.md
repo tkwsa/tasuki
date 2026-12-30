@@ -154,7 +154,7 @@ Steps run from top to bottom. If one fails, the rest don't run.
 | type         | In n8n terms                                 | Fields                                                                                                                                         | Output                                                                                           |
 | ------------ | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
 | `template`   |                                              | `text`                                                                                                                                         | `{ text }`                                                                                       |
-| `http`       | HTTP Request                                 | `url` `method` (default GET) `headers` `body` `sendInTest` (default false)                                                                     | `{ status, ok, body }`. A JSON body becomes an object. 4xx/5xx fail the step                     |
+| `http`       | HTTP Request                                 | `url` `method` (default GET) `headers` `body` `sendInTest` (default false) `crossOriginRedirects` (default false)                              | `{ status, ok, body }`. A JSON body becomes an object. 4xx/5xx fail the step                     |
 | `slack.post` | Slack                                        | `text` `channel` (default: the trigger's channel) `thread` (true replies in the trigger's thread)                                              | `{ channel, ts }`                                                                                |
 | `set`        | Edit Fields (Set)                            | `values` (strings inside are rendered as templates)                                                                                            | The rendered `values`                                                                            |
 | `filter`     | Filter                                       | `condition`                                                                                                                                    | `{ passed }`. If false, the remaining steps are skipped and the run ends (not a failure)         |
@@ -226,6 +226,15 @@ To combine conditions, list them under `all:` (every one) or `any:` (at least on
 - Posts by bots (such as alerts from monitoring tools) don't trigger workflows by default. Add `bots: true` to a `message` / `mention` trigger to allow them; `trigger.bot` then holds the posting bot's id. tasuki's own posts never trigger workflows, regardless of `bots`, to prevent infinite loops. However, a `bots: true` workflow that posts to the same channel through a webhook or another bot isn't recognized as its own post and could loop. So runs started by bot posts are limited to 5 per minute for each pair of workflow and channel (the rest don't start and are logged)
 - For posts by bots, the `message` pattern is matched against the text joined with the pretext / title / text of its attachments (or the fallback if those are missing), because alerts often have empty text with everything in attachments. `trigger.text` is this joined text too. Posts by people and `mention` still use only the text
 
+### HTTP redirects
+
+`http` steps follow redirects only within the same origin (same protocol, host and port), up to 5 times. A response that leads to another origin fails the step, and the error shows the origin it leads to (not the path or query, which can contain secrets). Look up the destination, for example in a browser, and change the URL to it, or, if the destination changes every time as with file downloads, add `crossOriginRedirects: true` to the step.
+
+- Even with `true`, only the `Accept`, `Accept-Language` and `User-Agent` headers go to another origin. Neither `Authorization` nor custom headers such as `X-API-Key` are passed on
+- Only GET is sent to another origin. POST and the like are followed only when a 303 (or, for POST, a 301 / 302) turns them into GET, and the body isn't passed on. To write to the destination too, use a separate step
+- A redirect from https to http is never followed, even with `true`
+- Earlier versions followed redirects to other origins. URLs that redirect elsewhere, such as `http://` ones or ones missing `www`, now fail, so change them to the final URL when you update. Without `HTTP_ALLOWED_HOSTS`, the number of redirects followed also went down from 20 to 5
+
 ### Limiting where HTTP steps can connect
 
 By default, `http` steps can send anywhere. If a workflow puts Slack input or the like into a URL, set the destinations you allow with `HTTP_ALLOWED_HOSTS`. Anything else fails, in live runs and in test runs (even when the request wouldn't be sent).
@@ -235,8 +244,8 @@ HTTP_ALLOWED_HOSTS="api.github.com, *.example.com, http://internal.example:8080"
 ```
 
 - Entries mean https on the default port unless you say otherwise. Write http or another port as shown above. `*.example.com` covers subdomains only, not `example.com` itself
-- Each redirect is checked too, and at most 5 are followed
-- Only the name in the URL is checked, not the IP address it resolves to. If someone else can change the DNS of an allowed name, block it at the network level as well
+- Each redirect is checked too. Moving to another origin needs `crossOriginRedirects`, even when that destination is listed here
+- Only the name in the URL is checked, not the IP address it resolves to. If someone else can change the DNS of an allowed name, block it at the network level as well. The same goes for environments where people you don't trust can edit workflows
 - Responses over 10 MB fail even without an allowlist. Change the limit with `HTTP_MAX_RESPONSE_BYTES`
 - It doesn't apply to `llm` or `slack.post`
 
@@ -265,18 +274,21 @@ trigger:
 
 Each event is one line. `jobId` (receiving and queueing) and `runId` (the run and its history) hold the same value, so one ID follows an event from arrival to the end of the run.
 
-| `event`                             | Meaning                                                                                                                                                              |
-| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `job.queued`                        | A received event was queued                                                                                                                                          |
-| `job.duplicate` / `job.already_ran` | The same event arrived again, so it didn't run                                                                                                                       |
-| `job.enqueue_failed`                | It couldn't be queued. Slack resends it over HTTP, and scheduled runs are tried once more (a later `job.queued` with the same ID means it was queued)                |
-| `job.throttled`                     | Too many runs triggered by a bot's posts, so it didn't run                                                                                                           |
-| `job.version_changed`               | The definition changed after the job was queued (warn). `queuedVersion` is the version when it was queued, `version` the current one                                 |
-| `run.started` / `run.finished`      | The start and end of a run. When `status` is `failed`, `stepId` and `error` say why                                                                                  |
-| `run.history_failed`                | The run finished but couldn't be saved to the history. `status` is the run's result                                                                                  |
-| `run.interrupted`                   | The run was cut off partway (Cloudflare only)                                                                                                                        |
-| `job.reply_failed`                  | The failure couldn't be sent back to the person who typed the command                                                                                                |
-| `request.rejected`                  | Refused because the signature or token didn't match, or the secret is missing (with `SLACK_MODE=http` on your own server, signature mismatches appear in Bolt's log) |
+| `event`                                 | Meaning                                                                                                                                                                                                              |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `job.queued`                            | A received event was queued                                                                                                                                                                                          |
+| `job.duplicate` / `job.already_ran`     | The same event arrived again, so it didn't run                                                                                                                                                                       |
+| `job.enqueue_failed`                    | It couldn't be queued. Slack resends it over HTTP, and scheduled runs are tried once more (a later `job.queued` with the same ID means it was queued)                                                                |
+| `job.throttled`                         | Too many runs triggered by a bot's posts, so it didn't run                                                                                                                                                           |
+| `job.version_changed`                   | The definition changed after the job was queued (warn). `queuedVersion` is the version when it was queued, `version` the current one                                                                                 |
+| `run.started` / `run.finished`          | The start and end of a run. When `status` is `failed`, `stepId` and `error` say why                                                                                                                                  |
+| `run.history_failed`                    | The run finished but couldn't be saved to the history. `status` is the run's result                                                                                                                                  |
+| `run.interrupted`                       | The run was cut off partway. Whether its posts and other side effects went out is unknown, so it isn't run again automatically                                                                                       |
+| `job.claim_failed`                      | tasuki couldn't check whether this job had already run. With `RUNS_DB` on Firestore or a separate Worker, it doesn't run and waits for the queue to resend it (`QUEUE=memory` doesn't resend, so that event is lost) |
+| `job.state_failed` / `job.sweep_failed` | The job's state couldn't be written / interrupted jobs couldn't be looked up. The run's result isn't affected                                                                                                        |
+| `state.not_shared`                      | On Cloud Run, `RUNS_DB` is still a file or memory (warn), so every instance keeps its own records                                                                                                                    |
+| `job.reply_failed`                      | The failure couldn't be sent back to the person who typed the command                                                                                                                                                |
+| `request.rejected`                      | Refused because the signature or token didn't match, or the secret is missing (with `SLACK_MODE=http` on your own server, signature mismatches appear in Bolt's log)                                                 |
 
 - A failed live run is logged as an error (a failed test run as info). A `runId` with a start but no end was cut off partway
 - The default is readable text. `LOG_FORMAT=json` writes one-line JSON, which services such as Cloud Logging can filter by field. On Cloudflare the default is JSON
@@ -290,7 +302,7 @@ Every run records the version of the definition it used, in the history and in t
 - The version depends only on the YAML's content and equals `git hash-object workflows/<id>.yaml`. `git log --find-object=<version>` finds the commits that contain that definition (commit the files with LF line endings). The UI shows the first 7 characters, and the full value on hover
 - **If the definition changes between receiving an event and running it, the run fails without doing anything** ("Definition changed" in the UI; for commands the user is told too). This avoids posting and the like without knowing which definition is used. The history then records the version from when the event was received. Trigger it with a new event to run the new definition (GitHub's "Redeliver" is the same delivery, so it won't run, and a scheduled run waits for its next time). To run the current definition anyway, set `RUN_OTHER_VERSION=true`
 - Only the first workflow is checked. Workflows called by `workflow` steps use the definition at the time they run. Scheduled runs queued by your own server's cron or by Cloud Scheduler carry no version, so they use the current definition
-- The UI shows the saved definition's version in the bar and each run's version in its result. A run of another version is pointed out and isn't shown on the graph. Runs from before versions were recorded show "version not recorded" and still appear on the graph as before
+- The UI shows the saved definition's version in the bar and each run's version in its result. A run of another version is pointed out and isn't shown on the graph. The same goes when you edit the definition during or after a test run; undo back to the definition that ran and the result appears again. Runs from before versions were recorded show "version not recorded" and still appear on the graph as before
 
 ## UI
 
@@ -311,7 +323,7 @@ The UI (Studio) is split into panes that can be resized and collapsed.
 - Testing and debugging: select a step in the graph to get "Test this step" (runs up to that step, using the last run's outputs for the steps before it; with real calls and no usable last run, the steps before it run too) and "Run until here" in the form on the far right. Write JSON under "Pinned output", or press "Pin the last run's output", and test runs use that value as the step's output instead of running it (write an external API's result by hand to mock it, or pin an LLM's reply and fix only the later steps). Pinned outputs are saved only in the browser and are never used in live runs
 - Run progress: during a test run, each step's state (pending, running, waiting, succeeded, failed, skipped) streams into the graph, and the running step glows. `llm` replies appear as they are generated, with the elapsed time and (once done) the token counts. Pressing Stop, closing the page or moving to another one stops the test run there (the history records it as failed, and `onError` does not run)
 
-Run history is saved to SQLite (`.tasuki/runs.sqlite`, change it with `RUNS_DB`), so it survives restarts. The UI lists the last 50 runs, and only the last 1,000 are kept. `RUNS_DB=memory` keeps it in memory only. On Cloud Run the file system lives in memory, so `RUNS_DB=memory` is usually the better choice for a separately deployed Worker
+Run history is saved to SQLite (`.tasuki/runs.sqlite`, change it with `RUNS_DB`), so it survives restarts. The UI lists the last 50 runs, and only the last 1,000 are kept. `RUNS_DB=memory` keeps it in memory only. With several Workers or on Cloud Run, [share it through Firestore](docs/self-hosting.md#sharing-state-through-firestore)
 
 Edits made to the YAML directly in an editor take effect immediately for Slack and the UI. Only the scheduled run registrations are updated when saving from the UI, so restart after editing files directly (`tasuki dev` watches the folder and does this for you).
 
@@ -343,6 +355,7 @@ The repository is a pnpm workspace with one package per part (see [docs/self-hos
 | ----------------- | ----------------------------------------------------------------------------------------------- |
 | `packages/core`   | Workflow definitions (schema), the engine, the definition store, run history and the job queues |
 | `packages/llm`    | The Claude API client for `llm` steps and the concurrency limit                                 |
+| `packages/gcp`    | Shared job state and run history on Firestore, and GCP access tokens                            |
 | `apps/gateway`    | Receives Slack events, schedules and webhooks, and queues jobs                                  |
 | `apps/studio`     | The UI: the JSON API (`src/server/`) and the React app (`src/web/`)                             |
 | `apps/worker`     | Receives queued jobs and runs the workflows                                                     |

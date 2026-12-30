@@ -29,7 +29,8 @@ export function Workspace(props: Props) {
   const commands = useRef<EditorCommands | null>(null);
   const pins = usePins(id);
   const external = testMode.selectable && !testMode.simulate;
-  const debug = { workflow, run: ws.run, pins, busy: ws.busy, external, onRun: ws.testRun };
+  const stale = ws.shown.stale !== null;
+  const debug = { workflow, run: ws.run, stale, pins, busy: ws.busy, external, onRun: ws.testRun };
   function select(path: string): void {
     gui.select(path);
     // グラフだけを見ているときは、隠れたエディタへカーソルを奪わない

@@ -1,6 +1,7 @@
 import { type Job, type JobQueue, workerTokenFromEnv } from "@tasuki/core/jobs/job.ts";
 import { memoryQueue } from "@tasuki/core/jobs/memory-queue.ts";
-import { type CloudTasksConfig, cloudTasksQueue, metadataAccessToken } from "./cloud-tasks.ts";
+import { metadataAccessToken } from "@tasuki/gcp/access-token.ts";
+import { type CloudTasksConfig, cloudTasksQueue } from "./cloud-tasks.ts";
 
 type QueueConfig = { kind: "memory" } | ({ kind: "cloud-tasks" } & CloudTasksConfig);
 

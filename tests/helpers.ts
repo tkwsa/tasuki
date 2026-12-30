@@ -1,3 +1,7 @@
+import { DatabaseSync } from "node:sqlite";
+import { createJobStore } from "../packages/core/src/jobs/create-job-store.ts";
+import { sqliteJobRecords } from "../packages/core/src/jobs/job-records-sqlite.ts";
+import type { JobStore } from "../packages/core/src/jobs/job-store.ts";
 import type {
   EngineDeps,
   LlmClient,
@@ -5,6 +9,7 @@ import type {
   LlmResponse,
   SlackMessage,
 } from "../packages/core/src/workflow/engine.ts";
+import { MemoryRunHistory } from "../packages/core/src/workflow/history.ts";
 import {
   type ParseResult,
   parseWorkflow,
@@ -94,3 +99,10 @@ export const errorsOf = (steps: string): string[] => {
   const result = parseSteps(steps);
   return result.ok ? [] : result.errors;
 };
+
+/** メモリの中の SQLite に Job の状態を残す */
+export const sqliteJobs = (): JobStore =>
+  createJobStore({
+    records: sqliteJobRecords(new DatabaseSync(":memory:")),
+    history: new MemoryRunHistory(),
+  });

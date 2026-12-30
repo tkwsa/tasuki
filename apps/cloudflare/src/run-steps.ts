@@ -5,12 +5,12 @@ import { checkDefinition } from "@tasuki/core/jobs/job-problem.ts";
 import { replyFailure } from "@tasuki/core/jobs/reply-failure.ts";
 import { logEvent } from "@tasuki/core/log.ts";
 import { isResumable, runWorkflow, type SlackPoster } from "@tasuki/core/workflow/engine.ts";
+import type { RunHistory } from "@tasuki/core/workflow/history.ts";
 import { recordRun } from "@tasuki/core/workflow/run-record.ts";
 import type { Workflow } from "@tasuki/core/workflow/schema.ts";
 import type { WorkflowStore } from "@tasuki/core/workflow/store.ts";
 import { liveDeps } from "@tasuki/worker/runtime.ts";
 import { durableSteps } from "./durable-steps.ts";
-import type { D1RunHistory } from "./history-d1.ts";
 import { RECORD, RUN_ONCE, STARTED_BEFORE } from "./step-config.ts";
 import { RUN, type StepStarts } from "./step-starts.ts";
 
@@ -19,7 +19,7 @@ type Plan = { startedAt: string; token: string; workflow: Workflow | null };
 
 type Context = {
   store: Pick<WorkflowStore, "workflow">;
-  history: D1RunHistory;
+  history: RunHistory;
   starts: StepStarts;
   slack: SlackPoster | null;
 };

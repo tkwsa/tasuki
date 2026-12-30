@@ -2,6 +2,7 @@
 import { WorkflowEntrypoint, type WorkflowStep } from "cloudflare:workers";
 import { loggedQueue } from "@tasuki/core/jobs/logged-queue.ts";
 import { configureLogsFromEnv } from "@tasuki/core/log-env.ts";
+import { needsDurable } from "@tasuki/core/workflow/engine.ts";
 import type { ExecutionContext, TasukiEnv } from "./platform.ts";
 import { type InstanceJob, workflowsQueue } from "./queue.ts";
 import { createReceiver } from "./receiver.ts";
@@ -18,13 +19,17 @@ function setUpLogs(): void {
   configureLogsFromEnv(process.env, "json");
 }
 
-function jobsQueue(env: TasukiEnv) {
-  return workflowsQueue(env.JOBS, process.env.DURABLE_STEPS === "true");
-}
-
 /** 同梱した定義（id → YAML）から、Worker の受け口と、Job を動かす Workflows のクラスを作る */
 export function createTasuki(sources: Record<string, string>) {
   const store = staticStore(sources);
+
+  function jobsQueue(env: TasukiEnv) {
+    return workflowsQueue(env.JOBS, async function isDurable({ workflowId }) {
+      const workflow = await store.workflow(workflowId);
+      // 人の承認を待つものは、設定によらず、落ちても続きから待てる動かし方にする
+      return process.env.DURABLE_STEPS === "true" || (workflow !== null && needsDurable(workflow));
+    });
+  }
 
   class JobWorkflow extends WorkflowEntrypoint<TasukiEnv> {
     async run(event: { payload: InstanceJob }, step: WorkflowStep): Promise<void> {

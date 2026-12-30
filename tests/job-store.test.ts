@@ -250,6 +250,10 @@ describe("SQLite の Job の記録", () => {
     assert.equal((await open().claim({ ...job, id: "x" })).claimed, false);
     clock.now += 8 * DAY;
     assert.equal((await open().claim(job)).claimed, true);
+    // 動いている最中（approval で何日も待つとき）のものは、古くても忘れない
+    clock.now += 8 * DAY;
+    await open().claim({ ...job, id: "other" });
+    assert.equal((await open().claim(job)).claimed, false);
   });
 });
 

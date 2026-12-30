@@ -11,6 +11,7 @@ import { createJobHandler } from "@tasuki/core/jobs/handle-job.ts";
 import { workerTokenFromEnv } from "@tasuki/core/jobs/job.ts";
 import { watchInterrupted } from "@tasuki/core/jobs/run-claimed.ts";
 import { configureLogsFromEnv } from "@tasuki/core/log-env.ts";
+import { needsDurable } from "@tasuki/core/workflow/engine.ts";
 import { trackInFlight } from "@tasuki/core/workflow/runner.ts";
 import { openWorkflowStore } from "@tasuki/core/workflow/store-fs.ts";
 import { createWorkerApp } from "./app.ts";
@@ -24,6 +25,14 @@ const token = workerTokenFromEnv(process.env);
 
 configureLogsFromEnv(process.env, "text");
 const store = await openWorkflowStore();
+// ボタンを受ける Gateway が別のプロセスなので、返事を受け取れない。動かしてから止まらないよう、先に断る
+const waiting = (await store.workflows()).filter(needsDurable);
+if (waiting.length > 0) {
+  const ids = waiting.map(function name({ id }) {
+    return id;
+  });
+  throw new Error(`Worker を分ける構成では approval を使えない（${ids.join(", ")}）`);
+}
 const botToken = process.env.SLACK_BOT_TOKEN ?? "";
 const poster = botToken === "" ? null : slackPoster(botToken, fetch);
 const { history, jobs, sql } = openRunState(process.env);

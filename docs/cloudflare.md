@@ -99,11 +99,12 @@ You can deploy a view-only UI for definitions and run history as a separate Work
 Add `"DURABLE_STEPS": "true"` to `vars` in `wrangler.jsonc` to save the result of each step as it runs. If the Worker goes down, finished HTTP and LLM calls aren't repeated, and a `wait` continues for the remaining time only.
 
 - It applies only to workflows without `loop`, `workflow` or `onError`. Others run as before
+- Workflows with `approval` always run this way, regardless of this setting
 - If a write was sent but its result is unknown, or the Worker went down during an outgoing call, tasuki doesn't repeat it and stops with the failure "Outcome unknown" (`unknown-outcome`). Check the other side, and trigger the event again only if it didn't go through
 - Don't rotate secrets such as `WF_*` while a run is in progress (the old value can show up in the history)
 - The result of one step can be up to 1 MB. A larger one fails that step
 - **Raw, unmasked values stay on Cloudflare**, visible as step output on the Workflows dashboard (for 3 days after the run on the free plan). Don't use it for workflows whose HTTP responses contain secrets
-- It uses more steps (the number of saved steps + 4 per run). The free plan allows 3,000 steps a day
+- It uses more steps (the number of saved steps + 4 per run; each `approval` counts as 3). The free plan allows 3,000 steps a day
 - Before going back to a tasuki version without this feature, make sure no instance is waiting
 
 How it works is described in the [design notes](design/durable-steps.ja.md) (Japanese).

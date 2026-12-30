@@ -41,7 +41,8 @@ export function sqliteJobRecords(db: DatabaseSync, now: () => number = Date.now)
     db.exec("ROLLBACK");
     throw error;
   }
-  const forget = db.prepare("DELETE FROM job_claims WHERE claimed_at < ?");
+  // 動いている最中のもの（approval で何日も待つことがある）は、古くても消さない
+  const forget = db.prepare("DELETE FROM job_claims WHERE claimed_at < ? AND lease_until IS NULL");
   const insert = db.prepare(
     "INSERT OR IGNORE INTO job_claims (id, claimed_at, lease_until, record) VALUES (?, ?, ?, ?)",
   );

@@ -31,6 +31,13 @@ export function isSaved(step: Step): boolean {
   return SAVED.has(step.type);
 }
 
+/** 人の返事を待つので、結果を残しながら動かさないといけないか */
+export function needsDurable(workflow: Workflow): boolean {
+  return workflow.steps.some(function (step) {
+    return step.type === "approval";
+  });
+}
+
 /** 途中から再開できる形か。loop・workflow・onError はまだ扱わない */
 export function isResumable(workflow: Workflow): boolean {
   return (

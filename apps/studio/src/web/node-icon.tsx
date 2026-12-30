@@ -17,6 +17,7 @@ const PATHS: Record<string, string> = {
   datetime: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z M12 7v5l3 2",
   wait: "M7 3h10 M7 21h10 M8 3c0 5 8 5 8 9s-8 4-8 9 M16 3c0 5-8 5-8 9s8 4 8 9",
   filter: "M4 5h16l-6 8v6l-4-2v-4z",
+  approval: "M4 5h16v11h-9l-5 4v-4H4z M8.500 10.500l2.500 2.500 4.500-5",
   fail: "M8 3h8l5 5v8l-5 5H8l-5-5V8z M9 9l6 6 M15 9l-6 6",
   workflow: "M4 4h6v5H4z M14 15h6v5h-6z M7 9v8.500h7",
   loop: "M17 3l3 3-3 3 M20 6H8a4 4 0 0 0-4 4v1 M7 21l-3-3 3-3 M4 18h12a4 4 0 0 0 4-4v-1",
@@ -32,6 +33,7 @@ const TONES: Record<string, string> = {
   filter: "flow",
   loop: "flow",
   wait: "flow",
+  approval: "flow",
   fail: "flow",
   onError: "flow",
 };

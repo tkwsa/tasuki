@@ -1,6 +1,6 @@
 import type { WorkflowStep } from "cloudflare:workers";
 import { DatabaseSync } from "node:sqlite";
-import type { D1, D1Statement } from "../apps/cloudflare/src/platform.ts";
+import type { D1, D1Statement, JobsBinding } from "../apps/cloudflare/src/platform.ts";
 
 /** D1 と同じ口を node:sqlite で用意する */
 export const fakeD1 = (): D1 => {
@@ -17,6 +17,14 @@ export const fakeD1 = (): D1 => {
   };
 };
 
+/** 起こした instance を覚えない Workflows の口 */
+export const fakeBinding: JobsBinding = {
+  create: async () => undefined,
+  get: async () => {
+    throw new Error("instance.not_found");
+  },
+};
+
 type CrashPoint = "before" | "during" | "after";
 
 /**
@@ -28,6 +36,8 @@ export const fakeInstance = (crashes: Record<string, CrashPoint> = {}) => {
   const saved = new Map<string, string>();
   const wakeAt = new Map<string, number>();
   const sleeps: number[] = [];
+  const events: { type: string; payload: object }[] = [];
+  const received = new Map<string, object>();
   const clock = { now: 0 };
   const left = new Map(Object.entries(crashes));
   let restarts = 0;
@@ -64,11 +74,24 @@ export const fakeInstance = (crashes: Record<string, CrashPoint> = {}) => {
         sleeps.push(Math.max(0, until - clock.now));
         clock.now = Math.max(clock.now, until);
       },
+      // 届いていなければ、期限まで時計を進めて投げる
+      waitForEvent: async <T>(name: string, options: { type: string; timeout: number }) => {
+        await dieAt(name, "before");
+        const index = events.findIndex(({ type }) => type === options.type);
+        const payload = received.get(name) ?? events.splice(index, index < 0 ? 0 : 1)[0]?.payload;
+        if (payload === undefined) {
+          clock.now += options.timeout;
+          throw new Error(`Execution timed out after ${options.timeout}ms`);
+        }
+        received.set(name, payload);
+        await dieAt(name, "after");
+        return { payload: payload as T };
+      },
     };
     if ((await Promise.race([body(step).then(() => "done"), crashed])) === "crashed") {
       restarts += 1;
       await run(body);
     }
   };
-  return { run, saved, sleeps, clock, restarts: () => restarts };
+  return { run, saved, sleeps, clock, events, restarts: () => restarts };
 };

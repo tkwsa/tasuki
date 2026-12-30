@@ -5,9 +5,11 @@ import type { JobQueue } from "@tasuki/core/jobs/job.ts";
 import { loggedQueue } from "@tasuki/core/jobs/logged-queue.ts";
 import { logEvent } from "@tasuki/core/log.ts";
 import type { SlackPoster } from "@tasuki/core/workflow/engine.ts";
+import type { ApprovalInbox } from "@tasuki/core/workflow/memory-approvals.ts";
 import type { WorkflowStore } from "@tasuki/core/workflow/store.ts";
 import { webhookEnv } from "@tasuki/core/workflow-env.ts";
 import { type ScheduledJob, Scheduler, scheduleFromStore } from "./scheduler.ts";
+import { approvalClick } from "./slack/approval-click.ts";
 import { createBoltApp } from "./slack/bolt.ts";
 import { slackConfigFromEnv } from "./slack/config.ts";
 import { registerHandlers } from "./slack/handlers.ts";
@@ -25,12 +27,14 @@ export type Gateway = {
 
 /**
  * 受け口（Slack・定期実行・Webhook）をまとめる。どれも Job にして jobQueue に積むだけで、ワークフローは動かさない。
- * otherPorts は同じプロセスで開くほかのポート（名前 → 番号）。Slack の HTTP と Webhook はどれとも別にする
+ * otherPorts は同じプロセスで開くほかのポート（名前 → 番号）。Slack の HTTP と Webhook はどれとも別にする。
+ * approvals は、承認を待つ実行が同じプロセスで動くときだけ渡す
  */
 export function createGateway(
   store: WorkflowStore,
   jobQueue: JobQueue,
   otherPorts: Record<string, number>,
+  approvals?: ApprovalInbox,
 ): Gateway {
   const queue = loggedQueue(jobQueue);
   const webhookPort = portEnv("WEBHOOK_PORT");
@@ -60,7 +64,8 @@ export function createGateway(
       console.warn(`[slack] ${missing.join(" / ")} が無いので Slack にはつながない`);
       return;
     }
-    registerHandlers(bolt.app, store, queue);
+    const onClick = approvals === undefined ? undefined : approvalClick(approvals, fetch);
+    registerHandlers(bolt.app, store, queue, onClick);
     try {
       console.info(`[slack] ${await bolt.start()}`);
       connected = true;

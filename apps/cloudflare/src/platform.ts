@@ -10,7 +10,14 @@ export type D1 = {
   batch: (statements: D1Statement[]) => Promise<{ results: { result?: unknown }[] }[]>;
 };
 
+export type JobInstance = {
+  status: () => Promise<{ status: string }>;
+  sendEvent: (event: { type: string; payload: object }) => Promise<void>;
+};
+
 export type JobsBinding = {
+  /** 無い id なら投げる */
+  get: (id: string) => Promise<JobInstance>;
   create: (options: { id?: string; params: object }) => Promise<unknown>;
 };
 

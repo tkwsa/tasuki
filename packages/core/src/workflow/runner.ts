@@ -1,5 +1,6 @@
 import { logEvent } from "../log.ts";
 import {
+  dryRunApprovals,
   dryRunSlack,
   dryRunSleep,
   type EngineDeps,
@@ -66,6 +67,7 @@ export function createRunner(deps: EngineDeps, history: RunHistory): Runner {
   const testDeps: EngineDeps = {
     ...deps,
     slack: dryRunSlack,
+    approvals: dryRunApprovals,
     sleep: dryRunSleep,
     dryRunWrites: true,
   };

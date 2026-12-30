@@ -1,5 +1,5 @@
 import type { StepType } from "@tasuki/core/workflow/schema.ts";
-import { STEP_TYPES } from "./edit/step-catalog.ts";
+import { LOOP_STEP_TYPES, STEP_TYPES } from "./edit/step-catalog.ts";
 import { splitPath } from "./edit/yaml-document.ts";
 import type { Messages } from "./messages.ts";
 import type { GuiEdit } from "./use-gui-edit.ts";
@@ -9,12 +9,7 @@ type Props = { t: Messages; path: string; type: StepType; gui: GuiEdit };
 /** ステップの種類の切り替えと、並べ替え・複製・削除・追加のボタン */
 export function InspectorActions({ t, path, type, gui }: Props) {
   const { seq, index } = splitPath(path);
-  // loop の中には loop を書けない
-  const types = seq.endsWith(".steps")
-    ? STEP_TYPES.filter(function notLoop(candidate) {
-        return candidate !== "loop";
-      })
-    : STEP_TYPES;
+  const types = seq.endsWith(".steps") ? LOOP_STEP_TYPES : STEP_TYPES;
   const disabled = !gui.enabled;
 
   function button(label: string, action: () => void) {

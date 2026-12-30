@@ -8,7 +8,7 @@ import { savedSize } from "../apps/cloudflare/src/saved-size.ts";
 import { staticStore } from "../apps/cloudflare/src/static-store.ts";
 import { stepStarts, trimStarts } from "../apps/cloudflare/src/step-starts.ts";
 import { type Durable, runWorkflow } from "../packages/core/src/workflow/engine.ts";
-import { fakeD1, fakeInstance } from "./fake-workflows.ts";
+import { fakeBinding, fakeD1, fakeInstance } from "./fake-workflows.ts";
 import { fakeDeps, fakeLlm, load } from "./helpers.ts";
 
 const SECRET = "secret-value";
@@ -51,7 +51,7 @@ const setup = (t: TestContext, reply: Reply = () => undefined) => {
   });
   const env = {
     DB: fakeD1(),
-    JOBS: { create: async () => undefined },
+    JOBS: fakeBinding,
     BOT_RUNS: { limit: async () => ({ success: true }) },
     SLACK_BOT_TOKEN: "xoxb-1",
   };
@@ -187,10 +187,13 @@ describe("途中から再開できるステップ（Cloudflare）", () => {
     assert.equal((await run())?.workflowVersion, started?.version);
     // 動かし方は、積むときに決めて instance に持たせる
     const params: object[] = [];
-    const binding = { create: async (made: { params: object }) => params.push(made.params) };
+    const binding = {
+      ...fakeBinding,
+      create: async (made: { params: object }) => params.push(made.params),
+    };
     const { durable: _durable, ...plain } = job;
-    await workflowsQueue(binding, true).enqueue(plain);
-    await workflowsQueue(binding).enqueue(plain);
+    await workflowsQueue(binding, async () => true).enqueue(plain);
+    await workflowsQueue(binding, async () => false).enqueue(plain);
     assert.deepEqual(params, [job, plain]);
   });
 

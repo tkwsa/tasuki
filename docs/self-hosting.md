@@ -17,7 +17,7 @@ Socket Mode keeps a connection open to Slack, so the process has to keep running
 
 1. Set `SLACK_MODE=http` and `SLACK_SIGNING_SECRET` (the Signing Secret under "Basic Information") in `.env`. `SLACK_APP_TOKEN` isn't needed
 2. Requests from Slack are received at `/slack/events` on `SLACK_PORT` (default 3001) and `SLACK_HOST` (default 0.0.0.0). Point your public URL there
-3. In the manifest, set `settings.socket_mode_enabled` to `false`, set `settings.event_subscriptions.request_url` and each slash command's `url` to `https://<public URL>/slack/events`, and update the app
+3. In the manifest, set `settings.socket_mode_enabled` to `false`, set `settings.event_subscriptions.request_url`, `settings.interactivity.request_url` (for `approval` buttons) and each slash command's `url` to `https://<public URL>/slack/events`, and update the app
 
 - Bolt verifies request signatures. Commands and events are acknowledged before the workflow runs, so they stay within Slack's 3-second limit while an instance is running. Starting from 0 instances can take more than 3 seconds, and Slack then shows a timeout for slash commands (the workflow still runs afterwards)
 - Keep `SLACK_PORT` different from the UI's `PORT` (tasuki refuses to start if they are the same). Over HTTP, tasuki also refuses to start if it can't open the listener. On platforms that set `PORT` for you, such as Cloud Run, set the container port to `SLACK_PORT` and give the UI's `PORT` a different value

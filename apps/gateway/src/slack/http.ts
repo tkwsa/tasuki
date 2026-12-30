@@ -3,6 +3,7 @@ import { logEvent } from "@tasuki/core/log.ts";
 import { safeEqual } from "@tasuki/core/safe-equal.ts";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
+import type { OnClick } from "./approval-click.ts";
 import type { SlackDispatch } from "./dispatch.ts";
 import type { SlackCommand, SlackPost, SlackSelf } from "./payload.ts";
 
@@ -24,6 +25,7 @@ type Deps = {
   dispatch: SlackDispatch;
   /** 自分の bot id。bot の投稿が届いたときだけ引く */
   botId: () => Promise<string | undefined>;
+  onClick?: OnClick;
 };
 
 /** Slack の署名（v0=<hex>）と時刻を確かめる */
@@ -42,7 +44,7 @@ export function verifySlackSignature(
 }
 
 /** Bolt を使わずに Slack の HTTP（コマンドと Events API）を受ける。積み終えてから応答し、積めなければ 500 を返す */
-export function createSlackHttpApp({ signingSecret, dispatch, botId }: Deps): Hono {
+export function createSlackHttpApp({ signingSecret, dispatch, botId, onClick }: Deps): Hono {
   const app = new Hono();
   app.post("/slack/events", bodyLimit({ maxSize: MAX_BODY_BYTES }), async function (c) {
     const body = await c.req.text();
@@ -53,6 +55,9 @@ export function createSlackHttpApp({ signingSecret, dispatch, botId }: Deps): Ho
     }
     if (headers.get("content-type")?.startsWith("application/x-www-form-urlencoded") === true) {
       const form = Object.fromEntries(new URLSearchParams(body));
+      if (form.payload !== undefined) {
+        await onClick?.(JSON.parse(form.payload));
+      }
       if (form.command === undefined) {
         return c.body(null, 200);
       }

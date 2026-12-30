@@ -66,6 +66,13 @@ export function stepFields(t: Messages, step: Step): Field[] {
       return [["seconds", String(step.seconds)]];
     case "llm":
       return [["model", step.model], ...opt("system", step.system), ["prompt", step.prompt]];
+    case "approval":
+      return [
+        ["channel", step.channel ?? t.triggerChannel],
+        ["text", step.text],
+        ...opt("approvers", step.approvers?.join(", ")),
+        ["timeoutMinutes", String(step.timeoutMinutes)],
+      ];
     case "loop":
       return [["items", step.items]];
   }

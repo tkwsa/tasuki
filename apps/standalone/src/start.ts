@@ -4,6 +4,7 @@ import { claimOrRun } from "@tasuki/core/jobs/claim-or-run.ts";
 import { createJobHandler } from "@tasuki/core/jobs/handle-job.ts";
 import { watchInterrupted } from "@tasuki/core/jobs/run-claimed.ts";
 import { configureLogsFromEnv } from "@tasuki/core/log-env.ts";
+import { memoryApprovals } from "@tasuki/core/workflow/memory-approvals.ts";
 import { trackInFlight } from "@tasuki/core/workflow/runner.ts";
 import { openWorkflowStore } from "@tasuki/core/workflow/store-fs.ts";
 import { watchDirectory } from "@tasuki/core/workflow/watch-directory.ts";
@@ -13,6 +14,7 @@ import { createUiApp } from "@tasuki/studio/server/app.ts";
 import { allowedHosts, HOST, PORT } from "@tasuki/studio/server/env.ts";
 import { openRunState } from "@tasuki/worker/run-state.ts";
 import { createWorkerRuntime } from "@tasuki/worker/runtime.ts";
+import { warnApprovals } from "./warn-approvals.ts";
 
 export type StandaloneOptions = {
   /** 画面のファイルの置き場所。省略時は studio-dist */
@@ -33,7 +35,10 @@ export async function startStandalone(options: StandaloneOptions = {}): Promise<
   function slack() {
     return gateway?.poster() ?? null;
   }
-  const { run, drain } = createWorkerRuntime(store, history, slack, sql);
+  // 何台かで動かすと、押されたボタンが待っていない台に届くことがあるので、使えないことにする
+  const approvals = shared ? undefined : memoryApprovals();
+  await warnApprovals(store, shared);
+  const { run, drain } = createWorkerRuntime(store, history, slack, sql, approvals);
   // 共有の置き場所に届かないときは、ほかの台が動かしているか分からないので動かさない
   const jobs = shared ? records : claimOrRun(records);
   const runOtherVersion = booleanEnv("RUN_OTHER_VERSION");
@@ -41,7 +46,7 @@ export async function startStandalone(options: StandaloneOptions = {}): Promise<
     createJobHandler({ store, run, history, fetch, jobs, runOtherVersion }),
   );
   const queue = queueFromEnv(process.env, inFlight.run);
-  gateway = createGateway(store, queue, { PORT });
+  gateway = createGateway(store, queue, { PORT }, approvals);
 
   // 画面は Slack の接続を待たずに起動する（Slack に出られなくても画面とテスト実行は使える）
   const ui = createUiApp({

@@ -10,19 +10,25 @@ import type { JsonObject, Workflow } from "./schema.ts";
 export { MAX_WORKFLOW_DEPTH } from "./engine/call.ts";
 export type { RunDebug, RunEvent } from "./engine/debug.ts";
 export {
+  type Approvals,
+  dryRunApprovals,
   dryRunSlack,
   dryRunSleep,
   type EngineDeps,
-  type LlmAttempt,
-  type LlmClient,
-  type LlmRequest,
-  type LlmResponse,
   type PostedMessage,
   type SlackMessage,
   type SlackPoster,
+  type SlackUpdate,
   type Sleep,
 } from "./engine/deps.ts";
-export { type Durable, isResumable, RejectedError, UnknownOutcomeError } from "./engine/durable.ts";
+export {
+  type Durable,
+  isResumable,
+  needsDurable,
+  RejectedError,
+  UnknownOutcomeError,
+} from "./engine/durable.ts";
+export type { LlmAttempt, LlmClient, LlmRequest, LlmResponse } from "./engine/llm-client.ts";
 export { estimateInputTokens, type LlmFailure, LlmLimitError } from "./engine/llm-failure.ts";
 export type {
   RunCause,
@@ -48,6 +54,7 @@ export async function runWorkflow(
   const env = deps.env ?? {};
   const context = rootContext(trigger, outputs, env);
   const runtime: Runtime = {
+    runId: options.id ?? "",
     deps,
     redact: redactor(env),
     llmCalls: 0,

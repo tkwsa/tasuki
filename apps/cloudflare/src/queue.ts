@@ -8,11 +8,14 @@ export type InstanceJob = Job & { durable?: true };
  * Workflows に積むキュー。instance の id を Job の id にするので、同じ Job は 1 回しか作られない
  * （終わったあとも、履歴の保持期間（無料プランは 3 日）のあいだは同じ id を断る）
  */
-export function workflowsQueue(binding: JobsBinding, durable = false): JobQueue {
+export function workflowsQueue(
+  binding: JobsBinding,
+  isDurable: (job: Job) => Promise<boolean>,
+): JobQueue {
   return {
     async enqueue(job: Job): Promise<EnqueueResult> {
       try {
-        const params: InstanceJob = durable ? { ...job, durable: true } : job;
+        const params: InstanceJob = (await isDurable(job)) ? { ...job, durable: true } : job;
         await binding.create({ id: job.id, params });
         return "queued";
       } catch (error) {

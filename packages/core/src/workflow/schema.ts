@@ -17,8 +17,9 @@ export type Trigger = Workflow["trigger"];
 export type Step = Workflow["steps"][number];
 export type StepType = Step["type"];
 export type LoopStep = Extract<Step, { type: "loop" }>;
+export type ApprovalStep = Extract<Step, { type: "approval" }>;
 export type WorkflowStep = Extract<Step, { type: "workflow" }>;
-/** loop の中に書けるステップ */
+/** loop と違って、中にステップを持たないステップ */
 export type BasicStep = Exclude<Step, LoopStep>;
 /** ほかのステップを中に持たず、それだけで動くステップ */
 export type LeafStep = Exclude<BasicStep, WorkflowStep>;

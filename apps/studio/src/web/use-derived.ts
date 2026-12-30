@@ -1,4 +1,3 @@
-import type { RunResult } from "@tasuki/core/workflow/engine.ts";
 import { useMemo } from "react";
 import type { LiveRun } from "./debug/live-run.ts";
 import { liveStatuses } from "./debug/live-statuses.ts";
@@ -7,6 +6,7 @@ import type { Draft } from "./draft.ts";
 import { buildGraph } from "./graph-model.ts";
 import type { Messages } from "./messages.ts";
 import { type NodeStatus, runStatuses } from "./run-status.ts";
+import type { ShownRun } from "./use-shown-run.ts";
 import { useWarnings } from "./use-warnings.ts";
 import { yamlLines } from "./yaml-lines.ts";
 
@@ -17,7 +17,7 @@ export function useDerived(
   t: Messages,
   draft: Draft,
   serverErrors: string[],
-  run: RunResult | null,
+  { onGraph: run, liveFits }: ShownRun,
   live: LiveRun,
   editable: boolean,
 ) {
@@ -51,12 +51,12 @@ export function useDerived(
         return NO_STATUSES;
       }
       if (liveRunning) {
-        return liveStatuses(draft.lastValid, liveSteps);
+        return liveFits ? liveStatuses(draft.lastValid, liveSteps) : NO_STATUSES;
       }
       return run === null ? NO_STATUSES : runStatuses(draft.lastValid, run);
     },
     // LLM の文字（live.texts）が届いても描き直さないよう、状態だけを見る
-    [run, liveRunning, liveSteps, draft.lastValid],
+    [run, liveRunning, liveFits, liveSteps, draft.lastValid],
   );
   return { lines, errors, warnings, diagnostics, graph, statuses };
 }

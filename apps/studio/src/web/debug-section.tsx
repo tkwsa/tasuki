@@ -11,6 +11,8 @@ import type { PinState } from "./use-pins.ts";
 export type DebugProps = {
   workflow: Workflow | null;
   run: RunResult | null;
+  /** run が、今の定義とは違う定義で動いたもの */
+  stale: boolean;
   pins: PinState;
   busy: boolean;
   /** 模擬ではなく、外部を実際に呼ぶ */
@@ -75,6 +77,7 @@ export function DebugSection(props: Props) {
           </p>
         );
       })}
+      {props.stale && usable !== null ? <p className="stale-note">{t.staleOutputs}</p> : null}
       {external && usable === null ? <p className="muted">{t.runsBefore}</p> : null}
       <PinEditor
         key={`${stepId}:${pinned === undefined ? "" : formatJson(pinned)}`}

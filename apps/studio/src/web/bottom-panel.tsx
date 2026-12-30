@@ -29,7 +29,7 @@ type Props = {
 export function BottomPanel(props: Props) {
   const { t, tab } = props;
   const narrow = useNarrow();
-  const { run, version, otherVersion } = props.shown;
+  const { run, version, stale, liveFits } = props.shown;
   const labels: Partial<Record<BottomTab, string>> = {
     ...(props.canTest ? { input: narrow ? t.testInputShort : t.testInput } : {}),
     result: t.testResult,
@@ -71,11 +71,16 @@ export function BottomPanel(props: Props) {
         ) : null}
         {tab === "result" ? (
           <>
+            {props.live.running && !liveFits ? (
+              <p className="other-version" role="status">
+                {t.editedWhileRunning}
+              </p>
+            ) : null}
             <LiveView t={t} live={props.live} run={run} />
             {props.live.running ? null : run === null ? (
               <p className="muted">{props.canTest ? t.tryRun : t.noRuns}</p>
             ) : (
-              <RunView t={t} run={run} current={otherVersion ? version : undefined} />
+              <RunView t={t} run={run} stale={stale} current={version} />
             )}
           </>
         ) : null}

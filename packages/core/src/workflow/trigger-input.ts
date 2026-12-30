@@ -35,6 +35,7 @@ const SAMPLE_PAYLOADS = new Map<string, JsonObject>([
         conclusion: "failure",
         html_url: "https://github.com/example/app/actions/runs/1",
         jobs_url: "https://api.github.com/repos/example/app/actions/runs/1/jobs",
+        head_repository: { full_name: "example/app", fork: false },
       },
       repository: { full_name: "example/app" },
     },

@@ -12,8 +12,12 @@ steps:
   - id: failed
     type: filter
     condition:
-      value: "{{ trigger.payload.workflow_run.conclusion }}"
-      equals: failure
+      all:
+        - value: "{{ trigger.payload.workflow_run.conclusion }}"
+          equals: failure
+        # Pull requests from forks let outsiders choose the job names, which end up in the post and the prompt
+        - value: "{{ trigger.payload.workflow_run.head_repository.fork }}"
+          equals: "false"
   - id: jobs
     type: http
     url: "{{ trigger.payload.workflow_run.jobs_url }}?per_page=100"
@@ -54,4 +58,6 @@ onError:
   - id: report-failure
     type: slack.post
     channel: C0123456789
-    text: "Couldn't look into the CI failure ({{ error.stepId }}: {{ error.message }})"
+    text: |
+      CI failed in {{ trigger.payload.repository.full_name }}, but it couldn't be looked into ({{ error.stepId }}: {{ error.message }})
+      {{ trigger.payload.workflow_run.html_url }}

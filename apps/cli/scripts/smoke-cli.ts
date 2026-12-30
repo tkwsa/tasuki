@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { freePort, withServer, withTarball } from "./smoke-helpers.ts";
+import { withServer, withTarball } from "./smoke-helpers.ts";
 
 const WORKFLOW = `id: smoke
 name: Smoke
@@ -34,9 +34,10 @@ async function editAndTest(dir: string, base: string, text: string): Promise<voi
 
 /** .env のポートで起動し、画面・画面のファイル・置いた定義が返り、編集とテスト実行ができることを確かめてから止める */
 async function check(dir: string, command: "dev" | "start"): Promise<void> {
-  const base = `http://127.0.0.1:${await freePort()}`;
-  await writeFile(join(dir, ".env"), `PORT=${new URL(base).port}\nRUNS_DB=memory\n`);
-  await withServer(dir, command, base, async function (first) {
+  function prepare(port: number): Promise<void> {
+    return writeFile(join(dir, ".env"), `PORT=${port}\nRUNS_DB=memory\n`);
+  }
+  await withServer({ dir, script: command, prepare }, async function (base, first) {
     assert.equal(first.status, 200);
     assert.equal((await fetch(`${base}/studio/studio.js`)).status, 200);
     assert.equal((await fetch(`${base}/studio/studio.css`)).status, 200);

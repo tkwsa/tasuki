@@ -1,0 +1,36 @@
+<section id="run">
+  <h2>Where it runs</h2>
+  <table>
+    <tbody>
+      <tr>
+        <td>Your machine</td>
+        <td>
+          The editor, test runs and Slack in one process. Slack connects over Socket Mode, so no
+          public URL is needed.
+        </td>
+      </tr>
+      <tr>
+        <td>Cloudflare</td>
+        <td>
+          Workers and Workflows, deployed on every push. The UI is view-only there and sits behind
+          Cloudflare Access.
+          <a href="https://github.com/tkwsa/tasuki/blob/main/docs/cloudflare.md">Guide</a>
+        </td>
+      </tr>
+      <tr>
+        <td>Your server</td>
+        <td>
+          One Node.js process, or separate parts with Cloud Tasks.
+          <a href="https://github.com/tkwsa/tasuki/blob/main/docs/self-hosting.md">Guide</a>
+        </td>
+      </tr>
+    </tbody>
+  </table>
+  <h3>What it doesn't do</h3>
+  <ul>
+    <li>Resume a run partway. A run that is cut off is not continued or started again</li>
+    <li>Wait for someone's approval in the middle of a run</li>
+    <li>Receive webhooks directly from services other than GitHub</li>
+    <li>Sign people in to the editor. Keep it on your own machine</li>
+  </ul>
+</section>

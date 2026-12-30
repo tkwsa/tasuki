@@ -62,6 +62,20 @@ pnpm dev               # http://127.0.0.1:3000
 - `tasuki dev` は `workflows/` を見張り、ファイルを直接書き換えたときも定期実行を登録し直す。`tasuki start` では、直接書き換えたら再起動する（画面での保存はどちらでも反映される）
 - tgz もコミットする（リポジトリの外のパスは、ほかの人や CI の環境に無い）
 
+### tasuki を更新する・戻す
+
+1. 新しい tgz を、**前と違うファイル名**で `vendor/` に置く（例: `tasuki-0.1.0-<コミット>.tgz`。同じ名前だと、中身が変わっても入れ直されないことがある）
+2. `package.json` の `tasuki` のパスを書き換えて `pnpm install` する
+3. `pnpm dev` で定義にエラーが出ないかを見て、使うワークフローをテスト実行する。Cloudflare で動かしているなら `pnpm run deploy --dry-run` も通す
+4. tgz・`package.json`・ロックファイルを 1 つのコミットにまとめる
+
+戻すときは、そのコミットを `git revert` して `pnpm install` し、動かし直す（Cloudflare なら push する）。定義は `workflows/` にあるので、tasuki を入れ替えても書き換わらない。
+
+- まだ 0.x なので、定義の書き方の互換は約束していない。今の版で読めない定義は、画面にエラーが出て、Cloudflare ではデプロイの前に止まる。手元や自分のサーバーでは、その定義だけが動かない（ほかは動く）ので、画面で確かめる
+- 新しい版で足した書き方（ステップの種類や項目）を使った定義は、前の版では読めないか、その項目が無視される。戻すときは定義も一緒に戻す
+- `tasuki init` が置いたファイル（`wrangler.jsonc` や Slack App のマニフェストなど）は、更新しても変わらない。新しい版で設定が増えたら、自分で足す
+- 入れ替えても実行履歴は消えない（`RUNS_DB=memory` を除く）
+
 ## Slack につなぐ
 
 1. [Slack API](https://api.slack.com/apps) で「Create New App」→「From an app manifest」を選び、[`slack-app-manifest.yaml`](slack-app-manifest.yaml) を貼り付ける。自分のリポジトリでは `tasuki init` が置いたほうを使い、コマンドで動くワークフローがあれば `slash_commands` に書く
@@ -81,6 +95,26 @@ Slack が同じイベントを送り直しても、ワークフローごとに 1
 | ------------------ | ----------------------------------------------------------------------------- | -------------------------------------------------- |
 | Cloudflare Workers | サーバーを管理したくない。push でデプロイし、画面はログインした人にだけ見せる | [docs/cloudflare.ja.md](docs/cloudflare.ja.md)     |
 | 自分のサーバー     | 常駐できるサーバーか、Cloud Run などのコンテナの環境がある                    | [docs/self-hosting.ja.md](docs/self-hosting.ja.md) |
+
+## サンプル
+
+`workflows/` に入っているもの。[デモ](https://tasuki.tkwsa.dev/demo/)でも、ほぼ同じものを英語で動かせる。
+
+| 定義               | 起動                    | 見どころ                                                                                           |
+| ------------------ | ----------------------- | -------------------------------------------------------------------------------------------------- |
+| `hello`            | メッセージ              | スレッドで返事する、一番小さい形                                                                   |
+| `ask`              | メンション              | 受けた文を返す                                                                                     |
+| `github-status`    | `/gh-status`            | HTTP で取って投稿する。失敗したら `onError` で知らせる                                             |
+| `daily-report`     | 平日 9 時               | 定期実行。`channel` を自分のチャンネルに変えて使う                                                 |
+| `github-incidents` | `/gh-incidents`         | `filter`・`loop` でそろえた内容を、`llm` で要約する                                                |
+| `recent-incidents` | `/gh-recent`            | `latest-incidents` を `workflow` で呼び、`list` で並べ替えて絞った結果を使う                       |
+| `alert-triage`     | 監視ツールの Slack 通知 | `[ALERT` か `[FIRING` で始まる bot の投稿を `llm` に読ませる。`pattern` は通知の文に合わせて変える |
+
+テスト実行は、既定では外部を呼ばない。
+
+- `alert-triage` は、API キーも料金も無しで最後まで試せる
+- `github-` で始まるものと `recent-incidents` は、`http` の応答が空になるので、途中で終わるか失敗する。応答の要るステップの出力を固定するか、「実際に呼ぶ」に切り替えて試す（`github-incidents` では Claude API の料金もかかる）
+- デモでは作り物の応答が返るので、どれも最後まで動く
 
 ## ワークフローの書き方
 

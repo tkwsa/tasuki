@@ -1,7 +1,7 @@
 /* 機能の紹介、ステップの表、始め方。狭い画面での調整もここに置く */
 .cards {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
   gap: 1rem;
 }
 .cards article {

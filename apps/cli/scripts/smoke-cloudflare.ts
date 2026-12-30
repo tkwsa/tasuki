@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { rejectsBroken, waitForRuns } from "./smoke-definitions.ts";
 import { freePort, withServer, withTarball } from "./smoke-helpers.ts";
 import { withRedirects, writeVars } from "./smoke-redirect.ts";
 import { slackCommand } from "./smoke-slack.ts";
@@ -11,7 +12,6 @@ import { checkStudio } from "./smoke-studio.ts";
 
 const CLI = join(import.meta.dirname, "..");
 const SECRET = "smoke-secret";
-const RUNS_TIMEOUT_MS = 30_000;
 
 function definition(id: string, trigger: string, url: string): string {
   return `id: ${id}
@@ -25,27 +25,6 @@ steps:
     type: http
     url: ${url}
 `;
-}
-
-/** 履歴が count 件になるまで待ち、余分に増えないことも確かめて、id → 結果で返す */
-async function waitForRuns(dir: string, count: number): Promise<Record<string, string>> {
-  const deadline = Date.now() + RUNS_TIMEOUT_MS;
-  let previous = -1;
-  while (Date.now() < deadline) {
-    const output = execFileSync("pnpm", ["--silent", "runs"], { cwd: dir, encoding: "utf8" });
-    const [{ results }] = JSON.parse(output) as [
-      { results: { workflow_id: string; result: string }[] },
-    ];
-    if (results.length === count && previous === count) {
-      return Object.fromEntries(
-        results.map(function (row) {
-          return [row.workflow_id, row.result];
-        }),
-      );
-    }
-    previous = results.length;
-  }
-  throw new Error(`実行が ${count} 件にならない（${previous} 件）`);
 }
 
 async function smoke(dir: string, tarball: string, origin: string, seen: unknown[]) {
@@ -78,6 +57,8 @@ async function smoke(dir: string, tarball: string, origin: string, seen: unknown
   for (const script of ["deploy", "deploy:studio"]) {
     execFileSync("pnpm", ["run", script, "--dry-run"], { cwd: dir, stdio: "inherit" });
   }
+
+  await rejectsBroken(dir);
 
   const base = `http://127.0.0.1:${port}`;
   await withServer(dir, "dev", base, async function () {

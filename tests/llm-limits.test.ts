@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { describe, it } from "node:test";
+import Anthropic from "@anthropic-ai/sdk";
 import { d1Batch } from "../apps/cloudflare/src/d1-batch.ts";
 import { openRunState } from "../apps/worker/src/run-state.ts";
 import {
@@ -11,10 +12,11 @@ import {
 } from "../packages/core/src/workflow/engine.ts";
 import { MemoryRunHistory } from "../packages/core/src/workflow/history.ts";
 import { recordRun } from "../packages/core/src/workflow/run-record.ts";
+import { createAnthropicLlm } from "../packages/llm/src/anthropic.ts";
 import { limitFromEnv } from "../packages/llm/src/from-env.ts";
 import { type Ledger, sqlLedger } from "../packages/llm/src/ledger.ts";
 import { limitConcurrency } from "../packages/llm/src/limit.ts";
-import { LlmApiError } from "../packages/llm/src/llm-error.ts";
+import { LlmApiError, toApiError } from "../packages/llm/src/llm-error.ts";
 import { microDollars, pricesFrom } from "../packages/llm/src/prices.ts";
 import { limitShared } from "../packages/llm/src/shared-limit.ts";
 import { type SqlBatch, sqliteBatch } from "../packages/llm/src/sql-batch.ts";
@@ -27,7 +29,8 @@ const prices = { m: { input: 1, output: 1 } };
 const request: LlmRequest = {
   model: "m",
   prompt: "12345",
-  maxTokens: 95,
+  // 見積もりは 5 バイト + 50 + 45 = 100
+  maxTokens: 45,
   timeoutMs: 1000,
   maxRetries: 0,
 };
@@ -211,6 +214,31 @@ describe("共有の上限を付けた llm", () => {
     assert.deepEqual(await spent(batch), { cost: 4, open: 0, calls: 2 });
   });
 
+  it("記録を確かめている間に止めても、待たずに抜ける", { timeout: 500 }, async () => {
+    const controller = new AbortController();
+    const llm = limitShared(fakeLlm(), {
+      ledger: {
+        reserve: async () => {
+          controller.abort(new Error("stop"));
+          return "busy";
+        },
+        settle: async () => undefined,
+      },
+      maxWaitMs: 60_000,
+    });
+    await assert.rejects(llm.complete(request, undefined, controller.signal), /stop/);
+  });
+
+  it("古い記録は、動き続けていても日付が変わったら消す", async () => {
+    const clock = { now: Date.parse("2026-01-01T00:00:00Z") };
+    const batch = memory();
+    const ledger = sqlLedger(batch, { concurrency: 0, dailyBudget: 0 }, () => clock.now);
+    await ledger.reserve({ id: "old", cost: 1, leaseMs: 1000 });
+    clock.now += 41 * 24 * 60 * 60 * 1000;
+    await ledger.reserve({ id: "new", cost: 1, leaseMs: 1000 });
+    assert.equal((await spent(batch)).calls, 1);
+  });
+
   it("呼んでいる途中で止めたら枠を返し、費用は予約した額のまま", async () => {
     const batch = memory();
     const controller = new AbortController();
@@ -253,6 +281,62 @@ describe("共有の上限を付けた llm", () => {
   });
 });
 
+describe("使った量の精算", () => {
+  const message = (model: string, iterations: object[] | null) => ({
+    id: "msg_1",
+    type: "message",
+    role: "assistant",
+    model,
+    content: [{ type: "text", text: "ok" }],
+    stop_reason: "end_turn",
+    usage: { input_tokens: 10, output_tokens: 20, iterations },
+  });
+  const call = async (body: object, model = "claude-haiku-4-5") => {
+    const batch = memory();
+    const client = new Anthropic({ apiKey: "x", fetch: async () => Response.json(body) });
+    const llm = limitShared(createAnthropicLlm(client), {
+      ledger: sqlLedger(batch, { concurrency: 0, dailyBudget: 1_000_000 }),
+      prices: pricesFrom(""),
+      maxWaitMs: 0,
+    });
+    await llm.complete({ ...request, model });
+    return (await spent(batch)).cost;
+  };
+
+  it("応答のモデル名に日付が付いていても、単価を引く", async () => {
+    assert.equal(await call(message("claude-haiku-4-5-20251001", null)), 10 * 1 + 20 * 5);
+  });
+
+  it("断ってほかのモデルに代わったら、両方の分をそれぞれの単価で足す", async () => {
+    const iterations = [
+      { type: "message", model: "claude-opus-5-5", input_tokens: 10, output_tokens: 1 },
+      { type: "fallback_message", model: "claude-opus-4-8", input_tokens: 10, output_tokens: 20 },
+    ];
+    const cost = await call(message("claude-opus-4-8", iterations), "claude-opus-5-5");
+    assert.equal(cost, 10 * 4 + 20 + 10 * 5 + 20 * 25);
+  });
+
+  it("単価の分からないモデルが答えたら、予約した額のまま残して知らせる", async (t) => {
+    const warn = t.mock.method(console, "warn", () => undefined);
+    assert.equal(await call(message("claude-next", null)), 55 * 1 + 45 * 5);
+    assert.match(String(warn.mock.calls[0]?.arguments[0]), /llm\.price_unknown.*claude-next/);
+  });
+
+  it("認証情報が無い・4xx なら費用は 0、5xx なら分からない", async () => {
+    const free = async (code: number) => {
+      const respond = async () => Response.json({ type: "error", error: {} }, { status: code });
+      const llm = createAnthropicLlm(new Anthropic({ apiKey: "x", fetch: respond }));
+      const error = await llm.complete(request).catch((caught: unknown) => caught);
+      assert.ok(error instanceof LlmApiError);
+      return error.free;
+    };
+    assert.equal(await free(400), true);
+    assert.equal(await free(429), true);
+    assert.equal(await free(500), false);
+    assert.equal(toApiError(new Anthropic.CredentialsError("none")).free, true);
+  });
+});
+
 describe("llm の上限の設定", () => {
   it("価格は上書きでき、長い入力は別の単価になる。書き間違いは止める", () => {
     const custom = pricesFrom('{"x": {"input": 2, "output": 3}}');
@@ -273,6 +357,10 @@ describe("llm の上限の設定", () => {
     assert.throws(
       () => withEnv({ LLM_DAILY_BUDGET_USD: "0" }, () => limitFromEnv(fakeLlm(), memory())),
       /LLM_DAILY_BUDGET_USD/,
+    );
+    assert.throws(
+      () => withEnv({ LLM_MAX_WAIT_SECONDS: "9999999" }, () => limitFromEnv(fakeLlm(), null)),
+      /86400/,
     );
     const plain = limitFromEnv(fakeLlm(), async () => assert.fail("使わないはず"));
     await plain.complete(request);
@@ -315,18 +403,18 @@ describe("llm の失敗の理由", () => {
 
   it("1 回の実行のトークンの上限を、呼ぶ前に確かめる", async () => {
     const llm = fakeLlm();
-    // 1 回目は見積もり 15、使ったのは 2。2 回目は 2 + 15 で超える
+    // 見積もりは 5 バイト + 50 + 10 = 65。1 回目に使ったのは 2 なので、2 回目は 2 + 65 で超える
     const run = await runWorkflow(workflow, {}, live, {
       ...fakeDeps(),
       llm,
-      llmMaxTokensPerRun: 16,
+      llmMaxTokensPerRun: 66,
     });
     assert.equal(llm.requests.length, 1);
     assert.equal(run.steps[1]?.failure, "llm-tokens");
     const enough = await runWorkflow(workflow, {}, live, {
       ...fakeDeps(),
       llm: fakeLlm(),
-      llmMaxTokensPerRun: 17,
+      llmMaxTokensPerRun: 67,
     });
     assert.equal(enough.status, "succeeded");
   });
@@ -348,6 +436,27 @@ describe("llm の失敗の理由", () => {
       assert.equal(run.steps[0]?.failure, failure);
       await recordRun(new MemoryRunHistory(), run);
       assert.match(String(lines.mock.calls.at(-1)?.arguments[0]), new RegExp(`failure=${failure}`));
+    }
+  });
+
+  it("loop と workflow の中の失敗も、外のステップとログに理由が出る", async (t) => {
+    const lines = t.mock.method(console, "error", () => undefined);
+    const loop = load(
+      '  - id: a\n    type: loop\n    items: "{{ trigger.items }}"\n    steps:\n      - { id: ask, type: llm, prompt: x }\n',
+    );
+    const caller = load("  - id: a\n    type: workflow\n    workflow: other\n");
+    const other = load("  - { id: ask, type: llm, prompt: x }\n", "other");
+    const deps = { ...fakeDeps(), llm: fakeLlm(), workflows: async () => other };
+    const looped = await runWorkflow(loop, { items: [1, 2] }, live, {
+      ...deps,
+      llmMaxCallsPerRun: 1,
+    });
+    const called = await runWorkflow(caller, {}, live, { ...deps, llmMaxCallsPerRun: 0 });
+    for (const run of [looped, called]) {
+      assert.equal(run.steps[0]?.failure, "llm-calls");
+      assert.deepEqual(Object.keys(run.error ?? {}), ["stepId", "message"]);
+      await recordRun(new MemoryRunHistory(), run);
+      assert.match(String(lines.mock.calls.at(-1)?.arguments[0]), /failure=llm-calls/);
     }
   });
 

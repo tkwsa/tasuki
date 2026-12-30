@@ -56,7 +56,9 @@ export function microDollars(
   inputTokens: number,
   outputTokens: number,
 ): number | undefined {
-  const price = Object.hasOwn(prices, model) ? prices[model] : undefined;
+  // 応答では claude-haiku-4-5-20251001 のように日付が付くことがある
+  const name = Object.hasOwn(prices, model) ? model : model.replace(/-\d{8}$/, "");
+  const price = Object.hasOwn(prices, name) ? prices[name] : undefined;
   if (price === undefined) {
     return undefined;
   }

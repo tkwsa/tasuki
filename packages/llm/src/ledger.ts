@@ -41,6 +41,7 @@ function utcDay(ms: number): string {
 
 export function sqlLedger(batch: SqlBatch, limits: Limits, now: () => number = Date.now): Ledger {
   let ready: Promise<unknown> | undefined;
+  let preparedDay = "";
   function prepare(): Promise<unknown> {
     const old = utcDay(now() - KEEP_DAYS * DAY_MS);
     const create = CREATE.map(function (sql): SqlStatement {
@@ -51,7 +52,12 @@ export function sqlLedger(batch: SqlBatch, limits: Limits, now: () => number = D
   async function send(statements: SqlStatement[]) {
     for (const delay of [...RETRY_DELAYS_MS, null]) {
       try {
-        ready ??= prepare();
+        // 動き続けるプロセスでも古い記録が消えるよう、日付が変わったらもう一度行う
+        const today = utcDay(now());
+        if (ready === undefined || preparedDay !== today) {
+          preparedDay = today;
+          ready = prepare();
+        }
         await ready;
         return await batch(statements);
       } catch (error) {

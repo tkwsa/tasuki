@@ -1,15 +1,10 @@
 import { logEvent } from "@tasuki/core/log.ts";
-import {
-  estimateInputTokens,
-  type LlmClient,
-  LlmLimitError,
-  type LlmRequest,
-  type LlmResponse,
-} from "@tasuki/core/workflow/engine.ts";
+import type { LlmClient } from "@tasuki/core/workflow/engine.ts";
 import { acquire } from "./acquire.ts";
+import { actualCost, reservedCost } from "./cost.ts";
 import type { Ledger } from "./ledger.ts";
 import { LlmApiError } from "./llm-error.ts";
-import { microDollars, type Prices } from "./prices.ts";
+import type { Prices } from "./prices.ts";
 
 // 1 回の試行の時間切れに足す、再試行の前の待ちなどの分
 const ATTEMPT_MARGIN_MS = 60_000;
@@ -27,30 +22,6 @@ export type SharedLimit = {
 export function limitShared(client: LlmClient, shared: SharedLimit): LlmClient {
   const { ledger, prices } = shared;
 
-  function estimate(request: LlmRequest, attempts: number): number {
-    if (prices === undefined) {
-      return 0;
-    }
-    const cost = microDollars(
-      prices,
-      request.model,
-      estimateInputTokens(request),
-      request.maxTokens,
-    );
-    if (cost === undefined) {
-      throw new LlmLimitError(
-        "llm-budget",
-        `${request.model} の価格が分からず、1 日の推定予算を確かめられない（LLM_PRICES に足す）`,
-      );
-    }
-    return cost * attempts;
-  }
-
-  function actualCost(response: LlmResponse): number | undefined {
-    const { inputTokens, outputTokens } = response.usage;
-    return prices && microDollars(prices, response.model, inputTokens, outputTokens);
-  }
-
   /** 返せなくても、枠は期限で空き、額は多めのまま残る。呼び出しの結果は変えない */
   async function settle(id: string, cost: number | undefined): Promise<void> {
     await ledger.settle(id, cost).catch(function (error: unknown) {
@@ -67,7 +38,7 @@ export function limitShared(client: LlmClient, shared: SharedLimit): LlmClient {
       let cost: number | undefined = 0;
       const reservation = {
         id,
-        cost: estimate(request, attempts),
+        cost: reservedCost(prices, request),
         leaseMs: maxMs + LEASE_MARGIN_MS,
       };
       try {
@@ -78,7 +49,7 @@ export function limitShared(client: LlmClient, shared: SharedLimit): LlmClient {
         const stop = signal === undefined ? limit : AbortSignal.any([signal, limit]);
         cost = undefined;
         const response = await client.complete(request, onText, stop);
-        cost = actualCost(response);
+        cost = actualCost(prices, response);
         return response;
       } catch (error) {
         cost = error instanceof LlmApiError && error.free ? 0 : cost;

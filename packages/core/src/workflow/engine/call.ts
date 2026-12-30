@@ -1,5 +1,6 @@
 import type { JsonObject, WorkflowStep } from "../schema.ts";
 import { isObject, resolve } from "../template.ts";
+import type { LlmFailure } from "./llm-failure.ts";
 import type { Sequence, StepResult } from "./result.ts";
 import { type Runtime, rootContext, StepError } from "./runtime.ts";
 import { failedResult, succeededResult } from "./step-result.ts";
@@ -21,8 +22,13 @@ export async function runCall(
   const begin = performance.now();
   const resolved = resolve(step.input, context);
   const input: JsonObject = { workflow: step.workflow, input: resolved };
-  function fail(message: string): StepResult {
-    return failedResult(step, new StepError(message, input), begin, runtime.redact);
+  function fail(message: string, failure?: LlmFailure): StepResult {
+    return failedResult(
+      step,
+      new StepError(message, input, undefined, failure),
+      begin,
+      runtime.redact,
+    );
   }
   const { callStack, deps } = runtime;
   if (callStack.includes(step.workflow)) {
@@ -67,7 +73,10 @@ export async function runCall(
   }
   const version = target.version === undefined ? {} : { workflowVersion: target.version };
   if (sequence.error !== undefined) {
-    const result = fail(`${step.workflow} の ${sequence.error.stepId}: ${sequence.error.message}`);
+    const result = fail(
+      `${step.workflow} の ${sequence.error.stepId}: ${sequence.error.message}`,
+      sequence.error.failure,
+    );
     return { ...result, ...version, calls: sequence.results };
   }
   outputs[step.id] = callOutputs;

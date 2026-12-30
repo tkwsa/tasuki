@@ -44,11 +44,15 @@ export type LlmRequest = {
   maxRetries: number;
 };
 
+export type LlmAttempt = { model: string; inputTokens: number; outputTokens: number };
+
 export type LlmResponse = {
   text: string;
   model: string;
   stopReason: string | null;
   usage: { inputTokens: number; outputTokens: number };
+  /** 断ってほかのモデルに代わった分も含めた、モデルごとの使った量。usage は答えたモデルの分だけ */
+  attempts?: LlmAttempt[];
 };
 
 export interface LlmClient {

@@ -6,6 +6,13 @@ import { type Runtime, StepError, type StepOutcome } from "./runtime.ts";
 
 const DEFAULT_LLM_MAX_CALLS_PER_RUN = 20;
 
+// 途中で切れた返答を後続のステップ（Slack への投稿など）に流さない
+const PROBLEMS: Record<string, string> = {
+  refusal: "LLM が応答を断った（stop_reason: refusal）",
+  max_tokens: "LLM の返答が maxTokens で切れた（maxTokens を増やす）",
+  model_context_window_exceeded: "LLM の返答が文脈長の上限で切れた（prompt を短くする）",
+};
+
 type LlmStep = Extract<LeafStep, { type: "llm" }>;
 
 export async function runLlm(
@@ -80,17 +87,14 @@ export async function runLlm(
     const failure = limited ? caught.failure : "llm-api";
     throw new StepError((caught as Error).message, input, undefined, failure);
   }
-  runtime.llmTokens = before + response.usage.inputTokens + response.usage.outputTokens;
-  const output: JsonObject = { ...response, usage: { ...response.usage } };
-  if (response.stopReason === "refusal") {
-    throw new StepError("LLM が応答を断った（stop_reason: refusal）", input, output);
-  }
-  // 途中で切れた返答を後続のステップ（Slack への投稿など）に流さない
-  if (response.stopReason === "max_tokens") {
-    throw new StepError("LLM の返答が maxTokens で切れた（maxTokens を増やす）", input, output);
-  }
-  if (response.stopReason === "model_context_window_exceeded") {
-    throw new StepError("LLM の返答が文脈長の上限で切れた（prompt を短くする）", input, output);
+  const { attempts, ...answer } = response;
+  runtime.llmTokens = (attempts ?? [answer.usage]).reduce(function (sum, used) {
+    return sum + used.inputTokens + used.outputTokens;
+  }, before);
+  const output: JsonObject = { ...answer, usage: { ...answer.usage } };
+  const problem = PROBLEMS[response.stopReason ?? ""];
+  if (problem !== undefined) {
+    throw new StepError(problem, input, output, "llm-api");
   }
   return { input, output };
 }

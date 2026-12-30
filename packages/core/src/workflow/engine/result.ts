@@ -101,7 +101,8 @@ export type RunResult = {
 
 export type Sequence = {
   results: StepResult[];
-  error?: RunResult["error"];
+  /** failure は、loop や workflow の中の llm で失敗したときも外へ伝える */
+  error?: { stepId: string; message: string; failure?: LlmFailure };
   /** filter で止まったステップ */
   stoppedBy?: string;
 };

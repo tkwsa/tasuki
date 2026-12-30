@@ -55,7 +55,8 @@ export async function runSequence(
   function record(result: StepResult): void {
     sequence.results.push(result);
     if (result.status === "failed") {
-      sequence.error = { stepId: result.id, message: result.error ?? "" };
+      const { id: stepId, error: message = "", failure } = result;
+      sequence.error = { stepId, message, ...(failure === undefined ? {} : { failure }) };
     }
     emit(runtime, { type: "step-end", id: result.id, status: result.status });
   }

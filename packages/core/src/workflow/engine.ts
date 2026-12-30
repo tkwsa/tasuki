@@ -13,6 +13,7 @@ export {
   dryRunSlack,
   dryRunSleep,
   type EngineDeps,
+  type LlmAttempt,
   type LlmClient,
   type LlmRequest,
   type LlmResponse,
@@ -72,7 +73,7 @@ export async function runWorkflow(
     sequence.error !== undefined && workflow.onError !== undefined && !cancelled
       ? await runSequence(
           workflow.onError,
-          { ...context, error: { ...sequence.error } },
+          { ...context, error: { stepId: sequence.error.stepId, message: sequence.error.message } },
           outputs,
           runtime,
         )

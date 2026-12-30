@@ -7,6 +7,16 @@ import { limitShared } from "./shared-limit.ts";
 import type { SqlBatch } from "./sql-batch.ts";
 
 const DEFAULT_MAX_WAIT_SECONDS = 300;
+// これより長いと setTimeout が扱えない長さに近づき、待たずに終わってしまう
+const LONGEST_WAIT_SECONDS = 24 * 60 * 60;
+
+function maxWait(): number {
+  const seconds = positiveIntEnv("LLM_MAX_WAIT_SECONDS") ?? DEFAULT_MAX_WAIT_SECONDS;
+  if (seconds > LONGEST_WAIT_SECONDS) {
+    throw new Error(`LLM_MAX_WAIT_SECONDS は ${LONGEST_WAIT_SECONDS} までにする（${seconds}）`);
+  }
+  return seconds * 1000;
+}
 
 /** 未設定なら 0（上限なし）。100 万分の 1 ドルにする */
 function dailyBudget(raw: string | undefined): number {
@@ -25,7 +35,7 @@ function dailyBudget(raw: string | undefined): number {
  * 無いのに共有の上限が書いてあれば起動を止める（効いていない上限を、効いていると思わせない）
  */
 export function limitFromEnv(client: LlmClient, batch: SqlBatch | null): LlmClient {
-  const maxWaitMs = (positiveIntEnv("LLM_MAX_WAIT_SECONDS") ?? DEFAULT_MAX_WAIT_SECONDS) * 1000;
+  const maxWaitMs = maxWait();
   const max = positiveIntEnv("LLM_MAX_CONCURRENCY");
   const concurrency = positiveIntEnv("LLM_SHARED_CONCURRENCY") ?? 0;
   const budget = dailyBudget(process.env.LLM_DAILY_BUDGET_USD);

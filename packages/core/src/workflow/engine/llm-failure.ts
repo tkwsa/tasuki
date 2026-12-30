@@ -16,10 +16,13 @@ export class LlmLimitError extends Error {
   }
 }
 
+// 本文のほかに、メッセージの形に付く分
+const MESSAGE_TOKENS = 50;
+
 /**
  * 1 回の試行で使いうる入力トークンの、多めの見積もり。トークンは 1 バイトより細かくならないとみなす
  * （英文では実際の 4 倍ほど、日本語では 2〜3 倍ほどになる）
  */
 export function estimateInputTokens(request: { system?: string; prompt: string }): number {
-  return new TextEncoder().encode(request.prompt + (request.system ?? "")).length;
+  return new TextEncoder().encode(request.prompt + (request.system ?? "")).length + MESSAGE_TOKENS;
 }

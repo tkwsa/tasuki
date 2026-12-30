@@ -230,29 +230,30 @@ To combine conditions, list them under `all:` (every one) or `any:` (at least on
 
 Set these with environment variables. An invalid value stops startup (on Cloudflare, it fails the run).
 
-| Variable                 | Default        | Meaning                                                                                                                                                      |
-| ------------------------ | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `LLM_MAX_CALLS_PER_RUN`  | 20             | Calls allowed in one run, including inside `loop` and called workflows. SDK retries aren't counted                                                           |
-| `LLM_MAX_TOKENS_PER_RUN` | none           | Tokens allowed in one run (input plus output)                                                                                                                |
-| `LLM_MAX_CONCURRENCY`    | 4              | Calls running at once in one process (on Cloudflare, within a single run)                                                                                    |
-| `LLM_SHARED_CONCURRENCY` | none           | Calls running at once overall                                                                                                                                |
-| `LLM_DAILY_BUDGET_USD`   | none           | **Estimated** overall budget per UTC day, in dollars                                                                                                         |
-| `LLM_MAX_WAIT_SECONDS`   | 300            | How long to wait for a free slot before failing without calling. Counted separately for the process and overall limits, and not included in `timeoutSeconds` |
-| `LLM_PRICES`             | built-in table | Prices for the budget, in dollars per million tokens, such as `{"claude-opus-5-5": {"input": 4, "output": 20}}`. Only the models you list are replaced       |
+| Variable                 | Default        | Meaning                                                                                                                                                                   |
+| ------------------------ | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `LLM_MAX_CALLS_PER_RUN`  | 20             | Calls allowed in one run, including inside `loop` and called workflows. SDK retries aren't counted                                                                        |
+| `LLM_MAX_TOKENS_PER_RUN` | none           | Tokens allowed in one run (input plus output)                                                                                                                             |
+| `LLM_MAX_CONCURRENCY`    | 4              | Calls running at once in one process (on Cloudflare, within a single run)                                                                                                 |
+| `LLM_SHARED_CONCURRENCY` | none           | Calls running at once overall                                                                                                                                             |
+| `LLM_DAILY_BUDGET_USD`   | none           | **Estimated** overall budget per UTC day, in dollars                                                                                                                      |
+| `LLM_MAX_WAIT_SECONDS`   | 300            | How long to wait for a free slot before failing without calling. Up to 86400. Counted separately for the process and overall limits, and not included in `timeoutSeconds` |
+| `LLM_PRICES`             | built-in table | Prices for the budget, in dollars per million tokens, such as `{"claude-opus-5-5": {"input": 4, "output": 20}}`. Only the models you list are replaced                    |
 
 "Overall" means everything that shares the same records: on Cloudflare, every run using the same D1 database; on your own server, the processes using the same `RUNS_DB` file. Machines with separate files don't share limits. These limits aren't available when `RUNS_DB` is Firestore, and setting them there stops startup.
 
 **The estimated budget is not a cap on your bill.** To cap actual spending, set a limit in the Claude Console as well.
 
 - Each call reserves a high estimate first, then corrects it with the actual token counts. The reservation treats every byte of input as a token and assumes the full `maxTokens` and every retry are used. When little budget is left, a call that would have fit can still be stopped
-- Timeouts, 5xx errors and cancelled calls may have been billed, so they keep the reserved amount. Calls rejected with a 4xx count as 0
-- The estimate can be too low when an attempt before an SDK retry was billed, or when surcharges outside the price table apply
-- A model missing from the price table isn't called, because its budget can't be checked. Add it to `LLM_PRICES`
+- Timeouts, 5xx errors and cancelled calls may have been billed, so they keep the reserved amount. Calls rejected with a 4xx, or never sent because credentials are missing, count as 0
+- Reservations use the price of the model you asked for. If it declines for safety reasons and another model answers, both can be billed, so the cost can exceed the reservation (the correction includes the declined attempt)
+- The corrected amount can be too low when an attempt before an SDK retry was billed, or when surcharges outside the price table apply
+- A model missing from the price table isn't called, because its budget can't be checked. Add it to `LLM_PRICES`. If the model that answered is missing, the reserved amount stays and `llm.price_unknown` is logged
 - Waiting calls check for a free overall slot every 1 to 10 seconds, so the first to wait isn't always the first to go
 - If a Worker crashes, its slot frees up when it expires: (`timeoutSeconds` + 60 seconds) times the number of attempts, plus 30 seconds. The reserved amount stays
 - If the records can't be reached, the step fails without calling. If only the final correction fails, the result is still used and `llm.settle_failed` is logged
 - Simulated runs (tests that call nothing external) use no overall slots or budget. Their calls still count toward the per-run limit
-- The reason for a failure is in `failure`, on the step in the history and in `run.finished`: `llm-calls` and `llm-tokens` (per-run limits), `llm-wait` (no free slot in time), `llm-budget` (daily budget), `llm-limit-unavailable` (records unreachable), or `llm-api` (the call itself failed)
+- The reason for a failure is in `failure`, on the step in the history and in `run.finished`: `llm-calls` and `llm-tokens` (per-run limits), `llm-wait` (no free slot in time), `llm-budget` (daily budget), `llm-limit-unavailable` (records unreachable), or `llm-api` (the call failed, was refused or was cut off)
 
 ### HTTP redirects
 
@@ -315,6 +316,7 @@ Each event is one line. `jobId` (receiving and queueing) and `runId` (the run an
 | `job.claim_failed`                      | tasuki couldn't check whether this job had already run. With `RUNS_DB` on Firestore or a separate Worker, it doesn't run and waits for the queue to resend it (`QUEUE=memory` doesn't resend, so that event is lost) |
 | `job.state_failed` / `job.sweep_failed` | The job's state couldn't be written / interrupted jobs couldn't be looked up. The run's result isn't affected                                                                                                        |
 | `state.not_shared`                      | On Cloud Run, `RUNS_DB` is still a file or memory (warn), so every instance keeps its own records                                                                                                                    |
+| `llm.price_unknown`                     | The price of the model that answered is unknown (warn). The reserved amount stays; add the model to `LLM_PRICES`                                                                                                     |
 | `llm.settle_failed`                     | An LLM slot couldn't be returned (warn). It frees up when it expires, and the estimate stays high                                                                                                                    |
 | `job.reply_failed`                      | The failure couldn't be sent back to the person who typed the command                                                                                                                                                |
 | `request.rejected`                      | Refused because the signature or token didn't match, or the secret is missing (with `SLACK_MODE=http` on your own server, signature mismatches appear in Bolt's log)                                                 |

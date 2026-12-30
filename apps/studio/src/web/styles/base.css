@@ -83,14 +83,3 @@ button.primary {
 .skipped {
   color: var(--wanoiro-muted);
 }
-
-.demo-banner {
-  padding: 6px 16px;
-  background: var(--wanoiro-accent);
-  color: var(--wanoiro-on-accent);
-  font-size: 13px;
-}
-
-.demo-banner a {
-  margin-left: 8px;
-}

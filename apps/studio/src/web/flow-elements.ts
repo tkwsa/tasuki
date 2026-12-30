@@ -10,7 +10,9 @@ type View = {
   t: Messages;
   statuses: Map<string, NodeStatus>;
   selected: string | null;
-  /** 編集できるときだけ渡す。ドラッグと ＋ はこれがあるときだけ出す */
+  /** ドラッグで並べ替えられるか */
+  draggable: boolean;
+  /** 編集できるときだけ渡す。＋ はこれがあるときだけ出す */
   onInsert: ((at: InsertAt) => void) | undefined;
   /** 出力を固定したステップの id */
   pinned: Pins;
@@ -21,10 +23,10 @@ type View = {
 /** グラフのノードを React Flow のノードにする */
 export function toFlowNodes(
   graph: Graph,
-  { t, statuses, selected, onInsert, pinned, warnings }: View,
+  { t, statuses, selected, draggable, onInsert, pinned, warnings }: View,
 ): FlowNode[] {
   return graph.nodes.map(function (node) {
-    const movable = onInsert !== undefined && (node.kind === "step" || node.kind === "group");
+    const movable = draggable && (node.kind === "step" || node.kind === "group");
     return {
       id: node.id,
       type: node.kind,

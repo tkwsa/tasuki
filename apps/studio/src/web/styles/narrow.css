@@ -11,6 +11,37 @@
 
 .narrow .workspace-actions {
   flex-wrap: wrap;
+  gap: 6px;
+  margin-left: 0;
+}
+
+.narrow .workspace-actions button {
+  padding: 4px 9px;
+}
+
+/* 上の段を 1 行に収め、グラフに高さを回す */
+.narrow .studio-bar {
+  padding: 4px 12px;
+}
+
+.narrow .studio-bar > * {
+  white-space: nowrap;
+}
+
+.narrow .studio-bar .muted {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.narrow .tabs {
+  overflow-x: auto;
+  /* 選んだタブの下線に重ならないように */
+  scrollbar-width: none;
+}
+
+.narrow .tabs button {
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 
 .narrow .workflow-list a {

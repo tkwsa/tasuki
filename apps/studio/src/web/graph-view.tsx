@@ -11,7 +11,7 @@ import type { Messages } from "./messages.ts";
 import type { NodeStatus } from "./run-status.ts";
 import { useFlowNodes } from "./use-flow-nodes.ts";
 import { useMoved } from "./use-moved.ts";
-import { useNarrow } from "./use-narrow.ts";
+import { useNarrow, useTouch } from "./use-narrow.ts";
 import type { Warnings } from "./use-warnings.ts";
 
 type Props = {
@@ -37,6 +37,7 @@ type Props = {
 /** 定義のグラフ。並べ方は定義から決まり、編集できるときは同じ列の中でだけドラッグで並べ替えられる */
 export function GraphView(props: Props) {
   const narrow = useNarrow();
+  const touch = useTouch();
   const container = useRef<HTMLDivElement>(null);
   const { t, graph, statuses, selected, editable, pinned, warnings, fitKey } = props;
   // ＋ の押し先は描くたびに変わるので、ノードを作り直さないよう最新のものを参照で引く
@@ -46,14 +47,16 @@ export function GraphView(props: Props) {
     latest.current.onInsert(at);
   }, []);
   const onInsert = editable ? insertAt : undefined;
+  // 指でなぞるとグラフを動かす。並べ替えは設定の欄の上へ・下へで行う
+  const draggable = editable && !touch;
   const viewKey = `${fitKey}:${narrow}`;
   // 利用者が表示範囲を動かしたか。別のワークフローを開いたら忘れる
   const { moved, markMoved } = useMoved(viewKey);
   const model = useMemo(
     function buildNodes() {
-      return toFlowNodes(graph, { t, statuses, selected, onInsert, pinned, warnings });
+      return toFlowNodes(graph, { t, statuses, selected, draggable, onInsert, pinned, warnings });
     },
-    [t, graph, statuses, selected, onInsert, pinned, warnings],
+    [t, graph, statuses, selected, draggable, onInsert, pinned, warnings],
   );
   const { nodes, onNodesChange, resetNodes } = useFlowNodes(model);
   const edges = useMemo(

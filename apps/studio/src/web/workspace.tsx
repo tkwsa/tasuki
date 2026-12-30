@@ -73,7 +73,7 @@ export function Workspace(props: Props) {
         onStop={ws.stop}
       />
       <Group orientation="vertical" className="workspace-body">
-        <Panel defaultSize={narrow ? "45%" : "66%"} minSize="20%">
+        <Panel defaultSize={narrow ? "62%" : "66%"} minSize="20%">
           <TopPanes
             t={t}
             fitKey={id ?? "new"}

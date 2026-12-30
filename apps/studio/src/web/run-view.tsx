@@ -8,12 +8,14 @@ import { StepList } from "./step-result.tsx";
 type RunViewProps = {
   t: Messages;
   run: RunResult;
-  /** 今の定義の版。実行がこれとは別の版で動いたときだけ渡す */
+  /** 今の定義の結果ではないときの理由。定義を書き換えたか、保存されている版が違うか */
+  stale?: "edited" | "version" | null;
+  /** 保存されている定義の版 */
   current?: string | undefined;
 };
 
 /** 1 回の実行の結果。onError を動かしたときはその結果も下に並べる */
-export function RunView({ t, run, current }: RunViewProps) {
+export function RunView({ t, run, stale = null, current }: RunViewProps) {
   const { workflowVersion: version } = run;
   // 動かしていないので「この版で動いた」とは言わない。理由は下に出る
   const notRun = run.cause === "version-mismatch";
@@ -35,9 +37,11 @@ export function RunView({ t, run, current }: RunViewProps) {
           <span className="badge">{t.stoppedBy(run.stoppedBy)}</span>
         )}
       </p>
-      {version === undefined || current === undefined || notRun ? null : (
+      {stale === null || notRun ? null : (
         <p className="other-version" role="status">
-          {t.otherVersion(shortVersion(version), shortVersion(current))}
+          {stale === "edited" || version === undefined || current === undefined
+            ? t.editedSinceRun
+            : t.otherVersion(shortVersion(version), shortVersion(current))}
         </p>
       )}
       {run.cause === undefined || run.steps.length > 0 ? null : (

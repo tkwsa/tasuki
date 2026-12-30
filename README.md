@@ -412,7 +412,7 @@ The repository is a pnpm workspace with one package per part (see [docs/self-hos
 
 ### Watching its calls
 
-`pnpm dev:trace` sends OpenTelemetry traces of the calls tasuki makes, such as those of `http` steps, to `localhost:4319`. Start [hotaru](https://github.com/tkwsa/hotaru) there first to see them as a graph. Change the destination in `tracing.env`. Traces hold the full URL of each call, so send them only to a place you trust if your URLs carry secrets.
+`pnpm dev:trace` sends OpenTelemetry traces of the calls tasuki makes, such as those of `http` steps, to `localhost:4319`. Start [hotaru](https://github.com/tkwsa/hotaru) there first to see them as a graph. Change the destination in `tracing.env`. Requests that the UI and webhooks receive are traced too. Traces hold the host name and the URL of each call, including the ones Slack issues for replying to commands, so send them only to a place you trust.
 
 ### Landing page and demo
 

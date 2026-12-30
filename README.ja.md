@@ -412,7 +412,7 @@ pnpm dev:studio  # 画面のファイルが変わるたびに studio-dist/ へ�
 
 ### 外への呼び出しを見る
 
-`pnpm dev:trace` は、`http` ステップなど tasuki が外へ出す呼び出しのトレースを、OpenTelemetry で `localhost:4319` に送る。先に [hotaru](https://github.com/tkwsa/hotaru) をそこで動かしておくと、グラフで見られる。送り先は `tracing.env` で変える。トレースには呼び出し先の URL がそのまま入るので、URL に秘密の値を含むなら、信頼できる送り先にだけ送る。
+`pnpm dev:trace` は、`http` ステップなど tasuki が外へ出す呼び出しのトレースを、OpenTelemetry で `localhost:4319` に送る。先に [hotaru](https://github.com/tkwsa/hotaru) をそこで動かしておくと、グラフで見られる。送り先は `tracing.env` で変える。画面や Webhook で受けたリクエストのトレースも送る。トレースにはホスト名と、呼び出し先の URL（コマンドへの返信用に Slack が発行するものも）が入るので、信頼できる送り先にだけ送る。
 
 ### 紹介ページとデモ
 

@@ -1,4 +1,5 @@
 import type { Messages } from "./messages.ts";
+import { CHECK_MESSAGES } from "./messages-check.ts";
 import { DEBUG_MESSAGES } from "./messages-debug.ts";
 import { EDIT_MESSAGES } from "./messages-edit.ts";
 import { GRAPH_MESSAGES } from "./messages-graph.ts";
@@ -21,6 +22,7 @@ steps:
 
 export const en: Messages = {
   ...EDIT_MESSAGES.en,
+  ...CHECK_MESSAGES.en,
   ...GRAPH_MESSAGES.en,
   ...DEBUG_MESSAGES.en,
   ...TEST_MODE_MESSAGES.en,
@@ -80,7 +82,6 @@ export const en: Messages = {
     }
   },
   triggerInput: "Trigger input",
-  noRuns: "No runs yet",
   nextRun(time) {
     return `next ${time}`;
   },

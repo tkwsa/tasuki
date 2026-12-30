@@ -31,6 +31,15 @@ function stepVariables(steps: Step[], results: StepResult[] | undefined): string
   });
 }
 
+/** path が loop の中なら、item と index と、中の前のステップの出力 */
+function loopVariables(loop: Step | undefined, path: string): string[] {
+  if (path.split(".").length <= 2 || loop?.type !== "loop") {
+    return [];
+  }
+  const inner = loop.steps.slice(0, splitPath(path).index);
+  return ["item", "index", ...stepVariables(inner, undefined)];
+}
+
 /**
  * path のステップから引ける値（テンプレートの `{{ }}` に書くパス）。トリガーの入力、前にあるステップの出力、
  * loop の中なら item と index、onError なら error。最後の実行があれば、出力の 1 段目のキーも足す
@@ -44,13 +53,9 @@ export function variablesAt(workflow: Workflow, path: string, run: RunResult | n
   if (parts[0] === "onError") {
     const handlers = workflow.onError?.slice(0, top) ?? [];
     const before = [...stepVariables(workflow.steps, run?.steps), "error.stepId", "error.message"];
-    return [...trigger, ...before, ...stepVariables(handlers, run?.onError)];
+    const own = stepVariables(handlers, run?.onError);
+    return [...trigger, ...before, ...own, ...loopVariables(workflow.onError?.[top], path)];
   }
   const outer = stepVariables(workflow.steps.slice(0, top), run?.steps);
-  const loop = workflow.steps[top];
-  if (parts.length <= 2 || loop?.type !== "loop") {
-    return [...trigger, ...outer];
-  }
-  const inner = loop.steps.slice(0, splitPath(path).index);
-  return [...trigger, ...outer, "item", "index", ...stepVariables(inner, undefined)];
+  return [...trigger, ...outer, ...loopVariables(workflow.steps[top], path)];
 }

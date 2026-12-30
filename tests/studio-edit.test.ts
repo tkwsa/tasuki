@@ -221,6 +221,13 @@ describe("フォームの値", function () {
       value: { a: 1 },
     });
     assert.deepEqual(fromText({ key: "add", kind: "json" }, "{"), { ok: false });
+    const limit = { key: "gt", kind: "number", required: true } as const;
+    assert.deepEqual(fromText(limit, "x"), { ok: false });
+    assert.deepEqual(fromText(limit, ""), { ok: false });
+    assert.deepEqual(fromText(limit, "0"), { ok: true, value: 0 });
+    const condition = STEP_FIELDS.filter[0];
+    assert.ok(condition !== undefined);
+    assert.deepEqual(fromText(condition, ""), { ok: false });
     assert.equal(toText("json", { a: 1 }), '{\n  "a": 1\n}');
     assert.equal(toText("number", 2), "2");
   });

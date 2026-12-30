@@ -71,7 +71,7 @@ export function BottomPanel(props: Props) {
           <>
             <LiveView t={t} live={props.live} run={run} />
             {props.live.running ? null : run === null ? (
-              <p className="muted">{t.noRuns}</p>
+              <p className="muted">{props.canTest ? t.tryRun : t.noRuns}</p>
             ) : (
               <RunView t={t} run={run} current={otherVersion ? version : undefined} />
             )}

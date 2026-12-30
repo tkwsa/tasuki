@@ -15,10 +15,15 @@ export function useRunLive(api: StudioApi) {
       running.current?.abort();
     };
   }, []);
-  function run(request: TestRunRequest): Promise<Result<RunResult>> {
+  /** 途中で止めたら null */
+  async function run(request: TestRunRequest): Promise<Result<RunResult> | null> {
     const controller = new AbortController();
     running.current = controller;
-    return runLive(api, request, setLive, controller.signal);
+    const result = await runLive(api, request, setLive, controller.signal);
+    return controller.signal.aborted ? null : result;
   }
-  return { live, setLive, runLive: run };
+  function stop(): void {
+    running.current?.abort();
+  }
+  return { live, setLive, runLive: run, stop };
 }

@@ -90,6 +90,18 @@ describe("デモ", () => {
     assert.ok(run.steps.some((step) => step.skip?.kind === "condition-false"));
   });
 
+  it("LLM の出力を固定すると、模擬の返答の代わりに Slack の投稿に使う", async () => {
+    const pins = { summary: { text: "手で書いた要約" } };
+    const response = await app.request(
+      "/api/test",
+      json("POST", { id: "github-incidents", source: sources["github-incidents"], pins }),
+    );
+    const run = (await response.json()) as RunResult;
+    assert.equal(run.steps.find((step) => step.id === "summary")?.pinned, true);
+    const post = run.steps.find((step) => step.id === "post");
+    assert.match(JSON.stringify(post?.input), /手で書いた要約/);
+  });
+
   it("同梱のどのワークフローを動かしても、本物の fetch を呼ばない", async (t) => {
     const real = t.mock.method(globalThis, "fetch", async () => {
       throw new Error("外に出た");

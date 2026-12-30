@@ -1,5 +1,7 @@
 import { isMap, isScalar } from "yaml";
-import { open, print, toKeys } from "./yaml-document.ts";
+import { printEdited } from "./keep-format.ts";
+import { mergeNode } from "./merge-node.ts";
+import { open, toKeys } from "./yaml-document.ts";
 
 /** ステップの項目を書き換える。value が undefined なら項目を消す */
 export function setStepField(
@@ -16,13 +18,11 @@ export function setStepField(
   const current = document.getIn(keys, true);
   if (value === undefined) {
     document.deleteIn(keys);
-  } else if (isScalar(current) && (value === null || typeof value !== "object")) {
-    // 値だけを変え、行末のコメントや引用符の種類は残す
-    current.value = value;
   } else {
-    document.setIn(keys, document.createNode(value));
+    // 変わった値だけを直し、コメントや引用符の種類は残す
+    document.setIn(keys, mergeNode(document, current, value));
   }
-  return print(document);
+  return printEdited(source, document);
 }
 
 /** ステップの、読み込む前の値（zod で変換する前の形）。フォームに出すのに使う */
@@ -55,5 +55,5 @@ export function setStepType(
   for (const [key, value] of Object.entries(fields)) {
     node.set(key, document.createNode(value));
   }
-  return print(document);
+  return printEdited(source, document);
 }

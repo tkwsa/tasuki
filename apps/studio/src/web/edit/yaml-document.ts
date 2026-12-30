@@ -9,11 +9,6 @@ export function toKeys(path: string): Keys {
   });
 }
 
-/** 折り返しを入れない（長い文字列が勝手に複数行に変わらないように） */
-export function print(document: Document): string {
-  return document.toString({ lineWidth: 0 });
-}
-
 export function open(source: string): Document | null {
   const document = parseDocument(source);
   return document.errors.length === 0 && isMap(document.contents) ? document : null;

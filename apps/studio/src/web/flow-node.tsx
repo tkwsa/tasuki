@@ -3,7 +3,7 @@ import type { GraphNode, InsertAt } from "./graph-model.ts";
 import { MAX_FIELDS } from "./graph-types.ts";
 import type { Messages } from "./messages.ts";
 import { NodeIcon } from "./node-icon.tsx";
-import { NodeStatusMark } from "./node-status.tsx";
+import { NodeStatusMark, NodeWarning } from "./node-status.tsx";
 import type { NodeStatus } from "./run-status.ts";
 
 export type FlowNodeData = {
@@ -14,6 +14,8 @@ export type FlowNodeData = {
   onInsert?: (at: InsertAt) => void;
   /** テスト実行で出力を固定している */
   pinned?: boolean;
+  /** このステップで引けない値の説明 */
+  warnings?: string[] | undefined;
 };
 export type FlowNode = Node<FlowNodeData>;
 
@@ -31,6 +33,7 @@ function NodeHead({ data }: { data: FlowNodeData }) {
         <strong title={node.title}>{node.title}</strong>
         <span className="flow-node-type">{node.badge}</span>
       </div>
+      <NodeWarning warnings={data.warnings} />
       {data.pinned === true ? <span className="pin-mark">{t.pinnedMark}</span> : null}
       {data.status === undefined ? null : <NodeStatusMark t={t} status={data.status} />}
     </div>

@@ -6,7 +6,7 @@ export function toText(kind: FieldKind, value: unknown): string {
   if (value === undefined || value === null) {
     return "";
   }
-  if (kind === "json") {
+  if (kind === "json" || kind === "condition") {
     return formatJson(value);
   }
   return typeof value === "string" ? value : String(value);
@@ -26,13 +26,16 @@ export function fromText(
     return { ok: true, value: text };
   }
   if (isString ? text === "" : text.trim() === "") {
-    return { ok: true, value: undefined };
+    return required === true ? { ok: false } : { ok: true, value: undefined };
   }
   if (kind === "number") {
     const number = Number(text);
+    if (required === true && !Number.isFinite(number)) {
+      return { ok: false };
+    }
     return { ok: true, value: Number.isFinite(number) ? number : text };
   }
-  if (kind !== "json") {
+  if (kind !== "json" && kind !== "condition") {
     return { ok: true, value: text };
   }
   try {

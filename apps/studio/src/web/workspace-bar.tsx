@@ -2,8 +2,11 @@ import type { ReactNode, RefObject } from "react";
 import { DefinitionVersion } from "./definition-version.tsx";
 import type { EditorCommands } from "./editor-actions.ts";
 import type { Messages } from "./messages.ts";
+import { TestRunButton } from "./test-run-button.tsx";
 import { UndoButtons } from "./undo-buttons.tsx";
 import type { ViewMode } from "./use-view-mode.ts";
+import type { Warnings } from "./use-warnings.ts";
+import { WarningChip } from "./warning-chip.tsx";
 
 type Props = {
   t: Messages;
@@ -14,6 +17,12 @@ type Props = {
   dirty: boolean;
   notice: string | null;
   busy: boolean;
+  /** テスト実行の途中 */
+  running: boolean;
+  /** 定義が読めない */
+  broken: boolean;
+  warnings: Warnings;
+  onSelect: (path: string) => void;
   readOnly: boolean;
   canTest: boolean;
   /** テスト実行のしかたの切り替え */
@@ -25,6 +34,7 @@ type Props = {
   commands: RefObject<EditorCommands | null>;
   onSave: () => void;
   onTestRun: () => void;
+  onStop: () => void;
 };
 
 /** 開いている定義の名前・状態と、保存・テスト実行のボタン */
@@ -38,6 +48,7 @@ export function WorkspaceBar(props: Props) {
         {valid ? t.valid : `${t.invalidDefinition} (${errors.length})`}
       </span>
       {props.version === undefined ? null : <DefinitionVersion t={t} version={props.version} />}
+      <WarningChip t={t} warnings={props.warnings} onSelect={props.onSelect} />
       {props.dirty ? <span className="chip">{t.unsaved}</span> : null}
       {props.notice === null ? null : <span className="chip ok">{props.notice}</span>}
       {props.readOnly ? (
@@ -74,16 +85,15 @@ export function WorkspaceBar(props: Props) {
         )}
         {props.canTest ? props.testMode : null}
         {props.canTest ? (
-          <button
-            type="button"
-            className="primary"
-            disabled={props.busy || (props.readOnly && props.isNew)}
-            onClick={function testRun() {
-              props.onTestRun();
-            }}
-          >
-            {props.busy ? t.running : `▶ ${t.testRun}`}
-          </button>
+          <TestRunButton
+            t={t}
+            busy={props.busy}
+            running={props.running}
+            broken={props.broken}
+            disabled={props.readOnly && props.isNew}
+            onRun={props.onTestRun}
+            onStop={props.onStop}
+          />
         ) : null}
       </div>
     </header>

@@ -63,7 +63,9 @@ export function FieldInput({ t, spec, value, variables, disabled, onCommit }: Pr
       </select>
     );
   }
-  const multiline = spec.kind === "multiline" || spec.kind === "json";
+  // 条件がここに来るのは、フォームで表せない形のとき
+  const isJson = spec.kind === "json" || spec.kind === "condition";
+  const multiline = spec.kind === "multiline" || isJson;
   const shared = {
     ref: input,
     value: text,
@@ -86,12 +88,12 @@ export function FieldInput({ t, spec, value, variables, disabled, onCommit }: Pr
   return (
     <div className="field-input">
       {multiline ? (
-        <textarea rows={spec.kind === "json" ? 4 : 3} {...shared} />
+        <textarea rows={isJson ? 4 : 3} {...shared} />
       ) : (
         <input {...shared} onKeyDown={commitOnEnter} />
       )}
-      {invalid ? <span className="failed">{t.invalidJson}</span> : null}
-      {spec.kind === "json" ? <span className="muted">{t.jsonHint}</span> : null}
+      {invalid ? <span className="failed">{isJson ? t.invalidJson : t.invalidNumber}</span> : null}
+      {isJson ? <span className="muted">{t.jsonHint}</span> : null}
       {variables.length > 0 && spec.template === true ? (
         <VariableMenu
           t={t}

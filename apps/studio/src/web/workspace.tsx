@@ -1,8 +1,7 @@
-import { useMemo, useRef } from "react";
+import { useRef } from "react";
 import { Group, Panel, Separator } from "react-resizable-panels";
 import { BottomPanel } from "./bottom-panel.tsx";
 import { llmCost } from "./debug/llm-cost.ts";
-import { variablesAt } from "./edit/variables.ts";
 import type { EditorCommands } from "./editor-actions.ts";
 import { TestModeSelect } from "./test-mode-select.tsx";
 import { TopPanes } from "./top-panes.tsx";
@@ -11,8 +10,9 @@ import { useNarrow } from "./use-narrow.ts";
 import { usePins } from "./use-pins.ts";
 import { useTestMode } from "./use-test-mode.ts";
 import { useViewMode } from "./use-view-mode.ts";
-import { useWorkspace, type WorkspaceProps } from "./use-workspace.ts";
+import { useWorkspace } from "./use-workspace.ts";
 import { WorkspaceBar } from "./workspace-bar.tsx";
+import type { WorkspaceProps } from "./workspace-props.ts";
 
 type Props = WorkspaceProps & { testRunNote: string };
 
@@ -29,13 +29,13 @@ export function Workspace(props: Props) {
   const pins = usePins(id);
   const external = testMode.selectable && !testMode.simulate;
   const debug = { workflow, run: ws.run, pins, busy: ws.busy, external, onRun: ws.testRun };
-  const variables = useMemo(
-    function listVariables() {
-      const base = ws.draft.lastValid;
-      return gui.selected === null || base === null ? [] : variablesAt(base, gui.selected, ws.run);
-    },
-    [gui.selected, ws.draft.lastValid, ws.run],
-  );
+  function select(path: string): void {
+    gui.select(path);
+    // グラフだけを見ているときは、隠れたエディタへカーソルを奪わない
+    if (view.mode !== "visual") {
+      ws.select(path);
+    }
+  }
   return (
     <div className="workspace">
       <WorkspaceBar
@@ -46,6 +46,10 @@ export function Workspace(props: Props) {
         dirty={ws.draft.source !== ws.draft.saved}
         notice={ws.notice}
         busy={ws.busy}
+        running={ws.live.running}
+        broken={workflow === null}
+        warnings={ws.warnings}
+        onSelect={select}
         readOnly={readOnly}
         canTest={canTest}
         testMode={
@@ -65,6 +69,7 @@ export function Workspace(props: Props) {
         onTestRun={function testRun() {
           ws.testRun({ pins: pins.pins });
         }}
+        onStop={ws.stop}
       />
       <Group orientation="vertical" className="workspace-body">
         <Panel defaultSize={narrow ? "45%" : "66%"} minSize="20%">
@@ -74,18 +79,11 @@ export function Workspace(props: Props) {
             readOnly={readOnly}
             ws={ws}
             gui={gui}
-            variables={variables}
             commands={commands}
             group={view.group}
             narrow={narrow}
             debug={canTest ? debug : null}
-            onSelect={function select(path) {
-              gui.select(path);
-              // グラフだけを見ているときは、隠れたエディタへカーソルを奪わない
-              if (view.mode !== "visual") {
-                ws.select(path);
-              }
-            }}
+            onSelect={select}
           />
         </Panel>
         <Separator className="separator" />

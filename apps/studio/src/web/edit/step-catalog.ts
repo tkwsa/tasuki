@@ -1,11 +1,12 @@
 import type { StepType } from "@tasuki/core/workflow/schema.ts";
 
-/** フォームの入力の種類。json はオブジェクトや配列（条件・ヘッダーなど）を JSON で書く */
-export type FieldKind = "text" | "multiline" | "number" | "boolean" | "select" | "json";
+/** フォームの入力の種類。condition は条件のフォーム、json はオブジェクトや配列（条件・ヘッダーなど）を JSON で書く */
+export type FieldKind =
+  "text" | "multiline" | "number" | "boolean" | "select" | "json" | "condition";
 
 /**
  * template はテンプレートとして描画する項目（{{ }} を入れるメニューを出す）。
- * required は省けない文字列の項目（空にしても項目を消さず "" を書く）
+ * required は省けない文字列の項目（空にしても項目を消さず "" を書く）。数値と条件では、空にさせない
  */
 export type FieldSpec = {
   key: string;
@@ -15,7 +16,7 @@ export type FieldSpec = {
   required?: true;
 };
 
-const CONDITION: FieldSpec = { key: "condition", kind: "json" };
+const CONDITION: FieldSpec = { key: "condition", kind: "condition", required: true };
 
 /** ステップの種類ごとに、フォームに出す項目（id と if は全種類に共通なので含めない） */
 export const STEP_FIELDS: Record<StepType, FieldSpec[]> = {

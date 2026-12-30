@@ -46,6 +46,8 @@ export function useGuiEdit({ source, workflow, readOnly, edit }: Options) {
 
   return {
     enabled,
+    /** 定義が読めない（直すまで画面からは変えられない） */
+    broken: workflow === null,
     selected,
     select(path: string | null) {
       setSelected(path);

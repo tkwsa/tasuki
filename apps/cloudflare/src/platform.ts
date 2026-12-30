@@ -7,7 +7,7 @@ export type D1Statement = {
 
 export type D1 = {
   prepare: (sql: string) => D1Statement;
-  batch: (statements: D1Statement[]) => Promise<unknown>;
+  batch: (statements: D1Statement[]) => Promise<{ results: { result?: unknown }[] }[]>;
 };
 
 export type JobsBinding = {

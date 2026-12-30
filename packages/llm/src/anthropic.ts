@@ -1,5 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import type { LlmClient, LlmRequest, LlmResponse } from "@tasuki/core/workflow/engine.ts";
+import { LlmApiError } from "./llm-error.ts";
 
 const FALLBACK_BETA = "server-side-fallback-2026-07-01";
 
@@ -17,6 +18,12 @@ function describeError(error: unknown): string {
     return `Claude API ${error.status}: ${error.message}`;
   }
   return (error as Error).message;
+}
+
+/** 受け付けられずに 4xx で返った。408 と 409 は、処理が始まっていたか分からない */
+function wasRejected(error: unknown): boolean {
+  const status = error instanceof Anthropic.APIError ? (error.status ?? 0) : 0;
+  return status >= 400 && status < 500 && status !== 408 && status !== 409;
 }
 
 function params(request: LlmRequest) {
@@ -71,7 +78,7 @@ export function createAnthropicLlm(client: Anthropic = new Anthropic()): LlmClie
         });
         return toResponse(await stream.finalMessage());
       } catch (error) {
-        throw new Error(describeError(error));
+        throw new LlmApiError(describeError(error), wasRejected(error));
       }
     },
   };

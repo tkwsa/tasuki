@@ -25,14 +25,15 @@ export type StandaloneOptions = {
 export async function startStandalone(options: StandaloneOptions = {}): Promise<void> {
   configureLogsFromEnv(process.env, "text");
   const store = await openWorkflowStore();
-  const { history, jobs: records, shared } = openRunState(process.env);
+  const { history, jobs: records, shared, sql } = openRunState(process.env);
 
   // 受け口が積んだ Job も、画面のテスト実行も、同じ runtime で動かす（停止のときにまとめて待てる）。
   // Slack に投稿する口は gateway が持ち、つながったかどうかは後で決まるので、投稿のたびに引く
   let gateway: Gateway | null = null;
-  const { run, drain } = createWorkerRuntime(store, history, function slack() {
+  function slack() {
     return gateway?.poster() ?? null;
-  });
+  }
+  const { run, drain } = createWorkerRuntime(store, history, slack, sql);
   // 共有の置き場所に届かないときは、ほかの台が動かしているか分からないので動かさない
   const jobs = shared ? records : claimOrRun(records);
   const runOtherVersion = booleanEnv("RUN_OTHER_VERSION");

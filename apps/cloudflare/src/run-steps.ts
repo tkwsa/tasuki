@@ -9,6 +9,7 @@ import type { RunHistory } from "@tasuki/core/workflow/history.ts";
 import { recordRun } from "@tasuki/core/workflow/run-record.ts";
 import type { Workflow } from "@tasuki/core/workflow/schema.ts";
 import type { WorkflowStore } from "@tasuki/core/workflow/store.ts";
+import type { SqlBatch } from "@tasuki/llm/sql-batch.ts";
 import { liveDeps } from "@tasuki/worker/runtime.ts";
 import { durableSteps } from "./durable-steps.ts";
 import { RECORD, RUN_ONCE, STARTED_BEFORE } from "./step-config.ts";
@@ -21,7 +22,8 @@ type Context = {
   store: Pick<WorkflowStore, "workflow">;
   history: RunHistory;
   starts: StepStarts;
-  slack: SlackPoster | null;
+  slack: () => SlackPoster | null;
+  sql: SqlBatch;
 };
 
 /** 履歴にはもう残したので、何もしない */
@@ -35,7 +37,7 @@ async function skipped(): Promise<void> {}
 export async function runSteps(
   job: Job,
   step: WorkflowStep,
-  { store, history, starts, slack }: Context,
+  { store, history, starts, slack, sql }: Context,
 ): Promise<boolean> {
   const planned = await step.do("plan", RECORD, async function () {
     const found = await store.workflow(job.workflowId);
@@ -60,9 +62,7 @@ export async function runSteps(
   if (claimed !== "first") {
     throw new Error(STARTED_BEFORE);
   }
-  const deps = liveDeps(store, function current() {
-    return slack;
-  });
+  const deps = liveDeps(store, slack, sql);
   const run = await runWorkflow(
     workflow,
     job.trigger,

@@ -36,6 +36,9 @@ export async function recordRun(history: Pick<RunHistory, "add">, run: RunResult
   const failedOnError = run.onError?.find(function (step) {
     return step.status === "failed";
   });
+  const failedStep = run.steps.find(function (step) {
+    return step.id === run.error?.stepId;
+  });
   const failed = run.status === "failed" && run.mode === "live";
   logEvent(failed ? "error" : "info", "run.finished", {
     runId: run.id,
@@ -47,6 +50,7 @@ export async function recordRun(history: Pick<RunHistory, "add">, run: RunResult
     cause: run.cause,
     durationMs: Date.parse(run.finishedAt) - Date.parse(run.startedAt),
     stepId: run.error?.stepId,
+    failure: failedStep?.failure,
     error: run.error?.message,
     // 失敗の通知（onError）も届かなかった
     onErrorFailed:

@@ -2,6 +2,7 @@ import type { JsonObject, JsonValue, Step, Workflow } from "../schema.ts";
 import { resolve } from "../template.ts";
 import type { RunDebug } from "./debug.ts";
 import type { EngineDeps } from "./deps.ts";
+import type { LlmFailure } from "./llm-failure.ts";
 import type { Redact } from "./redact.ts";
 import type { Sequence } from "./result.ts";
 
@@ -12,11 +13,13 @@ export type StepOutcome = { input: JsonObject; output: JsonValue; stop?: true };
 export class StepError extends Error {
   readonly input: JsonObject;
   readonly output: JsonValue | undefined;
+  readonly failure: LlmFailure | undefined;
 
-  constructor(message: string, input: JsonObject, output?: JsonValue) {
+  constructor(message: string, input: JsonObject, output?: JsonValue, failure?: LlmFailure) {
     super(message);
     this.input = input;
     this.output = output;
+    this.failure = failure;
   }
 }
 
@@ -25,6 +28,8 @@ export type Runtime = {
   redact: Redact;
   /** この実行で llm を呼んだ回数 */
   llmCalls: number;
+  /** この実行の llm で使ったトークン（失敗した呼び出しは見積もり） */
+  llmTokens: number;
   /** 実行中のワークフローの id（最初のものから順に）。workflow ステップの循環を見つけるのに使う */
   callStack: string[];
   /** この実行で動かしたステップの数 */

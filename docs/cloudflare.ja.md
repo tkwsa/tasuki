@@ -115,7 +115,7 @@ Cloudflare の「Workers & Pages」→「Create application」→「GitHub」で
 - 動かし始めた印を D1 に 40 日残す。書けなければ動かさず、履歴に失敗として残す（D1 全体が使えないときは `run.interrupted` のログだけ）
 - 同じイベントや同じ予定の実行は、Workflows の instance を 1 つしか作らない。それを忘れたあと（無料プランは終わってから 3 日）に同じイベントが届いても、上の印があるあいだは動かさない（前の結果は残り、`run.interrupted` のログが出る）
 - ほかの bot の投稿での起動の上限（1 分 5 回）は、Cloudflare の拠点ごとに数えるおおよその値になる
-- `LLM_MAX_CONCURRENCY` は 1 回の実行の中だけで効く（実行ごとに別々に動くため）
+- `LLM_MAX_CONCURRENCY` は 1 回の実行の中だけで効く（実行ごとに別々に動くため）。全体で抑えるなら、`wrangler.jsonc` の `vars` に `"LLM_SHARED_CONCURRENCY": "2"` や `"LLM_DAILY_BUDGET_USD": "5"` を足す。記録は同じ D1 に作るので、ほかの設定は要らない（[LLM の上限](../README.ja.md#llm-の上限)）
 - 結果が大きすぎて D1 の 1 行（2 MB）に収まらない実行は、入力と出力を落として成否だけを残す
 - 無料プランは 1 回の CPU 時間が 10 ms まで、外への通信は 1 回の起動で 50 件までなので、足りずに失敗するなら有料プランにする
 

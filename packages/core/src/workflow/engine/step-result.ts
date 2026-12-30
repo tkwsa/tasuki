@@ -48,6 +48,9 @@ export function failedResult(
     if (caught.output !== undefined) {
       result.output = redact(caught.output);
     }
+    if (caught.failure !== undefined) {
+      result.failure = caught.failure;
+    }
   }
   return result;
 }

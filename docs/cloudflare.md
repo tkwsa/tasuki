@@ -115,7 +115,7 @@ How it works is described in the [design notes](design/durable-steps.ja.md) (Jap
 - A mark that the run has started stays in D1 for 40 days. If the mark can't be written, the run doesn't start and the history records it as failed (only the `run.interrupted` log remains if D1 is down entirely)
 - The same event or scheduled run starts only one Workflows instance. Once Cloudflare forgets the instance ID (3 days after it finishes on the free plan), the same event still doesn't run again while the mark above exists (the old result stays, and a `run.interrupted` log appears)
 - The limit on runs triggered by other bots (5 per minute) is approximate, because Cloudflare counts it per location
-- `LLM_MAX_CONCURRENCY` applies within a single run only, since each run executes separately
+- `LLM_MAX_CONCURRENCY` applies within a single run only, since each run executes separately. To limit all runs together, add `"LLM_SHARED_CONCURRENCY": "2"` or `"LLM_DAILY_BUDGET_USD": "5"` to `vars` in `wrangler.jsonc`. The records go in the same D1 database, so nothing else needs setting up (see [LLM limits](../README.md#llm-limits))
 - If a result is too large for one D1 row (2 MB), its inputs and outputs are dropped and only the outcome is kept
 - The free plan allows 10 ms of CPU time and 50 outgoing requests per invocation; move to the paid plan if runs fail because of it
 

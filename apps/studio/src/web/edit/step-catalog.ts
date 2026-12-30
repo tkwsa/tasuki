@@ -27,6 +27,7 @@ export const STEP_FIELDS: Record<StepType, FieldSpec[]> = {
     { key: "headers", kind: "json" },
     { key: "body", kind: "multiline", template: true },
     { key: "sendInTest", kind: "boolean" },
+    { key: "crossOriginRedirects", kind: "boolean" },
   ],
   "slack.post": [
     { key: "channel", kind: "text", template: true },

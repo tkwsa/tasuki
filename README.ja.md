@@ -154,7 +154,7 @@ steps:
 | type         | n8n でいうと                                 | 項目                                                                                                                                   | 出力                                                                                             |
 | ------------ | -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
 | `template`   |                                              | `text`                                                                                                                                 | `{ text }`                                                                                       |
-| `http`       | HTTP Request                                 | `url` `method`（既定 GET） `headers` `body` `sendInTest`（既定 false）                                                                 | `{ status, ok, body }`。JSON なら body はオブジェクト。4xx/5xx は失敗                            |
+| `http`       | HTTP Request                                 | `url` `method`（既定 GET） `headers` `body` `sendInTest`（既定 false） `crossOriginRedirects`（既定 false）                            | `{ status, ok, body }`。JSON なら body はオブジェクト。4xx/5xx は失敗                            |
 | `slack.post` | Slack                                        | `text` `channel`（既定はトリガーのチャンネル） `thread`（true でトリガーのスレッドに返信）                                             | `{ channel, ts }`                                                                                |
 | `set`        | Edit Fields (Set)                            | `values`（中の文字列をテンプレートとして描画したもの）                                                                                 | `values` を描画したもの                                                                          |
 | `filter`     | Filter                                       | `condition`                                                                                                                            | `{ passed }`。偽なら残りのステップを飛ばして終える（失敗ではない）                               |
@@ -226,6 +226,15 @@ onError:
 - bot の投稿（監視ツールのアラートなど）では、既定では起動しない。`message` / `mention` トリガーに `bots: true` を書くと起動し、`trigger.bot` に投稿元の bot id が入る。tasuki 自身の投稿では、無限ループを防ぐため `bots` に関わらず起動しない。ただし `bots: true` のワークフローが Webhook や別の bot を経由して同じチャンネルに投稿すると、自分の投稿としては捨てられずにループしうる。そのため bot の投稿での起動は、ワークフローとチャンネルの組ごとに 1 分 5 回までにしている（超えた分は起動せずログに残す）
 - bot の投稿では、`message` の pattern を本文に添付（attachments）の pretext / title / text（無ければ fallback）をつなげた文に当てる。アラートは本文が空で添付にだけ中身があることが多いため。`trigger.text` もこの文になる。人の投稿と `mention` は今までどおり本文だけ
 
+### HTTP のリダイレクト
+
+`http` ステップは、同じオリジン（プロトコル・ホスト・ポートが同じ）へのリダイレクトだけを 5 回まで追う。別のオリジンへ移る応答は失敗にし、エラーに移り先のオリジンを出す（パスとクエリは秘密が入りうるので出さない）。移り先をブラウザなどで確かめて URL を書き換えるか、ファイルのダウンロードのように移り先が毎回変わるなら、そのステップに `crossOriginRedirects: true` を書く。
+
+- `true` でも、別のオリジンへ渡すヘッダーは `Accept` `Accept-Language` `User-Agent` だけ。`Authorization` も `X-API-Key` のような独自のヘッダーも渡さない
+- 別のオリジンへは GET しか送らない。POST などは 303（POST は 301 / 302 も）で GET に変わるときだけ追い、ボディは渡さない。移り先にも書き込みたいなら、ステップを分ける
+- https から http へは、`true` でも移らない
+- 以前の版は、別のオリジンへも追っていた。`http://` や `www` の無い URL など、移り先のある URL を書いていると失敗に変わるので、更新したら移り先の URL に書き換える。`HTTP_ALLOWED_HOSTS` を書いていないときに追う回数も、20 回から 5 回に減った
+
 ### HTTP の宛先を絞る
 
 `http` ステップは、既定ではどこへでも送れる。URL に Slack の入力などを埋め込むワークフローがあるなら、`HTTP_ALLOWED_HOSTS` で送ってよい宛先を決める。決めた宛先以外は、本番でもテスト実行でも（送らないときも）失敗にする。
@@ -235,8 +244,8 @@ HTTP_ALLOWED_HOSTS="api.github.com, *.example.com, http://internal.example:8080"
 ```
 
 - 書かなければ https で、ポートは既定のもの。http や別のポートは、上のように書く。`*.example.com` は下のサブドメインだけで、`example.com` は含まない
-- リダイレクトも 1 回ずつ宛先を確かめ、5 回まで追う
-- 見るのは URL の名前だけで、名前が指す IP アドレスは確かめない。許可した名前の DNS を他人が変えられるなら、ネットワークの側でも塞ぐ
+- リダイレクト先も 1 回ずつ確かめる。ここに書いた宛先でも、別のオリジンへ移るには `crossOriginRedirects` が要る
+- 見るのは URL の名前だけで、名前が指す IP アドレスは確かめない。許可した名前の DNS を他人が変えられるなら、ネットワークの側でも塞ぐ。信頼できない人が定義を編集できる環境でも同じ
 - 応答は、宛先を絞らなくても 10 MB を超えたら失敗にする。`HTTP_MAX_RESPONSE_BYTES` で変えられる
 - `llm` と `slack.post` には効かない
 

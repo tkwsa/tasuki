@@ -75,9 +75,9 @@ async function smoke(dir: string, tarball: string, origin: string, seen: unknown
     const runs = await waitForRuns(dir, 2);
     assert.match(runs.command ?? "", /got hi/);
     assert.match(runs.report ?? "", /"source":"schedule"/);
-    // 許可した宛先の中のリダイレクトは追い、外へのリダイレクトには送らない
+    // 同じオリジンの中のリダイレクトは追い、外へのリダイレクトには送らない
     assert.match(runs.command ?? "", /arrived/);
-    assert.match(runs.report ?? "", /許可していない宛先（http:\/\/localhost:/);
+    assert.match(runs.report ?? "", /別のオリジンへのリダイレクトは追わない/);
     assert.deepEqual(seen, [new URL(origin).host]);
   });
   await checkStudio(dir, port, 2);

@@ -18,6 +18,8 @@ export const httpStepSchema = z.object({
   body: z.string().optional(),
   /** テスト実行でも GET 以外を本当に送る（既定は送らない） */
   sendInTest: z.boolean().default(false),
+  /** 別のオリジンへのリダイレクトも追う（既定は追わない）。追うのは GET だけで、認証のヘッダーは渡さない */
+  crossOriginRedirects: z.boolean().default(false),
 });
 
 export const slackPostStepSchema = z.object({

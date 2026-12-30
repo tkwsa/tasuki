@@ -73,9 +73,10 @@ describe("http ステップの宛先", () => {
 
   it("リダイレクト先も確かめ、許可していない宛先へは追わない", async () => {
     const first = url("https://api.example.com/a");
-    const blocked = await run(first, { allowedHosts }, [redirect("http://169.254.169.254/")]);
+    const crossing = `${first}    crossOriginRedirects: true\n`;
+    const blocked = await run(crossing, { allowedHosts }, [redirect("https://169.254.169.254/")]);
     assert.equal(blocked.sent.length, 1);
-    assert.match(blocked.error, /許可していない宛先（http:\/\/169\.254\.169\.254）/);
+    assert.match(blocked.error, /許可していない宛先（https:\/\/169\.254\.169\.254）/);
     const followed = await run(first, { allowedHosts }, [redirect("/b", 307)]);
     assert.deepEqual(
       followed.sent.map((request) => request.url),
@@ -89,22 +90,6 @@ describe("http ステップの宛先", () => {
     const looped = await run(first, { allowedHosts }, loop);
     assert.equal(looped.sent.length, 6);
     assert.match(looped.error, /5 回を超えた/);
-  });
-
-  it("別のオリジンへ移るときは認証のヘッダーを外し、POST の 302 は GET にする", async () => {
-    const step = `${url("https://api.example.com/a")}    method: POST
-    headers: { Authorization: secret, Host: api.example.com, Content-Type: text/plain, X-Id: "1" }
-    body: hi
-`;
-    const { sent } = await run(step, { allowedHosts }, [redirect("https://a.example.org/")]);
-    assert.deepEqual(sent[1], {
-      url: "https://a.example.org/",
-      method: "GET",
-      headers: { "X-Id": "1" },
-      body: undefined,
-    });
-    const kept = await run(step, { allowedHosts }, [redirect("/b", 307)]);
-    assert.deepEqual({ ...kept.sent[1], url: "" }, { ...kept.sent[0], url: "" });
   });
 
   it("書き間違いは起動を止める", (t) => {

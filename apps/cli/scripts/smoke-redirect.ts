@@ -12,7 +12,7 @@ export function writeVars(dir: string, vars: Record<string, string>): Promise<vo
 }
 
 /**
- * リダイレクトするサーバー。/inside は同じ宛先の /end へ、/outside は許可していない宛先
+ * リダイレクトするサーバー。/inside は同じ宛先の /end へ、/outside は別のオリジン
  * （同じサーバーを localhost で呼んだもの）の /end へ送る。/end に届いた Host を seen に残す
  */
 export async function withRedirects(

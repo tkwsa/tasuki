@@ -26,6 +26,7 @@ export function stepFields(t: Messages, step: Step): Field[] {
         ["request", `${step.method} ${step.url}`],
         ...opt("body", step.body),
         ...opt("sendInTest", step.sendInTest ? "true" : undefined),
+        ...opt("crossOriginRedirects", step.crossOriginRedirects ? "true" : undefined),
       ];
     case "slack.post":
       return [

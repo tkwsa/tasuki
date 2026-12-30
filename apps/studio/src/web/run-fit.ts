@@ -3,7 +3,7 @@ import type { RunResult } from "@tasuki/core/workflow/engine.ts";
 /** 画面に出している実行 */
 export type Shown = {
   run: RunResult;
-  /** この画面で試したときの、始めた時点の定義。履歴から開いた実行には無いので、版で比べる */
+  /** この実行の結果とみなす定義。履歴から開いた、版の分かる実行には無いので、版で比べる */
   source?: string;
 };
 
@@ -24,16 +24,21 @@ export function isOtherVersion(run: RunResult, current: string | undefined): boo
   );
 }
 
+/** 履歴から開いた実行。版を残していなかったころのものは、開いたときに保存されていた定義の結果とみなす */
+export function openedRun(run: RunResult, saved: string): Shown {
+  return run.workflowVersion === undefined ? { run, source: saved } : { run };
+}
+
 /**
  * 実行の結果を、編集中の定義の結果として見せてよいか。
- * 版が分からないときは、書き換えていなければ重ね（版を残していなかったころの実行）、書き換えていれば重ねない
+ * 定義の版が分からないときは、書き換えていなければ重ね、書き換えていれば重ねない
  */
 export function fitsCurrent({ run, source }: Shown, current: Current): boolean {
   if (source !== undefined) {
     return source === current.source;
   }
   if (current.source === current.saved) {
-    return !isOtherVersion(run, current.savedVersion);
+    return !isOtherVersion(run, current.savedVersion ?? current.draftVersion);
   }
-  return run.workflowVersion !== undefined && run.workflowVersion === current.draftVersion;
+  return current.draftVersion !== undefined && !isOtherVersion(run, current.draftVersion);
 }

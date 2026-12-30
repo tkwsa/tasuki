@@ -3,7 +3,12 @@ import { execFileSync } from "node:child_process";
 import { describe, it } from "node:test";
 import { dueJobs } from "../apps/cloudflare/src/schedule.ts";
 import { staticStore } from "../apps/cloudflare/src/static-store.ts";
-import { type Current, fitsCurrent, isOtherVersion } from "../apps/studio/src/web/run-fit.ts";
+import {
+  type Current,
+  fitsCurrent,
+  isOtherVersion,
+  openedRun,
+} from "../apps/studio/src/web/run-fit.ts";
 import { createJobHandler } from "../packages/core/src/jobs/handle-job.ts";
 import { type Job, parseJob } from "../packages/core/src/jobs/job.ts";
 import type { RunResult } from "../packages/core/src/workflow/engine.ts";
@@ -175,9 +180,17 @@ describe("画面で見る実行の版", () => {
   });
 
   it("版を残していない実行は、書き換えるまでは重ねる", () => {
-    const old = { run: {} as RunResult };
+    const old = openedRun({} as RunResult, "one");
     assert.equal(fitsCurrent(old, saved), true);
     assert.equal(fitsCurrent(old, editing), false);
-    assert.equal(fitsCurrent({ run }, { ...saved, savedVersion: undefined }), true);
+    // 書き換えたまま保存しても、開いたときの定義の結果のまま
+    assert.equal(fitsCurrent(old, { ...editing, saved: "two", savedVersion: "v2" }), false);
+    assert.deepEqual(openedRun(run, "one"), { run });
+  });
+
+  it("保存されている定義の版が分からなければ、計算した版で比べる", () => {
+    const unknown = { ...saved, savedVersion: undefined };
+    assert.equal(fitsCurrent({ run }, unknown), true);
+    assert.equal(fitsCurrent({ run }, { ...unknown, draftVersion: "v2" }), false);
   });
 });

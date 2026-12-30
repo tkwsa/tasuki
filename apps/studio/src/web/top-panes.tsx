@@ -73,6 +73,7 @@ export function TopPanes({
         </h2>
         {ws.graph === null ? null : (
           <GraphView
+            t={t}
             graph={ws.graph}
             statuses={ws.statuses}
             selected={gui.selected}

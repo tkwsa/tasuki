@@ -5,6 +5,8 @@
 @import "./lists.css";
 @import "./canvas.css";
 @import "./graph.css";
+@import "./node-content.css";
+@import "./node-icon.css";
 @import "./results.css";
 @import "./status.css";
 @import "./editing.css";

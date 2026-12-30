@@ -1,0 +1,33 @@
+/* 種類の色。実行の状態の色（緑・赤・アクセント）とは別の色にし、枠ではなく絵の下地にだけ付ける */
+.node-icon {
+  --tone: var(--wanoiro-muted);
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--tone) 28%, transparent);
+}
+
+.node-icon[data-tone="external"] {
+  --tone: var(--tone-external);
+}
+
+.node-icon[data-tone="ai"] {
+  --tone: var(--tone-ai);
+}
+
+.node-icon[data-tone="flow"] {
+  --tone: var(--tone-flow);
+}
+
+.node-icon svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}

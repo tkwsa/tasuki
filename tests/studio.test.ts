@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import { toDiagnostics } from "../apps/studio/src/web/diagnostics.ts";
 import { draftReducer, initDraft } from "../apps/studio/src/web/draft.ts";
 import { buildGraph } from "../apps/studio/src/web/graph-model.ts";
+import { initialViewport } from "../apps/studio/src/web/initial-viewport.ts";
 import { MESSAGES } from "../apps/studio/src/web/messages.ts";
 import { parseRoute, routeHref } from "../apps/studio/src/web/route.ts";
 import { runStatuses } from "../apps/studio/src/web/run-status.ts";
@@ -87,6 +88,67 @@ describe("buildGraph", () => {
       ["steps.0->steps.1", "trigger->steps.0"],
     );
     assert.equal(byId.get("trigger")?.title, "コマンド /flow");
+  });
+});
+
+describe("グラフの流れの見せ方", () => {
+  const flow = parse(`id: flow
+name: Flow
+trigger: { type: command, command: /flow }
+steps:
+  - { id: maybe, type: template, text: x, if: { value: a, equals: b } }
+  - { id: only, type: filter, condition: { value: a, equals: b } }
+  - id: each
+    type: loop
+    items: "{{ trigger.list }}"
+    steps:
+      - { id: big, type: filter, condition: { value: a, equals: b } }
+      - { id: say, type: template, text: x }
+`);
+  const graph = buildGraph(t, flow);
+  const find = (id: string) => {
+    const node = graph.nodes.find((item) => item.id === id);
+    assert.ok(node);
+    return node;
+  };
+
+  it("if は条件として、filter と loop は起きることの説明を付けて出す", () => {
+    assert.match(find("steps.0").condition ?? "", /^a .* b$/);
+    assert.equal(find("steps.0").hint, undefined);
+    assert.equal(find("steps.1").condition, undefined);
+    assert.equal(find("steps.1").hint, t.filterStops);
+    // loop の中の filter が止めるのは、その要素だけ
+    assert.equal(find("steps.2.steps.0").hint, t.filterStopsItem);
+    assert.equal(find("steps.2").hint, t.loopHint);
+    const labels = graph.edges.filter((edge) => edge.label !== undefined).map((edge) => edge.id);
+    assert.deepEqual(labels.sort(), ["steps.1->steps.2", "steps.2.steps.0->steps.2.steps.1"]);
+  });
+
+  it("幅の違うノードも中心をそろえる", () => {
+    const centers = ["trigger", "steps.0", "steps.2"].map((id) => find(id).x + find(id).width / 2);
+    assert.deepEqual(new Set(centers).size, 1);
+  });
+
+  it("入りきるなら全体を中央に、入らなければ縮めずに上端から出す", () => {
+    const tall = initialViewport(graph, 500, 400);
+    assert.ok(tall.zoom >= 0.85);
+    assert.equal(tall.y, 24);
+    const roomy = initialViewport(graph, 2000, 3000);
+    assert.equal(roomy.zoom, 1);
+    assert.ok(roomy.y > 24);
+    // 高さが少し足りないだけなら、読める範囲で縮めて全体を入れる
+    const bottom = Math.max(
+      ...graph.nodes
+        .filter((node) => node.parent === undefined)
+        .map((node) => node.y + node.height),
+    );
+    const snug = initialViewport(graph, 2000, bottom * 0.9 + 48);
+    assert.ok(Math.abs(snug.zoom - 0.9) < 0.001);
+    // onError の列まで入らない幅なら、steps の列を中央に出す
+    const lane = buildGraph(t, parse(source));
+    const narrow = initialViewport(lane, 390, 300);
+    const group = lane.nodes.find((node) => node.id === "steps.1");
+    assert.ok(group && narrow.x + (group.x + group.width) * narrow.zoom <= 390);
   });
 });
 

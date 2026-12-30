@@ -3,6 +3,7 @@ import type { Locale } from "../server/routes-deps.ts";
 import type { DebugMessages } from "./messages-debug.ts";
 import type { EditMessages } from "./messages-edit.ts";
 import { en } from "./messages-en.ts";
+import type { GraphMessages } from "./messages-graph.ts";
 import { ja } from "./messages-ja.ts";
 import type { TestModeMessages } from "./messages-test-mode.ts";
 import type { VersionMessages } from "./messages-version.ts";
@@ -12,6 +13,7 @@ export type { Locale };
 /** 画面の文言。エンジンが返すエラー文は含まない（日本語のまま出る） */
 export type Messages = EditMessages &
   DebugMessages &
+  GraphMessages &
   TestModeMessages &
   VersionMessages & {
     lang: Locale;
@@ -34,7 +36,6 @@ export type Messages = EditMessages &
     calls: (count: number) => string;
     runMode: (mode: "live" | "test") => string;
     stoppedBy: (stepId: string) => string;
-    onError: string;
     skipCause: (cause: SkipCause) => string;
     triggerInput: string;
     noRuns: string;
@@ -45,7 +46,6 @@ export type Messages = EditMessages &
     invalidDefinition: string;
     recentRuns: string;
     definition: string;
-    graph: string;
     testInput: string;
     testResult: string;
     create: string;
@@ -55,7 +55,6 @@ export type Messages = EditMessages &
     saved: string;
     unsaved: string;
     valid: string;
-    staleGraph: string;
     notFound: string;
     pickWorkflow: string;
     payloadNotObject: string;

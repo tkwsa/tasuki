@@ -17,6 +17,44 @@
   stroke: var(--wanoiro-error);
 }
 
+.graph-view .react-flow__edge.skipped path,
+.graph-view .react-flow__edge.pending path {
+  stroke-dasharray: 4 4;
+}
+
+/* loop の枠は flow-group が描く。React Flow が group に付ける既定の枠と余白は消す */
+.graph-view .react-flow__node-group {
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  text-align: left;
+}
+
+/* loop の中の線の ＋ と文字が、loop の枠の下に隠れないように */
+.graph-view .react-flow__edgelabel-renderer {
+  z-index: 1;
+}
+
+.edge-particle {
+  fill: var(--wanoiro-accent);
+  filter: drop-shadow(0 0 4px var(--wanoiro-accent));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .edge-particle {
+    display: none;
+  }
+}
+
+.edge-note {
+  position: absolute;
+  color: var(--wanoiro-muted);
+  font-size: 11px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
 /* Studio のボタンの見た目（base.css）に負けないよう、図の操作ボタンはここで塗る */
 .graph-view .react-flow__controls-button {
   padding: 4px;

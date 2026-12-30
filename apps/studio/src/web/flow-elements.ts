@@ -2,9 +2,11 @@ import type { Edge } from "@xyflow/react";
 import type { Pins } from "./debug/pins.ts";
 import type { FlowNode } from "./flow-node.tsx";
 import type { Graph, InsertAt } from "./graph-model.ts";
+import type { Messages } from "./messages.ts";
 import type { NodeStatus } from "./run-status.ts";
 
 type View = {
+  t: Messages;
   statuses: Map<string, NodeStatus>;
   selected: string | null;
   /** 編集できるときだけ渡す。ドラッグと ＋ はこれがあるときだけ出す */
@@ -16,7 +18,7 @@ type View = {
 /** グラフのノードを React Flow のノードにする */
 export function toFlowNodes(
   graph: Graph,
-  { statuses, selected, onInsert, pinned }: View,
+  { t, statuses, selected, onInsert, pinned }: View,
 ): FlowNode[] {
   return graph.nodes.map(function (node) {
     const movable = onInsert !== undefined && (node.kind === "step" || node.kind === "group");
@@ -29,6 +31,7 @@ export function toFlowNodes(
       parentId: node.parent,
       extent: node.parent === undefined ? undefined : "parent",
       data: {
+        t,
         node,
         status: statuses.get(node.id),
         onInsert,
@@ -44,17 +47,21 @@ export function toFlowNodes(
 /** グラフの線を React Flow の線にする。実行の状態で色を変え、＋ で間に足せるようにする */
 export function toFlowEdges(
   graph: Graph,
-  { statuses, onInsert }: Omit<View, "selected" | "pinned">,
+  { statuses, onInsert }: Pick<View, "statuses" | "onInsert">,
 ): Edge[] {
   return graph.edges.map(function (edge) {
     const status = statuses.get(edge.target);
-    const data = { insert: edge.insert, onInsert };
+    const { insert, label } = edge;
+    // 粒を流すのは、いま動いているステップへ入る線だけ（終わった線や飛ばした線は動かさない）
+    const flowing = status === "running" || status === "waiting";
+    const data = { insert, onInsert, note: label, flowing };
     return {
-      ...edge,
+      id: edge.id,
+      source: edge.source,
+      target: edge.target,
       type: "insert",
       data,
       className: status,
-      animated: status === "succeeded" || status === "running" || status === "waiting",
     };
   });
 }

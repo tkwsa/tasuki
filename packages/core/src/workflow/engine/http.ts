@@ -1,7 +1,7 @@
 import type { JsonObject, JsonValue, LeafStep } from "../schema.ts";
 import { render } from "../template.ts";
 import { assertAllowed } from "./http-policy.ts";
-import { sendAllowed } from "./http-redirect.ts";
+import { sendChecked } from "./http-redirect.ts";
 import { type Runtime, StepError, type StepOutcome } from "./runtime.ts";
 
 const DEFAULT_HTTP_TIMEOUT_MS = 10_000;
@@ -83,10 +83,8 @@ export async function runHttp(
   let output: JsonObject & { ok: boolean };
   try {
     const { fetch: send } = deps;
-    const response =
-      allowedHosts === undefined
-        ? await send(url, { ...request, signal: until })
-        : await sendAllowed(send, url, request, until, allowedHosts);
+    const rules = { allowed: allowedHosts, crossOrigin: step.crossOriginRedirects };
+    const response = await sendChecked(send, url, request, until, rules);
     const { status, ok } = response;
     output = { status, ok, body: await readBody(response, maxResponseBytes) };
   } catch (caught) {

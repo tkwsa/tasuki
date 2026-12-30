@@ -154,7 +154,7 @@ Steps run from top to bottom. If one fails, the rest don't run.
 | type         | In n8n terms                                 | Fields                                                                                                                                         | Output                                                                                           |
 | ------------ | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
 | `template`   |                                              | `text`                                                                                                                                         | `{ text }`                                                                                       |
-| `http`       | HTTP Request                                 | `url` `method` (default GET) `headers` `body` `sendInTest` (default false)                                                                     | `{ status, ok, body }`. A JSON body becomes an object. 4xx/5xx fail the step                     |
+| `http`       | HTTP Request                                 | `url` `method` (default GET) `headers` `body` `sendInTest` (default false) `crossOriginRedirects` (default false)                              | `{ status, ok, body }`. A JSON body becomes an object. 4xx/5xx fail the step                     |
 | `slack.post` | Slack                                        | `text` `channel` (default: the trigger's channel) `thread` (true replies in the trigger's thread)                                              | `{ channel, ts }`                                                                                |
 | `set`        | Edit Fields (Set)                            | `values` (strings inside are rendered as templates)                                                                                            | The rendered `values`                                                                            |
 | `filter`     | Filter                                       | `condition`                                                                                                                                    | `{ passed }`. If false, the remaining steps are skipped and the run ends (not a failure)         |
@@ -226,6 +226,15 @@ To combine conditions, list them under `all:` (every one) or `any:` (at least on
 - Posts by bots (such as alerts from monitoring tools) don't trigger workflows by default. Add `bots: true` to a `message` / `mention` trigger to allow them; `trigger.bot` then holds the posting bot's id. tasuki's own posts never trigger workflows, regardless of `bots`, to prevent infinite loops. However, a `bots: true` workflow that posts to the same channel through a webhook or another bot isn't recognized as its own post and could loop. So runs started by bot posts are limited to 5 per minute for each pair of workflow and channel (the rest don't start and are logged)
 - For posts by bots, the `message` pattern is matched against the text joined with the pretext / title / text of its attachments (or the fallback if those are missing), because alerts often have empty text with everything in attachments. `trigger.text` is this joined text too. Posts by people and `mention` still use only the text
 
+### HTTP redirects
+
+`http` steps follow redirects only within the same origin (same protocol, host and port), up to 5 times. A response that leads to another origin fails the step, and the error shows where it leads. Change the URL to that destination, or, if the destination changes every time as with file downloads, add `crossOriginRedirects: true` to the step.
+
+- Even with `true`, only the `Accept`, `Accept-Language` and `User-Agent` headers go to another origin. Neither `Authorization` nor custom headers such as `X-API-Key` are passed on
+- Only GET is sent to another origin. POST and the like are followed only when a 303 (or, for POST, a 301 / 302) turns them into GET, and the body isn't passed on. To write to the destination too, use a separate step
+- A redirect from https to http is never followed, even with `true`
+- Earlier versions followed redirects to other origins. URLs that redirect elsewhere, such as `http://` ones or ones missing `www`, now fail, so change them to the final URL when you update
+
 ### Limiting where HTTP steps can connect
 
 By default, `http` steps can send anywhere. If a workflow puts Slack input or the like into a URL, set the destinations you allow with `HTTP_ALLOWED_HOSTS`. Anything else fails, in live runs and in test runs (even when the request wouldn't be sent).
@@ -235,8 +244,8 @@ HTTP_ALLOWED_HOSTS="api.github.com, *.example.com, http://internal.example:8080"
 ```
 
 - Entries mean https on the default port unless you say otherwise. Write http or another port as shown above. `*.example.com` covers subdomains only, not `example.com` itself
-- Each redirect is checked too, and at most 5 are followed
-- Only the name in the URL is checked, not the IP address it resolves to. If someone else can change the DNS of an allowed name, block it at the network level as well
+- Each redirect is checked too. Moving to another origin needs `crossOriginRedirects`, even when that destination is listed here
+- Only the name in the URL is checked, not the IP address it resolves to. If someone else can change the DNS of an allowed name, block it at the network level as well. The same goes for environments where people you don't trust can edit workflows
 - Responses over 10 MB fail even without an allowlist. Change the limit with `HTTP_MAX_RESPONSE_BYTES`
 - It doesn't apply to `llm` or `slack.post`
 

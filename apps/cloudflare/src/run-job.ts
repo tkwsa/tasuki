@@ -10,8 +10,8 @@ import { d1History } from "./history-d1.ts";
 import type { TasukiEnv } from "./platform.ts";
 import type { InstanceJob } from "./queue.ts";
 import { runSteps } from "./run-steps.ts";
-import { RECORD, RUN_ONCE } from "./step-config.ts";
-import { stepStarts } from "./step-starts.ts";
+import { RECORD, RUN_ONCE, STARTED_BEFORE } from "./step-config.ts";
+import { RUN, stepStarts } from "./step-starts.ts";
 
 /**
  * Job を 1 つ動かす。時間切れや Worker の再起動で途中で切れると、エンジンは履歴を残せないので、
@@ -28,7 +28,8 @@ export async function runJob(
   const token = env.SLACK_BOT_TOKEN ?? "";
   const poster = token === "" ? null : slackPoster(token, fetch);
   const starts = stepStarts(env.DB, job.id);
-  const startedAt = new Date().toISOString();
+  let startedAt = new Date().toISOString();
+  let problem: string | undefined;
   // 履歴に残す、動かした版。違う版でも動かす設定なら、動き出すまで分からない
   let version = (process.env.RUN_OTHER_VERSION ?? "") === "" ? job.version : undefined;
   try {
@@ -37,15 +38,20 @@ export async function runJob(
       return;
     }
     await step.do("run", RUN_ONCE, async function () {
-      // やり直しを 0 回にしても、Workflows が落ちて起き直すと、終わっていない step はもう一度呼ばれる
-      await starts.prepare();
-      if (!(await starts.mark("run"))) {
-        throw new Error("前に動かし始めている。投稿などが重ならないよう、動かし直さない");
-      }
-      // 環境変数の書き間違いで投げたときも、下で失敗として残す
+      // 環境変数の書き間違いで投げたときも、下で失敗として残す。直せば動かせるよう、印より先に確かめる
       const { run } = createWorkerRuntime(store, history, function slack() {
         return poster;
       });
+      const runOtherVersion = booleanEnv("RUN_OTHER_VERSION");
+      // やり直しを 0 回にしても、Workflows が落ちて起き直すと、終わっていない step はもう一度呼ばれる
+      const mark = await starts.mark(RUN).catch(function notRun(error: unknown): never {
+        problem = `始める印を残せなかったので、動かさなかった: ${(error as Error).message}`;
+        throw error;
+      });
+      if (!mark.first) {
+        ({ startedAt } = mark);
+        throw new Error(STARTED_BEFORE);
+      }
       const result = await createJobHandler({
         store,
         run(workflow, trigger, options) {
@@ -54,12 +60,12 @@ export async function runJob(
         },
         history,
         fetch,
-        runOtherVersion: booleanEnv("RUN_OTHER_VERSION"),
+        runOtherVersion,
       })(job);
       return result?.cause ?? result?.status ?? "skipped";
     });
   } catch (error) {
-    const message = `途中で切れた: ${(error as Error).message}`;
+    const message = problem ?? `途中で切れた: ${(error as Error).message}`;
     const { id: runId, workflowId, source } = job;
     logEvent("error", "run.interrupted", { runId, workflowId, source, error: message });
     await step.do("record-failure", RECORD, async function () {

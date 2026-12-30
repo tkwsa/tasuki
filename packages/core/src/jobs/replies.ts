@@ -17,7 +17,10 @@ export function failureReplies(runs: RunResult[]): string[] {
       return [];
     }
     const { stepId, message } = result.error;
-    const reason = result.cause === undefined ? `${stepId} ${message}` : message;
+    const reason =
+      result.cause === undefined || result.cause === "unknown-outcome"
+        ? `${stepId} ${message}`
+        : message;
     return [`ワークフロー「${result.workflowName}」が失敗した: ${reason}`];
   });
 }

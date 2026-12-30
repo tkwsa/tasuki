@@ -2,6 +2,7 @@ import type { WorkflowStep } from "cloudflare:workers";
 import { DatabaseSync } from "node:sqlite";
 import type { D1, D1Statement } from "../apps/cloudflare/src/platform.ts";
 
+/** D1 と同じ口を node:sqlite で用意する */
 export const fakeD1 = (): D1 => {
   const db = new DatabaseSync(":memory:");
   const statement = (sql: string, values: (string | number)[]): D1Statement => ({

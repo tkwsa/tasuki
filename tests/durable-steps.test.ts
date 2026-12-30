@@ -4,7 +4,9 @@ import { d1History } from "../apps/cloudflare/src/history-d1.ts";
 import type { D1 } from "../apps/cloudflare/src/platform.ts";
 import { type InstanceJob, workflowsQueue } from "../apps/cloudflare/src/queue.ts";
 import { runJob } from "../apps/cloudflare/src/run-job.ts";
+import { savedSize } from "../apps/cloudflare/src/saved-size.ts";
 import { staticStore } from "../apps/cloudflare/src/static-store.ts";
+import { stepStarts, trimStarts } from "../apps/cloudflare/src/step-starts.ts";
 import { type Durable, runWorkflow } from "../packages/core/src/workflow/engine.ts";
 import { fakeD1, fakeInstance } from "./fake-workflows.ts";
 import { fakeDeps, fakeLlm, load } from "./helpers.ts";
@@ -37,6 +39,7 @@ const setup = (t: TestContext, reply: Reply = () => undefined) => {
   }
   const calls: { url: string; body: string }[] = [];
   t.mock.method(globalThis, "fetch", async (url: string, init?: RequestInit) => {
+    new URL(url);
     calls.push({ url: String(url), body: String(init?.body ?? "") });
     const given = reply(String(url));
     if (given !== undefined) {
@@ -129,8 +132,34 @@ describe("途中から再開できるステップ（Cloudflare）", () => {
     const write = source("", 'http, method: POST, url: "https://write.test/"');
     assert.deepEqual(await outcome(lost("write.test"), write), ["failed", "unknown-outcome"]);
     const denied: Reply = (url) =>
-      url.includes("write.test") ? new Response("no", { status: 500 }) : undefined;
+      url.includes("write.test") ? new Response("no", { status: 400 }) : undefined;
     assert.deepEqual(await outcome(denied, write), ["failed", undefined]);
+    const gateway: Reply = (url) =>
+      url.includes("write.test") ? new Response("no", { status: 504 }) : undefined;
+    assert.deepEqual(await outcome(gateway, write), ["failed", "unknown-outcome"]);
+    const cut: Reply = (url) => {
+      const body = new ReadableStream({ start: (stream) => stream.error(new Error("cut")) });
+      return url.includes("write.test") ? new Response(body) : undefined;
+    };
+    assert.deepEqual(await outcome(cut, write), ["failed", "unknown-outcome"]);
+    const inside: Reply = (url) =>
+      url.includes(slack) ? Response.json({ ok: false, error: "fatal_error" }) : undefined;
+    assert.deepEqual(await outcome(inside), ["failed", "unknown-outcome"]);
+  });
+
+  it("送る前の間違いは、不明にしない", async (t) => {
+    for (const definition of [
+      source("", 'http, method: POST, url: "{{ steps.get.body.none }}"'),
+      source("{{ steps.pick.title | nope }}"),
+    ]) {
+      const { env, run, calls } = setup(t);
+      const target = staticStore({ wf: definition });
+      await fakeInstance().run((step) => runJob(env, target, job, step));
+      const result = await run();
+      assert.deepEqual([result?.status, result?.cause], ["failed", undefined]);
+      assert.equal(calls.filter(({ url }) => !url.startsWith("https://hooks")).length <= 2, true);
+      t.mock.restoreAll();
+    }
   });
 
   it("待っている間に落ちたら、残りの時間だけ待つ", async (t) => {
@@ -165,20 +194,42 @@ describe("途中から再開できるステップ（Cloudflare）", () => {
     assert.deepEqual(params, [job, plain]);
   });
 
-  it("動かし直した instance（保存が空）でも、一度呼んだ外部は呼ばず、前の結果を書き換えない", async (t) => {
-    const { env, count, run } = setup(t);
-    await fakeInstance().run((step) => runJob(env, store, job, step));
-    await fakeInstance().run((step) => runJob(env, store, job, step));
-    assert.deepEqual([count("api.test"), count("chat.postMessage")], [1, 1]);
-    assert.equal((await run())?.status, "succeeded");
+  it("保存が空の instance で同じ Job が届いても、方式や定義が変わっていても、動かし直さない", async (t) => {
+    const { durable: _durable, ...plain } = job;
+    const onError = "onError:\n  - { id: e, type: template, text: x }\n";
+    const changed = staticStore({ wf: source().replace("id: post", "id: other") });
+    const single = staticStore({ wf: source() + onError });
+    const quick = staticStore({ wf: source().replace(/ {2}- \{ id: pause.*\n/, "") });
+    for (const [first, firstJob, second, secondJob] of [
+      [store, job, store, job],
+      [quick, plain, store, job],
+      [store, job, quick, plain],
+      [store, job, single, job],
+      [store, job, changed, job],
+      [store, job, changed, { ...job, version: "a".repeat(40) }],
+    ] as const) {
+      const { env, count, run, logs } = setup(t);
+      await fakeInstance().run((step) => runJob(env, first, firstJob, step));
+      const again = fakeInstance().run((step) => runJob(env, second, secondJob, step));
+      await assert.rejects(again, /前に動かし始めている/);
+      assert.deepEqual([count("api.test"), count("chat.postMessage")], [1, 1]);
+      assert.equal((await run())?.status, "succeeded");
+      assert.ok(logs.some((line) => line.includes("run.interrupted")));
+      t.mock.restoreAll();
+    }
   });
 
   it("印を残せないときと、結果が大きすぎるときは、不明ではなく失敗にする", async (t) => {
     const down = setup(t);
     const { prepare } = down.env.DB;
+    let marks = 0;
+    // 実行の印は 1 回失敗してもやり直して付き、ステップの印はずっと付かない
     down.env.DB.prepare = (sql) => {
       if (sql.startsWith("INSERT OR IGNORE INTO step_starts")) {
-        throw new Error("D1 down");
+        marks += 1;
+        if (marks !== 2) {
+          throw new Error("D1 down");
+        }
       }
       return prepare(sql);
     };
@@ -224,6 +275,37 @@ describe("途中から再開できるステップ（Cloudflare）", () => {
     );
     assert.deepEqual([count("api.test"), count("chat.postMessage")], [1, 1]);
     assert.equal((await run())?.cause, "interrupted");
+  });
+
+  it("1 つの step で動かすときも、印を残せなければ動かさず、そう残す", async (t) => {
+    const { env, count, run } = setup(t);
+    const { prepare } = env.DB;
+    env.DB.prepare = (sql) => {
+      if (sql.includes("INTO step_starts")) {
+        throw new Error("D1 down");
+      }
+      return prepare(sql);
+    };
+    const { durable: _durable, ...plain } = job;
+    await assert.rejects(fakeInstance().run((step) => runJob(env, store, plain, step)));
+    assert.equal(count("api.test"), 0);
+    assert.match((await run())?.error?.message ?? "", /^始める印を残せなかったので/);
+  });
+
+  it("古い印だけを消す", async () => {
+    const db = fakeD1();
+    await stepStarts(db, "old").mark("run", "a");
+    await db.prepare("UPDATE step_starts SET started_at = 0").all();
+    await stepStarts(db, "new").mark("run", "a");
+    await trimStarts(db);
+    assert.equal((await stepStarts(db, "old").mark("run", "b")).first, true);
+    assert.equal((await stepStarts(db, "new").mark("run", "b")).first, false);
+  });
+
+  it("残す大きさを、エスケープと 2 バイト文字の分まで見積もる", () => {
+    assert.equal(savedSize("abc"), 5);
+    assert.equal(savedSize('"""'), 8);
+    assert.equal(savedSize(`あ${"a".repeat(99)}`), 200);
   });
 
   it("まだ扱えない形と、選んでいない Job は、今までどおり 1 つの step で動かす", async (t) => {

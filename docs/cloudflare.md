@@ -90,7 +90,7 @@ You can deploy a view-only UI for definitions and run history as a separate Work
 **A completed Workflows instance doesn't mean the workflow succeeded.** When a step fails, tasuki records the failure and ends normally, so Cloudflare's Workflows page shows the instance as Complete. It shows Errored only when the run was cut off, for example by a timeout.
 
 - In the Worker's "Logs", look for lines where `event` is `run.finished` and `status` is `failed`. The fields are described in "[Logs](../README.md#logs)" in the README
-- The Workflows instance ID is the same as `jobId` / `runId` in the logs and the ID in the UI's URL (`/#/runs/<id>`). The return value of the instance's `run` step also shows `succeeded`, `failed`, `missing-definition` when there is no definition, or `version-mismatch` when a deploy changed the definition after the event was received
+- The Workflows instance ID is the same as `jobId` / `runId` in the logs and the ID in the UI's URL (`/#/runs/<id>`). The return value of the instance's `run` step (`record` with saved steps) also shows `succeeded`, `failed`, `missing-definition` when there is no definition, or `version-mismatch` when a deploy changed the definition after the event was received
 - To always run the current definition instead of failing with `version-mismatch`, add `"vars": { "RUN_OTHER_VERSION": "true" }` to `wrangler.jsonc` (a "Text" variable added in the dashboard is removed by the next deploy)
 - For workflows that should report failures to Slack, write `onError`. It doesn't run when the run is cut off, so check the `run.interrupted` logs or the history for those
 
@@ -99,10 +99,11 @@ You can deploy a view-only UI for definitions and run history as a separate Work
 Add `"DURABLE_STEPS": "true"` to `vars` in `wrangler.jsonc` to save the result of each step as it runs. If the Worker goes down, finished HTTP and LLM calls aren't repeated, and a `wait` continues for the remaining time only.
 
 - It applies only to workflows without `loop`, `workflow` or `onError`. Others run as before
-- If a write was sent but its result is unknown, tasuki doesn't resend it and stops with the failure "Outcome unknown" (`unknown-outcome`). Check the other side, then trigger the event again
+- If a write was sent but its result is unknown, or the Worker went down during an outgoing call, tasuki doesn't repeat it and stops with the failure "Outcome unknown" (`unknown-outcome`). Check the other side, and trigger the event again only if it didn't go through
+- Don't rotate secrets such as `WF_*` while a run is in progress (the old value can show up in the history)
 - The result of one step can be up to 1 MB. A larger one fails that step
 - **Raw, unmasked values stay on Cloudflare**, visible as step output on the Workflows dashboard (for 3 days after the run on the free plan). Don't use it for workflows whose HTTP responses contain secrets
-- It uses more steps (the number of saved steps + 3 per run). The free plan allows 3,000 steps a day
+- It uses more steps (the number of saved steps + 4 per run). The free plan allows 3,000 steps a day
 - Before going back to a tasuki version without this feature, make sure no instance is waiting
 
 How it works is described in the [design notes](design/durable-steps.ja.md) (Japanese).
@@ -110,8 +111,8 @@ How it works is described in the [design notes](design/durable-steps.ja.md) (Jap
 ## Limits
 
 - Set `timezone` on scheduled workflows. Workers run in UTC, so the build stops when it is missing. Cron expressions can't include seconds, because the Worker only wakes up every minute
-- A run can take up to 6 hours. If it is cut off, it isn't run again and the history records it as failed (`onError` does not run). Restarting the instance from the Cloudflare dashboard doesn't run it either; trigger a new event instead
-- A mark that the run has started stays in D1 for 40 days. If the mark can't be written, the run doesn't start and the history records it as failed
+- A run can take up to 6 hours (with saved steps, each step can). If it is cut off, it isn't run again and the history records it as failed (`onError` does not run). Restarting the instance from the Cloudflare dashboard doesn't run it either; trigger a new event instead
+- A mark that the run has started stays in D1 for 40 days. If the mark can't be written, the run doesn't start and the history records it as failed (only the `run.interrupted` log remains if D1 is down entirely)
 - The same event or scheduled run starts only one Workflows instance. Once Cloudflare forgets the instance ID (3 days after it finishes on the free plan), the same event still doesn't run again while the mark above exists (the old result stays, and a `run.interrupted` log appears)
 - The limit on runs triggered by other bots (5 per minute) is approximate, because Cloudflare counts it per location
 - `LLM_MAX_CONCURRENCY` applies within a single run only, since each run executes separately

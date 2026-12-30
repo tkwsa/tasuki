@@ -11,11 +11,11 @@ import type { WorkflowStore } from "@tasuki/core/workflow/store.ts";
 import { liveDeps } from "@tasuki/worker/runtime.ts";
 import { durableSteps } from "./durable-steps.ts";
 import type { D1RunHistory } from "./history-d1.ts";
-import { RECORD, RUN_ONCE } from "./step-config.ts";
-import type { StepStarts } from "./step-starts.ts";
+import { RECORD, RUN_ONCE, STARTED_BEFORE } from "./step-config.ts";
+import { RUN, type StepStarts } from "./step-starts.ts";
 
 /** 最初に決めて残すこと。workflow が null なら、まとめて 1 つの step で動かす */
-type Plan = { startedAt: string; workflow: Workflow | null };
+type Plan = { startedAt: string; token: string; workflow: Workflow | null };
 
 type Context = {
   store: Pick<WorkflowStore, "workflow">;
@@ -23,6 +23,9 @@ type Context = {
   starts: StepStarts;
   slack: SlackPoster | null;
 };
+
+/** 履歴にはもう残したので、何もしない */
+async function skipped(): Promise<void> {}
 
 /**
  * ステップごとに結果を残しながら動かす（試験的）。動かせない形の定義なら false を返す。
@@ -39,17 +42,23 @@ export async function runSteps(
     const checked = checkDefinition(job, found, booleanEnv("RUN_OTHER_VERSION"));
     const workflow = checked.ok && isResumable(checked.workflow) ? checked.workflow : null;
     if (workflow !== null) {
-      await starts.prepare();
       const { id: runId, workflowId, source } = job;
       const { version } = workflow;
       logEvent("info", "run.started", { runId, workflowId, version, mode: "live", source });
     }
-    const plan: Plan = { startedAt: new Date().toISOString(), workflow };
+    const token = crypto.randomUUID();
+    const plan: Plan = { startedAt: new Date().toISOString(), token, workflow };
     return JSON.stringify(plan);
   });
-  const { startedAt, workflow } = JSON.parse(planned) as Plan;
+  const { startedAt, token, workflow } = JSON.parse(planned) as Plan;
   if (workflow === null) {
     return false;
+  }
+  const claimed = await step.do("claim", RECORD, async function () {
+    return (await starts.mark(RUN, token)).first ? "first" : "started-before";
+  });
+  if (claimed !== "first") {
+    throw new Error(STARTED_BEFORE);
   }
   const deps = liveDeps(store, function current() {
     return slack;
@@ -61,12 +70,26 @@ export async function runSteps(
     { ...deps, durable: durableSteps(step, starts) },
   );
   await step.do("record", RECORD, async function () {
-    // Cloudflare の画面から instance を動かし直しても、前の結果を書き換えない
-    await recordRun({ add: history.addIfMissing }, run);
+    // 書けなければ投げて、この step だけをやり直す（recordRun の保存は、書けなくても投げないので使わない）
+    await history.addIfMissing(run);
+    await recordRun({ add: skipped }, run);
     return run.cause ?? run.status;
   });
   await step.do("reply", RUN_ONCE, async function () {
-    await replyFailure(job, run, fetch);
+    try {
+      if ((await starts.mark("reply")).first) {
+        await replyFailure(job, run, fetch);
+      }
+    } catch (error) {
+      // 実行は終わっているので、返せなくても途中で切れたことにしない
+      const { id: jobId, workflowId, source } = job;
+      logEvent("error", "job.reply_failed", {
+        jobId,
+        workflowId,
+        source,
+        error: (error as Error).message,
+      });
+    }
     return "done";
   });
   return true;

@@ -234,8 +234,6 @@ describe("Cloudflare の定期実行", () => {
   });
 });
 
-/** D1 と同じ口を node:sqlite で用意する */
-
 describe("D1 の実行履歴", () => {
   const run = (id: string, workflowId: string, output = "x"): RunResult => ({
     id,

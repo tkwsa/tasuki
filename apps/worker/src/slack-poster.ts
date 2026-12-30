@@ -1,5 +1,13 @@
 import { RejectedError, type SlackPoster } from "@tasuki/core/workflow/engine.ts";
 
+const SERVER_ERRORS = new Set([
+  "",
+  "fatal_error",
+  "internal_error",
+  "request_timeout",
+  "service_unavailable",
+]);
+
 /** Bolt を持たない Worker から、Web API の chat.postMessage で投稿する */
 export function slackPoster(token: string, send: typeof fetch): SlackPoster {
   return {
@@ -23,7 +31,11 @@ export function slackPoster(token: string, send: typeof fetch): SlackPoster {
         ts?: string;
       };
       if (!body.ok) {
-        throw new RejectedError(`Slack に投稿できなかった: ${body.error ?? response.status}`);
+        const reason = body.error ?? "";
+        const message = `Slack に投稿できなかった: ${reason || response.status}`;
+        // Slack の中で起きたエラーでは、投稿だけ済んでいることがある
+        const unsure = response.status >= 500 || SERVER_ERRORS.has(reason);
+        throw unsure ? new Error(message) : new RejectedError(message);
       }
       return { channel: body.channel ?? channel, ts: body.ts ?? "" };
     },

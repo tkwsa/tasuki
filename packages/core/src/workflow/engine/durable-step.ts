@@ -1,4 +1,6 @@
 import type { JsonObject, JsonValue, Step } from "../schema.ts";
+import { isObject } from "../template.ts";
+import type { EngineDeps, SlackPoster } from "./deps.ts";
 import { type Durable, isSaved, RejectedError } from "./durable.ts";
 import type { StepResult } from "./result.ts";
 import { type Runtime, StepError } from "./runtime.ts";
@@ -11,25 +13,32 @@ import { failedResult } from "./step-result.ts";
  */
 type Saved = { result: StepResult; output?: JsonValue; llmCalls: number };
 
-/** 応答を待っているあいだだけ waiting が true になる fetch */
-function watchFetch(send: typeof fetch) {
-  const state = { waiting: false };
-  async function watched(...args: Parameters<typeof fetch>): Promise<Response> {
-    state.waiting = true;
-    const response = await send(...args);
-    state.waiting = false;
-    return response;
+/** 外へ送り始めたかを覚える、エンジンの依存 */
+function watch(deps: EngineDeps) {
+  const state = { sent: false };
+  const { fetch: send, slack } = deps;
+  async function watchedFetch(...args: Parameters<typeof fetch>): Promise<Response> {
+    // 読めない URL は、送る前に fetch が投げる
+    state.sent ||= URL.canParse(String(args[0]));
+    return send(...args);
   }
-  return { state, fetch: watched as typeof fetch };
+  const watchedSlack: SlackPoster | null = slack && {
+    postMessage(message) {
+      state.sent = true;
+      return slack.postMessage(message);
+    },
+  };
+  return { state, deps: { ...deps, fetch: watchedFetch as typeof fetch, slack: watchedSlack } };
 }
 
-/** 書き込みを送ったのに、相手から成否が返っていない失敗か */
-function isUncertain(step: Step, caught: unknown, waiting: boolean): boolean {
-  if (step.type === "http") {
-    return step.method !== "GET" && waiting;
+/** 書き込みを送ったのに、相手側で済んだかどうか分からない失敗か */
+function isUncertain(step: Step, caught: unknown): boolean {
+  if (step.type !== "http" || step.method === "GET") {
+    return step.type === "slack.post" && !(caught instanceof RejectedError);
   }
-  const known = caught instanceof StepError || caught instanceof RejectedError;
-  return step.type === "slack.post" && !known;
+  // 応答を読み終えていれば output がある。5xx は、途中まで処理したあとや中継の時間切れでも返る
+  const output = caught instanceof StepError ? caught.output : undefined;
+  return !(isObject(output) && typeof output.status === "number" && output.status < 500);
 }
 
 /** 動かして、成功も失敗も残せる値にする（投げるのは、残す仕組みの側で切れたときだけにする） */
@@ -40,8 +49,8 @@ async function run(
   runtime: Runtime,
 ): Promise<Saved> {
   const begin = performance.now();
-  const watched = watchFetch(runtime.deps.fetch);
-  const inner: Runtime = { ...runtime, deps: { ...runtime.deps, fetch: watched.fetch } };
+  const watched = watch(runtime.deps);
+  const inner: Runtime = { ...runtime, deps: watched.deps };
   try {
     const { result, output } = await executeStep(step, context, outputs, inner, begin);
     if (output === undefined || JSON.stringify(output) !== JSON.stringify(result.output)) {
@@ -51,9 +60,9 @@ async function run(
     return { result: rest, output, llmCalls: inner.llmCalls };
   } catch (caught) {
     const result = failedResult(step, caught, begin, runtime.redact);
-    if (isUncertain(step, caught, watched.state.waiting)) {
+    if (watched.state.sent && isUncertain(step, caught)) {
       result.unknown = true;
-      result.error = `相手に届いたか分からない: ${result.error ?? ""}`;
+      result.error = `相手側で済んだか分からない: ${result.error ?? ""}`;
     }
     return { result, llmCalls: inner.llmCalls };
   }

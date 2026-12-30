@@ -2,6 +2,7 @@ import { evaluate } from "../condition.ts";
 import type { JsonObject, Step } from "../schema.ts";
 import { describeFailure, throwIfCancelled } from "./cancel.ts";
 import { emit, markUntil, pinnedResult, skipCause } from "./debug.ts";
+import { executeDurably } from "./durable-step.ts";
 import { describeSkip, type Sequence, type SkipCause, type StepResult } from "./result.ts";
 import { type Runtime, StepError } from "./runtime.ts";
 import { type Executed, executeStep } from "./sequence-step.ts";
@@ -33,7 +34,10 @@ async function attempt(
     throw new StepError(`1 回の実行で動かせるステップは ${MAX_STEPS_PER_RUN} 個まで`, {});
   }
   emit(runtime, { type: "step-start", id: step.id, stepType: step.type });
-  return executeStep(step, context, outputs, runtime, performance.now());
+  const { durable } = runtime.deps;
+  return durable === undefined
+    ? executeStep(step, context, outputs, runtime, performance.now())
+    : executeDurably(durable, step, context, outputs, runtime);
 }
 
 /**

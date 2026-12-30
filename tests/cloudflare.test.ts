@@ -1,9 +1,7 @@
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
-import { DatabaseSync } from "node:sqlite";
 import { describe, it } from "node:test";
 import { d1History } from "../apps/cloudflare/src/history-d1.ts";
-import type { D1, D1Statement } from "../apps/cloudflare/src/platform.ts";
 import { workflowsQueue } from "../apps/cloudflare/src/queue.ts";
 import { runJob } from "../apps/cloudflare/src/run-job.ts";
 import { dueJobs, enqueueDue } from "../apps/cloudflare/src/schedule.ts";
@@ -14,6 +12,7 @@ import { createSlackHttpApp } from "../apps/gateway/src/slack/http.ts";
 import type { Job } from "../packages/core/src/jobs/job.ts";
 import { jobId } from "../packages/core/src/jobs/job-id.ts";
 import type { RunResult } from "../packages/core/src/workflow/engine.ts";
+import { fakeD1 } from "./fake-workflows.ts";
 import { loadWorkflow } from "./helpers.ts";
 
 const SECRET = "secret";
@@ -236,19 +235,6 @@ describe("Cloudflare の定期実行", () => {
 });
 
 /** D1 と同じ口を node:sqlite で用意する */
-const fakeD1 = (): D1 => {
-  const db = new DatabaseSync(":memory:");
-  const statement = (sql: string, values: (string | number)[]): D1Statement => ({
-    bind: (...bound) => statement(sql, bound),
-    all: async () => ({
-      results: db.prepare(sql).all(...values) as unknown as { result: string }[],
-    }),
-  });
-  return {
-    prepare: (sql) => statement(sql, []),
-    batch: async (statements) => Promise.all(statements.map((item) => item.all())),
-  };
-};
 
 describe("D1 の実行履歴", () => {
   const run = (id: string, workflowId: string, output = "x"): RunResult => ({
@@ -290,6 +276,8 @@ describe("D1 の実行履歴", () => {
   });
 });
 
+const sleep = async () => undefined;
+
 describe("Workflows で動かす Job", () => {
   const store = staticStore({ cmd: yaml("cmd", "{ type: command, command: /hello }") });
   const job: Job = { id: "job-1", workflowId: "cmd", trigger: {}, source: "slack" };
@@ -301,7 +289,7 @@ describe("Workflows で動かす Job", () => {
 
   it("動かした結果を履歴に 1 件残す", async () => {
     const env = setupEnv();
-    await runJob(env, store, job, { do: (_name, _config, callback) => callback() });
+    await runJob(env, store, job, { do: (_name, _config, callback) => callback(), sleep });
     const runs = await d1History(env.DB).list();
     assert.deepEqual(
       runs.map(({ id, status }) => [id, status]),
@@ -313,6 +301,7 @@ describe("Workflows で動かす Job", () => {
     t.mock.method(console, "error", () => undefined);
     const env = setupEnv();
     const step = {
+      sleep,
       do: async (name: string, _config: object, callback: () => Promise<string>) => {
         if (name === "run") {
           throw new Error("timed out");
@@ -337,6 +326,7 @@ describe("Workflows で動かす Job", () => {
     const interrupted = async (reaches: boolean) => {
       const env = setupEnv();
       const step = {
+        sleep,
         do: async (name: string, _config: object, callback: () => Promise<string>) => {
           if (name !== "run") {
             return callback();
@@ -363,6 +353,7 @@ describe("Workflows で動かす Job", () => {
     t.mock.method(console, "error", () => undefined);
     const env = setupEnv();
     const step = {
+      sleep,
       do: async (name: string, _config: object, callback: () => Promise<string>) => {
         const result = await callback();
         if (name === "run") {
@@ -387,6 +378,7 @@ describe("Workflows で動かす Job", () => {
     });
     const env = setupEnv();
     const step = {
+      sleep,
       do: async (_name: string, _config: object, callback: () => Promise<string>) => callback(),
     };
     await assert.rejects(runJob(env, store, job, step), /許可する宛先/);
@@ -402,6 +394,7 @@ describe("Workflows で動かす Job", () => {
     const returned = async (target: Job) => {
       const results: string[] = [];
       await runJob(setupEnv(), failing, target, {
+        sleep,
         do: async (_name, _config, callback) => {
           results.push(await callback());
           return results[0] ?? "";

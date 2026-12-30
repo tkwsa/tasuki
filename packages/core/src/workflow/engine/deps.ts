@@ -1,4 +1,5 @@
 import type { LlmEffort, Workflow } from "../schema.ts";
+import type { Durable } from "./durable.ts";
 import type { HttpPolicy } from "./http-policy.ts";
 
 export type SlackMessage = { channel: string; text: string; threadTs?: string };
@@ -85,4 +86,6 @@ export type EngineDeps = {
   workflows?: (id: string) => Promise<Workflow | null>;
   /** datetime ステップの「今」。省略時は実際の時刻 */
   now?: () => Date;
+  /** あれば、途中で切れた実行を続きから動かせるように、ステップの結果を残しながら動かす */
+  durable?: Durable;
 };

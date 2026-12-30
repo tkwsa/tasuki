@@ -1,0 +1,284 @@
+import assert from "node:assert/strict";
+import { describe, it, type TestContext } from "node:test";
+import { d1History } from "../apps/cloudflare/src/history-d1.ts";
+import type { D1 } from "../apps/cloudflare/src/platform.ts";
+import { type InstanceJob, workflowsQueue } from "../apps/cloudflare/src/queue.ts";
+import { runJob } from "../apps/cloudflare/src/run-job.ts";
+import { staticStore } from "../apps/cloudflare/src/static-store.ts";
+import { type Durable, runWorkflow } from "../packages/core/src/workflow/engine.ts";
+import { fakeD1, fakeInstance } from "./fake-workflows.ts";
+import { fakeDeps, fakeLlm, load } from "./helpers.ts";
+
+const SECRET = "secret-value";
+const source = (text = "{{ steps.pick.title }}", post = "") => `id: wf
+name: wf
+trigger: { type: command, command: /wf }
+steps:
+  - { id: get, type: http, url: "https://api.test/item" }
+  - { id: pick, type: set, values: { title: "{{ steps.get.body.title }}" } }
+  - { id: pause, type: wait, seconds: 60 }
+  - { id: post, type: ${post === "" ? `slack.post, channel: C1, text: "${text}"` : post} }
+`;
+const job: InstanceJob = {
+  id: "job-1",
+  workflowId: "wf",
+  trigger: {},
+  source: "slack",
+  replyUrl: "https://hooks.slack.com/x",
+  durable: true,
+};
+
+type Reply = (url: string) => Response | undefined;
+
+const setup = (t: TestContext, reply: Reply = () => undefined) => {
+  const logs: string[] = [];
+  for (const level of ["info", "warn", "error"] as const) {
+    t.mock.method(console, level, (line: unknown) => logs.push(String(line)));
+  }
+  const calls: { url: string; body: string }[] = [];
+  t.mock.method(globalThis, "fetch", async (url: string, init?: RequestInit) => {
+    calls.push({ url: String(url), body: String(init?.body ?? "") });
+    const given = reply(String(url));
+    if (given !== undefined) {
+      return given;
+    }
+    return String(url).includes("slack.com")
+      ? Response.json({ ok: true, channel: "C1", ts: "1" })
+      : Response.json({ title: `item-${calls.length}`, token: SECRET });
+  });
+  const env = {
+    DB: fakeD1(),
+    JOBS: { create: async () => undefined },
+    BOT_RUNS: { limit: async () => ({ success: true }) },
+    SLACK_BOT_TOKEN: "xoxb-1",
+  };
+  const count = (part: string) => calls.filter(({ url }) => url.includes(part)).length;
+  const run = async () => (await d1History(env.DB).list())[0];
+  return { env, calls, count, run, logs };
+};
+const store = staticStore({ wf: source() });
+
+/** 最初の実行の結果だけ、履歴に書けなかったことにする */
+const withoutHistory =
+  (prepare: D1["prepare"]): D1["prepare"] =>
+  (sql) =>
+    prepare(sql.replace("INSERT OR REPLACE INTO runs", "INSERT OR IGNORE INTO lost"));
+
+describe("途中から再開できるステップ（Cloudflare）", () => {
+  it("どこで落ちても、済んだステップは動かし直さず、残した結果で続ける", async (t) => {
+    const cases: NonNullable<Parameters<typeof fakeInstance>[0]>[] = [
+      {},
+      { plan: "during" },
+      { "step:get": "before" },
+      { "step:get": "after" },
+      { "wait:pause": "during" },
+      { "step:post": "before" },
+      { "step:post": "after", record: "during", reply: "before" },
+    ];
+    for (const crashes of cases) {
+      const { env, count, run, calls } = setup(t);
+      const instance = fakeInstance(crashes);
+      await instance.run((step) => runJob(env, store, job, step));
+      const label = JSON.stringify(crashes);
+      assert.equal((await run())?.status, "succeeded", label);
+      assert.deepEqual([count("api.test"), count("chat.postMessage")], [1, 1], label);
+      assert.match(calls[1]?.body ?? "", /item-1/, label);
+      assert.equal(instance.restarts(), Object.keys(crashes).length, label);
+      t.mock.restoreAll();
+    }
+  });
+
+  it("送ったあと結果を残す前に落ちたら、送り直さず、不明として残す", async (t) => {
+    const { env, count, run, logs } = setup(t);
+    const instance = fakeInstance({ "step:post": "during" });
+    await instance.run((step) => runJob(env, store, job, step));
+    assert.equal(count("chat.postMessage"), 1);
+    const result = await run();
+    assert.deepEqual([result?.status, result?.cause], ["failed", "unknown-outcome"]);
+    const post = result?.steps.at(-1);
+    assert.deepEqual([post?.id, post?.unknown], ["post", true]);
+    assert.match(post?.error ?? "", /済んだか分からない/);
+    assert.equal(count("hooks.slack.com"), 1);
+    assert.ok(logs.some((line) => /run\.finished.*unknown-outcome/.test(line)));
+  });
+
+  it("相手が断った失敗と、届いたか分からない失敗を分ける", async (t) => {
+    const outcome = async (reply: Reply, definition = source()) => {
+      const { env, run, count } = setup(t, reply);
+      const target = staticStore({ wf: definition });
+      await fakeInstance().run((step) => runJob(env, target, job, step));
+      const result = await run();
+      assert.equal(count("chat.postMessage") + count("write.test"), 1);
+      t.mock.restoreAll();
+      return [result?.status, result?.cause];
+    };
+    const lost = (part: string) => (url: string) => {
+      if (url.includes(part)) {
+        throw new Error("reset");
+      }
+      return undefined;
+    };
+    const slack = "chat.postMessage";
+    const refused: Reply = (url) =>
+      url.includes(slack) ? Response.json({ ok: false, error: "not_in_channel" }) : undefined;
+    const broken: Reply = (url) =>
+      url.includes(slack) ? new Response("<html>", { status: 502 }) : undefined;
+    assert.deepEqual(await outcome(refused), ["failed", undefined]);
+    assert.deepEqual(await outcome(lost(slack)), ["failed", "unknown-outcome"]);
+    assert.deepEqual(await outcome(broken), ["failed", "unknown-outcome"]);
+    const write = source("", 'http, method: POST, url: "https://write.test/"');
+    assert.deepEqual(await outcome(lost("write.test"), write), ["failed", "unknown-outcome"]);
+    const denied: Reply = (url) =>
+      url.includes("write.test") ? new Response("no", { status: 500 }) : undefined;
+    assert.deepEqual(await outcome(denied, write), ["failed", undefined]);
+  });
+
+  it("待っている間に落ちたら、残りの時間だけ待つ", async (t) => {
+    const { env } = setup(t);
+    const instance = fakeInstance({ "wait:pause": "during" });
+    await instance.run(async (step) => {
+      if (instance.restarts() === 1) {
+        instance.clock.now += 45_000;
+      }
+      await runJob(env, store, job, step);
+    });
+    assert.deepEqual(instance.sleeps, [15_000]);
+  });
+
+  it("待っている間に別の版や設定になっても、始めたときの定義と動かし方で続ける", async (t) => {
+    const { env, calls, run } = setup(t);
+    const started = await store.workflow("wf");
+    const target = { ...job, version: started?.version ?? "" };
+    const instance = fakeInstance({ "wait:pause": "during" });
+    const changed = [staticStore({ wf: source("changed") }), staticStore({})];
+    for (const next of changed) {
+      await instance.run((step) => runJob(env, instance.restarts() ? next : store, target, step));
+    }
+    assert.match(calls[1]?.body ?? "", /item-1/);
+    assert.equal((await run())?.workflowVersion, started?.version);
+    // 動かし方は、積むときに決めて instance に持たせる
+    const params: object[] = [];
+    const binding = { create: async (made: { params: object }) => params.push(made.params) };
+    const { durable: _durable, ...plain } = job;
+    await workflowsQueue(binding, true).enqueue(plain);
+    await workflowsQueue(binding).enqueue(plain);
+    assert.deepEqual(params, [job, plain]);
+  });
+
+  it("動かし直した instance（保存が空）でも、一度呼んだ外部は呼ばず、前の結果を書き換えない", async (t) => {
+    const { env, count, run } = setup(t);
+    await fakeInstance().run((step) => runJob(env, store, job, step));
+    await fakeInstance().run((step) => runJob(env, store, job, step));
+    assert.deepEqual([count("api.test"), count("chat.postMessage")], [1, 1]);
+    assert.equal((await run())?.status, "succeeded");
+  });
+
+  it("印を残せないときと、結果が大きすぎるときは、不明ではなく失敗にする", async (t) => {
+    const down = setup(t);
+    const { prepare } = down.env.DB;
+    down.env.DB.prepare = (sql) => {
+      if (sql.startsWith("INSERT OR IGNORE INTO step_starts")) {
+        throw new Error("D1 down");
+      }
+      return prepare(sql);
+    };
+    await fakeInstance().run((step) => runJob(down.env, store, job, step));
+    const failed = await down.run();
+    assert.deepEqual([failed?.cause, down.count("api.test")], [undefined, 0]);
+    assert.match(failed?.error?.message ?? "", /動かさなかった: D1 down/);
+    t.mock.restoreAll();
+    const big = setup(t, (url) =>
+      url.includes("api.test") ? Response.json({ title: "x".repeat(1_100_000) }) : undefined,
+    );
+    await fakeInstance().run((step) => runJob(big.env, store, job, step));
+    const large = await big.run();
+    assert.deepEqual([large?.cause, big.count("chat.postMessage")], [undefined, 0]);
+    assert.match(large?.error?.message ?? "", /結果が大きすぎて残せない/);
+  });
+
+  it("後続へは生の値を渡し、履歴では伏せ字にする", async (t) => {
+    process.env.WF_TOKEN = SECRET;
+    t.after(() => {
+      delete process.env.WF_TOKEN;
+    });
+    const { env, calls, run } = setup(t);
+    const target = staticStore({ wf: source("{{ steps.get.body.token }}") });
+    const instance = fakeInstance({ "step:get": "after" });
+    await instance.run((step) => runJob(env, target, job, step));
+    assert.match(calls[1]?.body ?? "", new RegExp(SECRET));
+    assert.ok(!JSON.stringify(await run()).includes(SECRET));
+    // 再開に要るので、Workflows の保存には生の値が入る
+    assert.match(instance.saved.get("step:get") ?? "", new RegExp(SECRET));
+  });
+
+  it("1 つの step で動かすときも、途中で落ちたら動かし直さず、途中で切れたと残す", async (t) => {
+    const { env, count, run } = setup(t);
+    const { durable: _durable, ...plain } = job;
+    const target = staticStore({ wf: source().replace(/ {2}- \{ id: pause.*\n/, "") });
+    const instance = fakeInstance({ run: "during" });
+    // 途中で切れたことを残す前に落ちたことにする
+    env.DB.prepare = withoutHistory(env.DB.prepare);
+    await assert.rejects(
+      instance.run((step) => runJob(env, target, plain, step)),
+      /前に動かし始めている/,
+    );
+    assert.deepEqual([count("api.test"), count("chat.postMessage")], [1, 1]);
+    assert.equal((await run())?.cause, "interrupted");
+  });
+
+  it("まだ扱えない形と、選んでいない Job は、今までどおり 1 つの step で動かす", async (t) => {
+    const { env, run } = setup(t);
+    const steps = "\nonError:\n  - { id: e, type: template, text: x }\n";
+    const withOnError = staticStore({ wf: source() + steps.slice(1) });
+    // wait を実際に待たないよう、待つ前に失敗させる
+    t.mock.method(globalThis, "fetch", async () => new Response("no", { status: 500 }));
+    for (const [target, given, names] of [
+      [withOnError, job, ["plan", "run"]],
+      [store, { ...job, id: "job-2", durable: undefined }, ["run"]],
+      [store, { ...job, id: "job-3", version: "a".repeat(40) }, ["plan", "run"]],
+    ] as const) {
+      const instance = fakeInstance();
+      const { durable, ...rest } = given;
+      const made: InstanceJob = durable ? { ...rest, durable } : rest;
+      await instance.run((step) => runJob(env, target, made, step));
+      assert.deepEqual([...instance.saved.keys()], names);
+    }
+    assert.equal((await run())?.cause, "version-mismatch");
+  });
+});
+
+describe("途中から再開できるステップ（エンジン）", () => {
+  it("LLM の結果を残して後続に渡し、呼び直さず、呼んだ回数も引き継ぐ", async () => {
+    const saved = new Map<string, unknown>();
+    const durable: Durable = {
+      once: async <T>(name: string, work: () => Promise<T>) => {
+        if (!saved.has(name)) {
+          saved.set(name, JSON.parse(JSON.stringify(await work())));
+        }
+        return saved.get(name) as T;
+      },
+      sleep: async () => undefined,
+    };
+    const workflow = load(`  - { id: a, type: llm, model: m, prompt: one }
+  - { id: b, type: llm, model: m, prompt: "{{ steps.a.text }}!" }
+  - { id: s, type: slack.post, channel: C1, text: "{{ steps.b.text }}" }`);
+    const llm = fakeLlm();
+    const deps = { ...fakeDeps(), llm, durable, llmMaxCallsPerRun: 2 };
+    const options = { id: "r", mode: "live", source: "slack" } as const;
+    const first = await runWorkflow(workflow, {}, options, deps);
+    saved.delete("b");
+    const second = await runWorkflow(workflow, {}, options, deps);
+    assert.deepEqual([first.status, second.status], ["succeeded", "succeeded"]);
+    assert.deepEqual(
+      llm.requests.map(({ prompt }) => prompt),
+      ["one", "one!", "one!"],
+    );
+    assert.deepEqual(
+      deps.posted.map(({ text }) => text),
+      ["one!"],
+    );
+    saved.delete("b");
+    const limited = await runWorkflow(workflow, {}, options, { ...deps, llmMaxCallsPerRun: 1 });
+    assert.match(limited.error?.message ?? "", /1 回まで/);
+  });
+});

@@ -9,10 +9,7 @@ import type { ClaimJob } from "./claims-sqlite.ts";
 import { failedRun } from "./failed-run.ts";
 import type { Job } from "./job.ts";
 import { checkDefinition } from "./job-problem.ts";
-import { failureReplies } from "./replies.ts";
-
-// 失敗を返してよい先。積まれた内容が偽物でも、ほかの宛先へは送らない
-const REPLY_URL_PREFIX = "https://hooks.slack.com/";
+import { replyFailure } from "./reply-failure.ts";
 
 type Deps = {
   store: Pick<WorkflowStore, "workflow">;
@@ -60,19 +57,7 @@ export function createJobHandler(deps: Deps): (job: Job) => Promise<RunResult | 
       return null;
     }
     const run = await start(job, workflow);
-    if (job.replyUrl?.startsWith(REPLY_URL_PREFIX) === true) {
-      for (const text of failureReplies([run])) {
-        // 返せなくても投げない（Job の失敗にすると、キューが送り直してワークフローがもう一度動く）
-        await send(job.replyUrl, {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ response_type: "ephemeral", text }),
-        }).catch(function report(error: unknown) {
-          const { message } = error as Error;
-          logEvent("error", "job.reply_failed", { jobId: id, workflowId, source, error: message });
-        });
-      }
-    }
+    await replyFailure(job, run, send);
     return run;
   };
 }

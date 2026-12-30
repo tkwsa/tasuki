@@ -35,7 +35,7 @@ function serialize(run: RunResult): string {
 // テーブルを作り終えた DB（Worker が起動している間に 1 回で済ませる）
 const ready = new WeakSet<D1>();
 
-type D1RunHistory = RunHistory & {
+export type D1RunHistory = RunHistory & {
   /** 同じ id がもうあれば何もしない */
   addIfMissing: (run: RunResult) => Promise<void>;
 };

@@ -12,16 +12,12 @@ export type WorkerRuntime = {
   drain: (timeoutMs: number) => Promise<void>;
 };
 
-/**
- * ワークフローを動かす仕組み一式（LLM の上限・環境変数・実行中の数え上げ）。Worker と 1 プロセス版で同じものを使う。
- * slack は投稿のたびに引く（1 プロセス版では Slack につながったかどうかが後で決まる）
- */
-export function createWorkerRuntime(
+/** 本番の実行でエンジンが使うもの（LLM の上限・環境変数・宛先の制限）。slack は投稿のたびに引く */
+export function liveDeps(
   store: Pick<WorkflowStore, "workflow">,
-  history: RunHistory,
   slack: () => SlackPoster | null,
-): WorkerRuntime {
-  const deps: EngineDeps = {
+): EngineDeps {
+  return {
     get slack() {
       return slack();
     },
@@ -37,6 +33,17 @@ export function createWorkerRuntime(
       return store.workflow(id);
     },
   };
-  const inFlight = trackInFlight(createRunner(deps, history));
+}
+
+/**
+ * ワークフローを動かす仕組み一式（エンジンが使うもの・実行中の数え上げ）。Worker と 1 プロセス版で同じものを使う。
+ * 1 プロセス版では、Slack につながったかどうかが後で決まる
+ */
+export function createWorkerRuntime(
+  store: Pick<WorkflowStore, "workflow">,
+  history: RunHistory,
+  slack: () => SlackPoster | null,
+): WorkerRuntime {
+  const inFlight = trackInFlight(createRunner(liveDeps(store, slack), history));
   return { run: inFlight.run, drain: inFlight.drain };
 }

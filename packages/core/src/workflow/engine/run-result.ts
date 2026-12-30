@@ -11,6 +11,9 @@ export function runResult(
   startedAt: Date,
   { results, error, stoppedBy, onError, cancelled }: Finished,
 ): RunResult {
+  const unknown = results.some(function (step) {
+    return step.unknown === true;
+  });
   return {
     id: options.id ?? crypto.randomUUID(),
     workflowId: workflow.id,
@@ -21,6 +24,7 @@ export function runResult(
     source: options.source,
     status: error === undefined ? "succeeded" : "failed",
     ...(error !== undefined && cancelled ? { cause: "cancelled" as const } : {}),
+    ...(unknown ? { cause: "unknown-outcome" as const } : {}),
     startedAt: startedAt.toISOString(),
     finishedAt: new Date().toISOString(),
     trigger,

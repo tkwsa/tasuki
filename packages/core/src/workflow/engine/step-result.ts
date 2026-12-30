@@ -1,4 +1,5 @@
 import type { JsonObject, JsonValue, Step } from "../schema.ts";
+import { UnknownOutcomeError } from "./durable.ts";
 import type { Redact } from "./redact.ts";
 import type { StepResult } from "./result.ts";
 import { StepError } from "./runtime.ts";
@@ -39,6 +40,9 @@ export function failedResult(
     error: redact((caught as Error).message),
     durationMs: elapsed(begin),
   };
+  if (caught instanceof UnknownOutcomeError) {
+    result.unknown = true;
+  }
   if (caught instanceof StepError) {
     result.input = redact(caught.input);
     if (caught.output !== undefined) {

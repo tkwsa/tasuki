@@ -1,4 +1,4 @@
-import type { SlackPoster } from "@tasuki/core/workflow/engine.ts";
+import { RejectedError, type SlackPoster } from "@tasuki/core/workflow/engine.ts";
 
 /** Bolt を持たない Worker から、Web API の chat.postMessage で投稿する */
 export function slackPoster(token: string, send: typeof fetch): SlackPoster {
@@ -23,7 +23,7 @@ export function slackPoster(token: string, send: typeof fetch): SlackPoster {
         ts?: string;
       };
       if (!body.ok) {
-        throw new Error(`Slack に投稿できなかった: ${body.error ?? response.status}`);
+        throw new RejectedError(`Slack に投稿できなかった: ${body.error ?? response.status}`);
       }
       return { channel: body.channel ?? channel, ts: body.ts ?? "" };
     },

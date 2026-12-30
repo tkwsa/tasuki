@@ -1,6 +1,7 @@
 import type { RunResult, StepResult } from "@tasuki/core/workflow/engine.ts";
 import type { Step, Workflow } from "@tasuki/core/workflow/schema.ts";
 import type { LiveStatus } from "./debug/live-run.ts";
+import { stepAt } from "./edit/step-paths.ts";
 
 /** グラフのノードの状態。実行の途中は pending（まだ）・running・waiting（wait の途中）も出す */
 export type NodeStatus = LiveStatus | "pending";
@@ -58,4 +59,38 @@ export function runStatuses(workflow: Workflow, run: RunResult): Map<string, Nod
     collect(statuses, workflow.onError, run.onError, "onError");
   }
   return statuses;
+}
+
+function byId(results: StepResult[] | undefined, id: string | undefined): StepResult | undefined {
+  return results?.find(function (result) {
+    return result.id === id;
+  });
+}
+
+/**
+ * path のステップの結果。loop の中のステップは要素ごとに結果があるので、失敗した回、無ければ最後に動いた回を選び、
+ * 何件目かも返す
+ */
+export function outcomeAt(
+  workflow: Workflow,
+  run: RunResult,
+  path: string,
+): { step: StepResult; index?: number } | null {
+  const [seq, top, , inner] = path.split(".");
+  const results = seq === "onError" ? run.onError : run.steps;
+  const outer = byId(results, stepAt(workflow, `${seq}.${top}`)?.id);
+  if (inner === undefined) {
+    return outer === undefined ? null : { step: outer };
+  }
+  const id = stepAt(workflow, path)?.id;
+  const found = (outer?.iterations ?? []).flatMap(function ({ index, steps }) {
+    const step = byId(steps, id);
+    return step === undefined ? [] : [{ step, index }];
+  });
+  function lastOf(status: StepResult["status"]) {
+    return found.findLast(function ({ step }) {
+      return step.status === status;
+    });
+  }
+  return lastOf("failed") ?? lastOf("succeeded") ?? found.at(-1) ?? null;
 }

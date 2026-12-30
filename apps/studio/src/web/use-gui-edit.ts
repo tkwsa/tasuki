@@ -4,27 +4,31 @@ import { stepAt } from "./edit/step-paths.ts";
 import { stepIds } from "./edit/variables.ts";
 import { setStepField, setStepType } from "./edit/yaml-fields.ts";
 import { duplicateStep, type Edited, insertStep, moveStep, removeStep } from "./edit/yaml-ops.ts";
+import type { Messages } from "./messages.ts";
 import { useStepSelection } from "./use-step-selection.ts";
 
 type Options = {
+  t: Messages;
   source: string;
   /** 今の定義。読めないあいだは null（画面からの操作を止める） */
   workflow: Workflow | null;
   readOnly: boolean;
   edit: (source: string) => void;
+  /** 書き戻せなかったときの知らせ先 */
+  setNotice: (text: string) => void;
 };
 
 /**
  * グラフとフォームからの編集。どの操作も YAML を書き換えて edit に渡すだけにし、
  * 定義の正は YAML のまま保つ（GUI 用の状態を別に持たない）
  */
-export function useGuiEdit({ source, workflow, readOnly, edit }: Options) {
+export function useGuiEdit({ source, workflow, readOnly, edit, setNotice, t }: Options) {
   const enabled = !readOnly && workflow !== null;
   const { selected, setSelected } = useStepSelection(workflow);
 
   function apply(next: string | null): void {
-    if (enabled && next !== null) {
-      edit(next);
+    if (enabled) {
+      next === null ? setNotice(t.editFailed) : edit(next);
     }
   }
 
@@ -46,6 +50,8 @@ export function useGuiEdit({ source, workflow, readOnly, edit }: Options) {
 
   return {
     enabled,
+    /** 定義が読めない（直すまで画面からは変えられない） */
+    broken: workflow === null,
     selected,
     select(path: string | null) {
       setSelected(path);
@@ -56,8 +62,11 @@ export function useGuiEdit({ source, workflow, readOnly, edit }: Options) {
       applyAndSelect(insertStep(source, seq, index, step), String(step.id));
     },
     remove(path: string) {
-      apply(removeStep(source, path));
-      setSelected(null);
+      const next = removeStep(source, path);
+      apply(next);
+      if (next !== null) {
+        setSelected(null);
+      }
     },
     duplicate(path: string) {
       const ids = taken();

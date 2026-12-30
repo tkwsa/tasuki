@@ -12,8 +12,6 @@ import { useRuns } from "./use-runs.ts";
 import { useShownRun } from "./use-shown-run.ts";
 import { firstTab, type WorkspaceProps } from "./workspace-props.ts";
 
-export type { WorkspaceProps };
-
 /** 編集中の定義・テスト実行・グラフの状態をまとめて持つ。simulate ならテスト実行で外部を呼ばない */
 export function useWorkspace(props: WorkspaceProps, simulate: boolean) {
   const { api, t, id, initialRun, onSaved } = props;
@@ -29,7 +27,7 @@ export function useWorkspace(props: WorkspaceProps, simulate: boolean) {
   const [focus, setFocus] = useState<{ line: number; nonce: number } | null>(null);
   const [payload, setPayload] = useState(initialPayload(draft.lastValid));
 
-  const { live, setLive, runLive } = useRunLive(api);
+  const { live, setLive, runLive, stop } = useRunLive(api);
   const derived = useDerived(t, draft, serverErrors, shown.onGraph, live, !props.readOnly);
 
   function edit(next: string): void {
@@ -48,6 +46,7 @@ export function useWorkspace(props: WorkspaceProps, simulate: boolean) {
   function begin(): void {
     setBusy(true);
     setServerErrors([]);
+    setNotice(null);
   }
 
   async function save(): Promise<void> {
@@ -74,16 +73,17 @@ export function useWorkspace(props: WorkspaceProps, simulate: boolean) {
     }
     begin();
     setTab("result");
-    const request = { id, source: draft.source, payload: input.value, simulate, ...debug };
-    const result = await runLive(request);
+    const { source } = draft;
+    const result = await runLive({ id, source, payload: input.value, simulate, ...debug });
     setBusy(false);
-    if (!result.ok) {
-      setServerErrors(failureText(result, t.requestFailed));
+    if (result?.ok === true) {
+      shown.show(result.value, !props.readOnly);
+    } else {
       // 途中まで流れた返答を、前の実行の結果と並べて出さない
       setLive(IDLE);
-      return;
+      setNotice(result === null ? t.stopped : null);
+      setServerErrors(result === null ? [] : failureText(result, t.requestFailed));
     }
-    shown.show(result.value, !props.readOnly);
     await refreshRuns();
   }
 
@@ -96,5 +96,5 @@ export function useWorkspace(props: WorkspaceProps, simulate: boolean) {
   }
 
   const panel = { live, runs, tab, payload, payloadError, setTab, setPayload, openRun };
-  return { ...view, ...panel, edit, select, save, testRun };
+  return { ...view, ...panel, edit, setNotice, select, save, testRun, stop };
 }

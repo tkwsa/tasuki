@@ -19,3 +19,13 @@ export function NodeStatusMark({ t, status }: { t: Messages; status: NodeStatus 
     </span>
   );
 }
+
+/** 引けない値があるステップの印。内容は設定の欄にも出る */
+export function NodeWarning({ warnings }: { warnings: string[] | undefined }) {
+  const text = warnings?.join("\n");
+  return text === undefined ? null : (
+    <span className="node-warning" role="img" title={text} aria-label={text}>
+      ⚠
+    </span>
+  );
+}

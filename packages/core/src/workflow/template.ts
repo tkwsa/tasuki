@@ -44,6 +44,13 @@ const FILTERS: Record<string, (value: JsonValue | undefined) => string> = {
   },
 };
 
+/** テンプレートの中で引いているパスを並べる */
+export function referencedPaths(template: string): string[] {
+  return [...template.matchAll(PLACEHOLDER)].map(function (match) {
+    return match[1] ?? "";
+  });
+}
+
 /**
  * `{{ path }}` を context の値で置き換える。値が文字列以外なら JSON にする。
  * `{{ path | url }}` `{{ path | json }}` で埋め込み先に合わせてエスケープする。

@@ -7,6 +7,7 @@ import type { Draft } from "./draft.ts";
 import { buildGraph } from "./graph-model.ts";
 import type { Messages } from "./messages.ts";
 import { type NodeStatus, runStatuses } from "./run-status.ts";
+import { useWarnings } from "./use-warnings.ts";
 import { yamlLines } from "./yaml-lines.ts";
 
 const NO_STATUSES = new Map<string, NodeStatus>();
@@ -27,11 +28,12 @@ export function useDerived(
     [draft.source],
   );
   const errors = draft.parsed.ok ? serverErrors : draft.parsed.errors;
+  const { warnings, marks } = useWarnings(t, draft.parsed.ok ? draft.parsed.workflow : null, lines);
   const diagnostics = useMemo(
     function mark() {
-      return toDiagnostics(lines, errors);
+      return [...toDiagnostics(lines, errors), ...marks];
     },
-    [lines, errors],
+    [lines, errors, marks],
   );
   const graph = useMemo(
     function layout() {
@@ -56,5 +58,5 @@ export function useDerived(
     // LLM の文字（live.texts）が届いても描き直さないよう、状態だけを見る
     [run, liveRunning, liveSteps, draft.lastValid],
   );
-  return { lines, errors, diagnostics, graph, statuses };
+  return { lines, errors, warnings, diagnostics, graph, statuses };
 }

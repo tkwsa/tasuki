@@ -1,0 +1,50 @@
+/* 条件のフォームと、設定の欄に出す注意・結果 */
+.condition-input {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.condition-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px;
+  border: 1px solid var(--wanoiro-border);
+  border-radius: 6px;
+}
+
+.condition-add,
+.condition-remove {
+  align-self: flex-start;
+}
+
+.stale-note {
+  margin: 0;
+  color: var(--wanoiro-warning);
+  font-size: 12px;
+}
+
+.step-outcome .step-list {
+  margin: 0;
+  padding: 0;
+}
+
+.node-warning {
+  flex: 0 0 auto;
+  color: var(--wanoiro-warning);
+}
+
+button.chip {
+  background: transparent;
+  cursor: pointer;
+}
+
+.demo-guide {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  margin: 0;
+  padding: 0;
+  list-style-position: inside;
+}

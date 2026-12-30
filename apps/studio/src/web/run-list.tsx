@@ -10,11 +10,13 @@ type RunListProps = {
   /** 今の定義の版。別の版の実行に印を付ける（いろいろなワークフローを並べるときは無い） */
   version?: string | undefined;
   selected: string | undefined;
+  /** テスト実行の途中は、その経過を隠さないよう開かせない */
+  disabled?: boolean;
   onSelect: (run: RunResult) => void;
 };
 
 /** 実行の一覧。押すと結果を開く */
-export function RunList({ t, runs, version, selected, onSelect }: RunListProps) {
+export function RunList({ t, runs, version, selected, disabled, onSelect }: RunListProps) {
   if (runs === null) {
     return <p className="failed">{t.loadFailed}</p>;
   }
@@ -28,6 +30,7 @@ export function RunList({ t, runs, version, selected, onSelect }: RunListProps) 
           <li key={run.id}>
             <button
               type="button"
+              disabled={disabled}
               aria-current={run.id === selected}
               onClick={function openRun() {
                 onSelect(run);

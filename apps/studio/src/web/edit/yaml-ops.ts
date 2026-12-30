@@ -1,13 +1,18 @@
 /**
  * 画面の操作を YAML に書き戻す。元の文書を Document（AST）として読んで直し、触っていない所の
  * コメント・書式・引用符を残す。path はグラフのノードと同じ形（`steps.0`、`steps.2.steps.1`）。
- * 文書が読めないとき・path が指す先が無いときは null を返す（画面は操作を止める）
+ * 文書が読めないとき・path が指す先が無いとき・書き戻せないときは null を返す（画面は操作を止める）
  */
 import { isMap, isSeq } from "yaml";
-import { open, print, seqAt, splitPath } from "./yaml-document.ts";
+import { printEdited } from "./keep-format.ts";
+import { open, seqAt, splitPath } from "./yaml-document.ts";
 
 /** 書き換えた文書と、操作したステップの書き換え後の path（画面はそれを選ぶ） */
 export type Edited = { source: string; path: string };
+
+function edited(source: string | null, path: string): Edited | null {
+  return source === null ? null : { source, path };
+}
 
 /** 列の index の位置にステップを足す（列が無ければ作る。index が長さを超えれば末尾） */
 export function insertStep(
@@ -23,7 +28,7 @@ export function insertStep(
   }
   const at = Math.min(Math.max(index, 0), items.items.length);
   items.items.splice(at, 0, document.createNode(step));
-  return { source: print(document), path: `${seq}.${at}` };
+  return edited(printEdited(source, document), `${seq}.${at}`);
 }
 
 /** ステップを消す。onError が空になったら onError ごと消す */
@@ -38,7 +43,7 @@ export function removeStep(source: string, path: string): string | null {
   if (seq === "onError" && items.items.length === 0) {
     document.deleteIn(["onError"]);
   }
-  return print(document);
+  return printEdited(source, document);
 }
 
 /** 同じ列の中でステップを移す。toIndex は移したあとの位置で、列の外なら何もしない */
@@ -55,7 +60,7 @@ export function moveStep(source: string, path: string, toIndex: number): Edited 
   }
   items.items.splice(index, 1);
   items.items.splice(toIndex, 0, node);
-  return { source: print(document), path: `${seq}.${toIndex}` };
+  return edited(printEdited(source, document), `${seq}.${toIndex}`);
 }
 
 /**
@@ -83,5 +88,5 @@ export function duplicateStep(
     }
   }
   items.items.splice(index + 1, 0, copy);
-  return { source: print(document), path: `${seq}.${index + 1}` };
+  return edited(printEdited(source, document), `${seq}.${index + 1}`);
 }

@@ -1,5 +1,6 @@
 import type { SkipCause } from "@tasuki/core/workflow/engine.ts";
 import type { Locale } from "../server/routes-deps.ts";
+import type { CheckMessages } from "./messages-check.ts";
 import type { DebugMessages } from "./messages-debug.ts";
 import type { EditMessages } from "./messages-edit.ts";
 import { en } from "./messages-en.ts";
@@ -12,6 +13,7 @@ export type { Locale };
 
 /** 画面の文言。エンジンが返すエラー文は含まない（日本語のまま出る） */
 export type Messages = EditMessages &
+  CheckMessages &
   DebugMessages &
   GraphMessages &
   TestModeMessages &
@@ -38,7 +40,6 @@ export type Messages = EditMessages &
     stoppedBy: (stepId: string) => string;
     skipCause: (cause: SkipCause) => string;
     triggerInput: string;
-    noRuns: string;
     nextRun: (time: string) => string;
     workflows: string;
     newWorkflow: string;

@@ -4,8 +4,8 @@ import { CloseInspector } from "./close-inspector.tsx";
 import type { DebugProps } from "./debug-section.tsx";
 import type { EditorCommands } from "./editor-actions.ts";
 import { GraphView } from "./graph-view.tsx";
-import { Inspector } from "./inspector.tsx";
 import type { Messages } from "./messages.ts";
+import { StepPanel } from "./step-panel.tsx";
 import type { GuiEdit } from "./use-gui-edit.ts";
 import type { useWorkspace } from "./use-workspace.ts";
 import { YamlEditor } from "./yaml-editor.tsx";
@@ -16,7 +16,6 @@ type Props = {
   readOnly: boolean;
   ws: ReturnType<typeof useWorkspace>;
   gui: GuiEdit;
-  variables: string[];
   commands: RefObject<EditorCommands | null>;
   group: RefObject<GroupImperativeHandle | null>;
   /** 狭い画面では縦に積む */
@@ -33,7 +32,6 @@ export function TopPanes({
   readOnly,
   ws,
   gui,
-  variables,
   commands,
   group,
   narrow,
@@ -80,6 +78,7 @@ export function TopPanes({
             onSelect={onSelect}
             editable={gui.enabled}
             pinned={debug?.pins.pins ?? {}}
+            warnings={ws.warnings}
             onInsert={function insert(at) {
               gui.insert(at.seq, at.index, "template");
             }}
@@ -97,7 +96,7 @@ export function TopPanes({
         className="pane"
       >
         {narrow ? <CloseInspector t={t} gui={gui} /> : null}
-        <Inspector t={t} source={ws.draft.source} gui={gui} variables={variables} debug={debug} />
+        <StepPanel t={t} ws={ws} gui={gui} debug={debug} />
       </Panel>
     </Group>
   );

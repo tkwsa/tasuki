@@ -4,6 +4,7 @@ import type { FlowNode } from "./flow-node.tsx";
 import type { Graph, InsertAt } from "./graph-model.ts";
 import type { Messages } from "./messages.ts";
 import type { NodeStatus } from "./run-status.ts";
+import type { Warnings } from "./use-warnings.ts";
 
 type View = {
   t: Messages;
@@ -13,12 +14,14 @@ type View = {
   onInsert: ((at: InsertAt) => void) | undefined;
   /** 出力を固定したステップの id */
   pinned: Pins;
+  /** 引けない値の説明（path ごと） */
+  warnings: Warnings;
 };
 
 /** グラフのノードを React Flow のノードにする */
 export function toFlowNodes(
   graph: Graph,
-  { t, statuses, selected, onInsert, pinned }: View,
+  { t, statuses, selected, onInsert, pinned, warnings }: View,
 ): FlowNode[] {
   return graph.nodes.map(function (node) {
     const movable = onInsert !== undefined && (node.kind === "step" || node.kind === "group");
@@ -35,6 +38,7 @@ export function toFlowNodes(
         node,
         status: statuses.get(node.id),
         onInsert,
+        warnings: warnings.get(node.id),
         pinned: node.kind !== "trigger" && Object.hasOwn(pinned, node.title),
       },
       selected: node.id === selected,

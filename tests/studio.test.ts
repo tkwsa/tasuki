@@ -6,7 +6,7 @@ import { buildGraph } from "../apps/studio/src/web/graph-model.ts";
 import { initialViewport } from "../apps/studio/src/web/initial-viewport.ts";
 import { MESSAGES } from "../apps/studio/src/web/messages.ts";
 import { parseRoute, routeHref } from "../apps/studio/src/web/route.ts";
-import { runStatuses } from "../apps/studio/src/web/run-status.ts";
+import { outcomeAt, runStatuses } from "../apps/studio/src/web/run-status.ts";
 import { yamlLines } from "../apps/studio/src/web/yaml-lines.ts";
 import type { RunResult, StepResult } from "../packages/core/src/workflow/engine.ts";
 import { parseWorkflow, type Workflow } from "../packages/core/src/workflow/schema.ts";
@@ -171,6 +171,51 @@ describe("runStatuses", () => {
     assert.equal(statuses.get("steps.1"), "failed");
     assert.equal(statuses.get("steps.1.steps.0"), "failed");
     assert.equal(statuses.get("onError.0"), "succeeded");
+  });
+});
+
+describe("outcomeAt", () => {
+  it("選んだステップの結果を返し、loop の中は失敗した回を優先する", () => {
+    const parsed = parseWorkflow(`id: a
+name: A
+trigger: { type: command, command: /a }
+steps:
+  - { id: first, type: template, text: x }
+  - id: each
+    type: loop
+    items: "{{ trigger.items }}"
+    steps:
+      - { id: inner, type: template, text: x }
+onError:
+  - { id: tell, type: fail, message: x }
+`);
+    assert.ok(parsed.ok);
+    const step = (id: string, status: "succeeded" | "failed") => ({
+      id,
+      type: "template" as const,
+      status,
+      durationMs: 1,
+    });
+    const run = {
+      steps: [
+        step("first", "succeeded"),
+        {
+          ...step("each", "failed"),
+          iterations: [
+            { index: 0, item: 1, steps: [step("inner", "succeeded")] },
+            { index: 1, item: 2, steps: [step("inner", "failed")] },
+          ],
+        },
+      ],
+    } as unknown as RunResult;
+    const at = (path: string) => outcomeAt(parsed.workflow, run, path);
+    assert.equal(at("steps.0")?.step.id, "first");
+    assert.deepEqual(
+      [at("steps.1.steps.0")?.step.status, at("steps.1.steps.0")?.index],
+      ["failed", 1],
+    );
+    assert.equal(at("onError.0"), null);
+    assert.equal(at("trigger"), null);
   });
 });
 

@@ -1,5 +1,5 @@
-/** エディタに出す 1 件。line は 1 始まり */
-export type Diagnostic = { line: number; message: string };
+/** エディタに出す 1 件。line は 1 始まり。warning は、定義は正しいが知らせたいこと */
+export type Diagnostic = { line: number; message: string; warning?: true };
 
 const YAML_POSITION = /at line (\d+), column \d+/;
 

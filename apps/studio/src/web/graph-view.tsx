@@ -12,6 +12,7 @@ import type { NodeStatus } from "./run-status.ts";
 import { useFlowNodes } from "./use-flow-nodes.ts";
 import { useMoved } from "./use-moved.ts";
 import { useNarrow } from "./use-narrow.ts";
+import type { Warnings } from "./use-warnings.ts";
 
 type Props = {
   t: Messages;
@@ -22,6 +23,8 @@ type Props = {
   onSelect: (path: string) => void;
   /** 出力を固定したステップ（id ごと）。ノードに印を付ける */
   pinned: Pins;
+  /** 引けない値のあるステップ。ノードに印を付ける */
+  warnings: Warnings;
   /** 編集できるときだけ ＋ とドラッグを出す */
   editable: boolean;
   onInsert: (at: InsertAt) => void;
@@ -35,7 +38,7 @@ type Props = {
 export function GraphView(props: Props) {
   const narrow = useNarrow();
   const container = useRef<HTMLDivElement>(null);
-  const { t, graph, statuses, selected, onSelect, editable, pinned, fitKey } = props;
+  const { t, graph, statuses, selected, editable, pinned, warnings, fitKey } = props;
   // ＋ の押し先は描くたびに変わるので、ノードを作り直さないよう最新のものを参照で引く
   const latest = useRef(props);
   latest.current = props;
@@ -48,9 +51,9 @@ export function GraphView(props: Props) {
   const { moved, markMoved } = useMoved(viewKey);
   const model = useMemo(
     function buildNodes() {
-      return toFlowNodes(graph, { t, statuses, selected, onInsert, pinned });
+      return toFlowNodes(graph, { t, statuses, selected, onInsert, pinned, warnings });
     },
-    [t, graph, statuses, selected, onInsert, pinned],
+    [t, graph, statuses, selected, onInsert, pinned, warnings],
   );
   const { nodes, onNodesChange, resetNodes } = useFlowNodes(model);
   const edges = useMemo(
@@ -77,16 +80,12 @@ export function GraphView(props: Props) {
         elevateNodesOnSelect={false}
         onNodeClick={function selectNode(_event, node) {
           if (node.type !== "add") {
-            onSelect(node.id);
+            props.onSelect(node.id);
           }
         }}
         onNodeDragStop={function reorder(_event, node) {
           const toIndex = dropIndex(graph.nodes, node.id, node.position.y + (node.height ?? 0) / 2);
-          if (toIndex === null) {
-            resetNodes();
-          } else {
-            latest.current.onMove(node.id, toIndex);
-          }
+          toIndex === null ? resetNodes() : latest.current.onMove(node.id, toIndex);
         }}
       >
         <Background gap={20} size={1} />

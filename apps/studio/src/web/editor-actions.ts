@@ -51,9 +51,10 @@ export function replaceDoc(view: EditorView, value: string): void {
 }
 
 export function showDiagnostics(view: EditorView, diagnostics: Diagnostic[]): void {
-  const marks = diagnostics.map(function ({ line, message }) {
+  const marks = diagnostics.map(function ({ line, message, warning }) {
     const { from, to } = lineAt(view.state.doc, line);
-    return { from, to, severity: "error" as const, message };
+    const severity = warning === true ? ("warning" as const) : ("error" as const);
+    return { from, to, severity, message };
   });
   view.dispatch(setDiagnostics(view.state, marks));
 }

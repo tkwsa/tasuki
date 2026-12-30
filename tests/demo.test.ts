@@ -93,13 +93,18 @@ describe("デモ", () => {
   it("日本語のサンプルと同じものがデモにもあり、アラートの見本は LLM の返答をスレッドに返す", async () => {
     const samples = await readAllFiles(directoryFiles("workflows"));
     assert.deepEqual(Object.keys(sources).sort(), Object.keys(samples).sort());
+    for (const entry of await new WorkflowStore(memoryFiles(samples)).list()) {
+      assert.equal(entry.ok, true, `${entry.id} が読めない`);
+    }
     const body = { id: "alert-triage", source: sources["alert-triage"], payload: null };
     const response = await app.request("/api/test", json("POST", body));
     const run = (await response.json()) as RunResult;
     assert.equal(run.status, "succeeded");
     // 見本の入力は、定義の pattern に合うアラートの形
     assert.match(String(run.trigger.text), /^\[(ALERT|FIRING)/);
-    assert.match(JSON.stringify(run.steps.at(-1)?.input), /Simulated reply/);
+    const input = run.steps.at(-1)?.input as { text: string; threadTs?: string };
+    assert.match(input.text, /Simulated reply/);
+    assert.equal(input.threadTs, run.trigger.ts);
   });
 
   it("LLM の出力を固定すると、模擬の返答の代わりに Slack の投稿に使う", async () => {

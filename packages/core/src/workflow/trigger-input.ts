@@ -41,7 +41,7 @@ export function sampleInput(trigger: Trigger, now: Date = new Date()): JsonObjec
         channel: SAMPLE_CHANNEL,
         text: trigger.bots ? SAMPLE_ALERT : "hello",
         ts: (now.getTime() / 1000).toFixed(6),
-        // bot の投稿でも起動するトリガーなら、監視ツールのアラートとして試せる形にする
+        // bot の投稿でも起動するトリガーなら、アラートなど、bot の投稿として試せる形にする
         ...(trigger.bots ? { bot: SAMPLE_BOT } : {}),
       };
     case "schedule":

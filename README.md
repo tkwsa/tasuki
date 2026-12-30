@@ -71,9 +71,10 @@ To set environment variables, copy `.env.example` to `.env`.
 
 To go back, `git revert` that commit, run `pnpm install` and restart (on Cloudflare, push). Definitions live in `workflows/`, so replacing tasuki never rewrites them.
 
-- tasuki is still 0.x, so the definition format isn't guaranteed to stay compatible. A definition the installed version can't read shows an error in the UI, and on Cloudflare it stops the deploy
+- tasuki is still 0.x, so the definition format isn't guaranteed to stay compatible. A definition the installed version can't read shows an error in the UI, and on Cloudflare it stops the deploy. Locally or on your own server, only that definition stops running while the others keep going, so check the UI
 - A definition that uses something added in a newer version (a step type or a field) can't be read by the older version, or the field is ignored. Go back with the definitions too
-- Run history is kept
+- Files created by `tasuki init` (such as `wrangler.jsonc` and the Slack app manifest) don't change when you update. If a newer version needs more settings, add them yourself
+- Replacing tasuki keeps the run history (except with `RUNS_DB=memory`)
 
 ## Connecting to Slack
 
@@ -97,19 +98,23 @@ tasuki answers Slack only while `pnpm dev` is running. To keep it running, pick 
 
 ## Samples
 
-These are in `workflows/`, in Japanese. The [demo](https://tasuki.tkwsa.dev/demo/) runs the same ones in English.
+These are in `workflows/`, in Japanese. The [demo](https://tasuki.tkwsa.dev/demo/) runs nearly the same ones in English.
 
-| Definition         | Started by                             | Shows                                                                                                             |
-| ------------------ | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `hello`            | A message                              | The smallest workflow: a reply in the thread                                                                      |
-| `ask`              | A mention                              | Sending back the text it received                                                                                 |
-| `github-status`    | `/gh-status`                           | Fetching over HTTP and posting, with `onError` to report a failure                                                |
-| `daily-report`     | 9:00 on weekdays                       | A scheduled run. Change `channel` to your own                                                                     |
-| `github-incidents` | `/gh-incidents`                        | Shaping data with `filter` and `loop`, then summarizing it with `llm`                                             |
-| `recent-incidents` | `/gh-recent`                           | Calling `latest-incidents` with `workflow`, which sorts and limits with `list`                                    |
-| `alert-triage`     | A monitoring tool's Slack notification | Having `llm` read bot posts that start with `[ALERT]` or `[FIRING]`. Change `pattern` to match your notifications |
+| Definition         | Started by                             | Shows                                                                                                           |
+| ------------------ | -------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `hello`            | A message                              | The smallest workflow: a reply in the thread                                                                    |
+| `ask`              | A mention                              | Sending back the text it received                                                                               |
+| `github-status`    | `/gh-status`                           | Fetching over HTTP and posting, with `onError` to report a failure                                              |
+| `daily-report`     | 9:00 on weekdays                       | A scheduled run. Change `channel` to your own                                                                   |
+| `github-incidents` | `/gh-incidents`                        | Shaping data with `filter` and `loop`, then summarizing it with `llm`                                           |
+| `recent-incidents` | `/gh-recent`                           | Calling `latest-incidents` with `workflow`, which sorts and limits with `list`                                  |
+| `alert-triage`     | A monitoring tool's Slack notification | Having `llm` read bot posts that start with `[ALERT` or `[FIRING`. Change `pattern` to match your notifications |
 
-Samples with `llm` can also be tried to the end without an API key or any cost: leave test runs on simulated calls, or pin the output of the `llm` step.
+By default, test runs call nothing external.
+
+- `alert-triage` runs to the end without an API key or any cost
+- Those starting with `github-`, and `recent-incidents`, get an empty `http` response, so they end early or fail. Pin the output of the step whose response is needed, or switch to real calls (for `github-incidents`, that also costs Claude API usage)
+- In the demo, simulated responses are returned, so all of them run to the end
 
 ## Writing workflows
 

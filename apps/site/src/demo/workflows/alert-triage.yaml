@@ -1,7 +1,8 @@
 id: alert-triage
 name: Alert triage
 description: Has Claude read an alert that a monitoring tool posted to Slack and reply in its thread
-# Works with the Slack notifications of Sentry, Cloud Monitoring and so on. Direct webhooks are GitHub only for now
+# Change the pattern to match how your monitoring tool (Sentry, Cloud Monitoring and so on) starts its messages.
+# This reads its Slack notifications, because direct webhooks are GitHub only for now
 trigger:
   type: message
   pattern: "^\\[(ALERT|FIRING)"

@@ -1,7 +1,8 @@
 id: alert-triage
 name: アラートの一次調査
 description: 監視ツールが Slack に投稿したアラートを、Claude に読ませてスレッドで返す
-# Sentry や Cloud Monitoring などの Slack 通知を受ける形。webhook で直接受けられるのは今は GitHub だけ
+# pattern は、使っている監視ツール（Sentry や Cloud Monitoring など）の通知の書き出しに合わせて変える。
+# Slack への通知を読む形にしている（webhook で直接受けられるのは今は GitHub だけ）
 trigger:
   type: message
   pattern: "^\\[(ALERT|FIRING)"

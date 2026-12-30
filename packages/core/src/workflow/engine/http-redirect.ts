@@ -42,6 +42,7 @@ function resent(request: Request, status: number): Request {
 
 /** 別のオリジンへ移るリクエスト。秘密が入りうるヘッダーとボディは渡さず、書き込みは送り直さない */
 function crossing(request: Request, from: URL, to: URL, crossOrigin: boolean): Request {
+  // 署名付きの URL などもあるので、パスとクエリはエラーに出さない
   const move = `${from.origin} → ${to.origin}`;
   if (to.protocol !== "https:" && to.protocol !== from.protocol) {
     throw new Error(`https でない宛先へのリダイレクトは追わない（${move}）`);
@@ -70,6 +71,9 @@ export async function sendChecked(
   signal: AbortSignal,
   { allowed, crossOrigin }: SendRules,
 ): Promise<Response> {
+  if (!URL.canParse(target)) {
+    throw new Error("url を URL として読めない");
+  }
   let url = new URL(target);
   let request = first;
   for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {

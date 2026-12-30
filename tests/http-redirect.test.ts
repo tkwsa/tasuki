@@ -146,5 +146,10 @@ describe("http ステップのリダイレクト", () => {
     assert.equal(looped.sent.length, 6);
     assert.match(looped.error, /5 回を超えた/);
     assert.match((await run({}, [302, "https://"])).error, /リダイレクト先の URL を読めない/);
+    const login = await run({}, [302, "https://user:k4-secret@api.example.com/"]);
+    assert.equal(login.sent.length, 1);
+    assert.match(login.error, /認証情報の入った URL へのリダイレクトは追わない/);
+    assert.doesNotMatch(login.error, /secret/);
+    assert.match((await run({ url: "nowhere" })).error, /url を URL として読めない/);
   });
 });

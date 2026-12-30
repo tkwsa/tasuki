@@ -15,5 +15,10 @@ export function nextUrl(location: string, from: URL): URL {
   if (!URL.canParse(decoded, from.href)) {
     throw new Error("リダイレクト先の URL を読めない");
   }
-  return new URL(decoded, from);
+  const next = new URL(decoded, from);
+  if (next.username !== "" || next.password !== "") {
+    // fetch に渡しても断られ、そのエラーには認証情報の入った URL が載る
+    throw new Error(`認証情報の入った URL へのリダイレクトは追わない（${next.origin}）`);
+  }
+  return next;
 }

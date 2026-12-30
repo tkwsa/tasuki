@@ -228,12 +228,12 @@ To combine conditions, list them under `all:` (every one) or `any:` (at least on
 
 ### HTTP redirects
 
-`http` steps follow redirects only within the same origin (same protocol, host and port), up to 5 times. A response that leads to another origin fails the step, and the error shows where it leads. Change the URL to that destination, or, if the destination changes every time as with file downloads, add `crossOriginRedirects: true` to the step.
+`http` steps follow redirects only within the same origin (same protocol, host and port), up to 5 times. A response that leads to another origin fails the step, and the error shows the origin it leads to (not the path or query, which can contain secrets). Look up the destination, for example in a browser, and change the URL to it, or, if the destination changes every time as with file downloads, add `crossOriginRedirects: true` to the step.
 
 - Even with `true`, only the `Accept`, `Accept-Language` and `User-Agent` headers go to another origin. Neither `Authorization` nor custom headers such as `X-API-Key` are passed on
 - Only GET is sent to another origin. POST and the like are followed only when a 303 (or, for POST, a 301 / 302) turns them into GET, and the body isn't passed on. To write to the destination too, use a separate step
 - A redirect from https to http is never followed, even with `true`
-- Earlier versions followed redirects to other origins. URLs that redirect elsewhere, such as `http://` ones or ones missing `www`, now fail, so change them to the final URL when you update
+- Earlier versions followed redirects to other origins. URLs that redirect elsewhere, such as `http://` ones or ones missing `www`, now fail, so change them to the final URL when you update. Without `HTTP_ALLOWED_HOSTS`, the number of redirects followed also went down from 20 to 5
 
 ### Limiting where HTTP steps can connect
 

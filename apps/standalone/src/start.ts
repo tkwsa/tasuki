@@ -1,15 +1,16 @@
 import { serve } from "@hono/node-server";
 import { booleanEnv, onShutdown, SHUTDOWN_GRACE_MS, WORKFLOWS_DIR } from "@tasuki/core/env.ts";
-import { claimOrRun, jobClaimsFromEnv } from "@tasuki/core/jobs/claims-sqlite.ts";
+import { claimOrRun } from "@tasuki/core/jobs/claim-or-run.ts";
 import { createJobHandler } from "@tasuki/core/jobs/handle-job.ts";
+import { watchInterrupted } from "@tasuki/core/jobs/run-claimed.ts";
 import { configureLogsFromEnv } from "@tasuki/core/log-env.ts";
-import { runHistoryFromEnv } from "@tasuki/core/workflow/history-sqlite.ts";
 import { openWorkflowStore } from "@tasuki/core/workflow/store-fs.ts";
 import { watchDirectory } from "@tasuki/core/workflow/watch-directory.ts";
 import { createGateway, type Gateway } from "@tasuki/gateway/gateway.ts";
 import { queueFromEnv } from "@tasuki/gateway/queue/queue.ts";
 import { createUiApp } from "@tasuki/studio/server/app.ts";
 import { allowedHosts, HOST, PORT } from "@tasuki/studio/server/env.ts";
+import { openRunState } from "@tasuki/worker/run-state.ts";
 import { createWorkerRuntime } from "@tasuki/worker/runtime.ts";
 
 export type StandaloneOptions = {
@@ -23,7 +24,7 @@ export type StandaloneOptions = {
 export async function startStandalone(options: StandaloneOptions = {}): Promise<void> {
   configureLogsFromEnv(process.env, "text");
   const store = await openWorkflowStore();
-  const history = runHistoryFromEnv(process.env);
+  const { history, jobs: records, shared } = openRunState(process.env);
 
   // 受け口が積んだ Job も、画面のテスト実行も、同じ runtime で動かす（停止のときにまとめて待てる）。
   // Slack に投稿する口は gateway が持ち、つながったかどうかは後で決まるので、投稿のたびに引く
@@ -31,9 +32,10 @@ export async function startStandalone(options: StandaloneOptions = {}): Promise<
   const { run, drain } = createWorkerRuntime(store, history, function slack() {
     return gateway?.poster() ?? null;
   });
-  const claim = claimOrRun(jobClaimsFromEnv(process.env));
+  // 共有の置き場所に届かないときは、ほかの台が動かしているか分からないので動かさない
+  const jobs = shared ? records : claimOrRun(records);
   const runOtherVersion = booleanEnv("RUN_OTHER_VERSION");
-  const handle = createJobHandler({ store, run, history, fetch, claim, runOtherVersion });
+  const handle = createJobHandler({ store, run, history, fetch, jobs, runOtherVersion });
   const queue = queueFromEnv(process.env, handle);
   gateway = createGateway(store, queue, { PORT });
 
@@ -57,6 +59,7 @@ export async function startStandalone(options: StandaloneOptions = {}): Promise<
         return store.notify();
       })
     : null;
+  watchInterrupted(jobs);
   await gateway.start();
 
   onShutdown(async function stop() {

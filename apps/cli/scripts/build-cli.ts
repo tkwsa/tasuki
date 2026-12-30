@@ -40,6 +40,15 @@ const bundled = Object.keys(server.metafile.inputs).filter(function (path) {
 if (bundled.length > 0) {
   throw new Error(`apps/cli/package.json の dependencies に無い:\n${bundled.join("\n")}`);
 }
+// Cloudflare と画面には、GCP の置き場所を持ち込まない
+for (const [output, { inputs }] of Object.entries(server.metafile.outputs)) {
+  const gcp = Object.keys(inputs).filter(function (path) {
+    return path.includes("packages/gcp/");
+  });
+  if (output.includes("cloudflare") && gcp.length > 0) {
+    throw new Error(`${output} に GCP 用のコードが入った:\n${gcp.join("\n")}`);
+  }
+}
 await chmod(join(OUT, "cli.js"), 0o755);
 await copyFile(join(CLI, "..", "..", "LICENSE"), join(OUT, "LICENSE"));
 console.info("[cli] apps/cli/dist/ に書き出した");

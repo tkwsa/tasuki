@@ -4,6 +4,8 @@ import type { RunResult } from "./engine.ts";
 export type RunHistory = {
   /** 同じ id があれば書き換える */
   add: (run: RunResult) => Promise<void>;
+  /** 同じ id がもうあれば何もしない */
+  addIfMissing: (run: RunResult) => Promise<void>;
   /** 新しい順 */
   list: (workflowId?: string) => Promise<RunResult[]>;
   get: (runId: string) => Promise<RunResult | undefined>;
@@ -35,6 +37,12 @@ export class MemoryRunHistory implements RunHistory {
       return other.id !== run.id;
     });
     this.#runs = [run, ...others].slice(0, this.#limit);
+  }
+
+  async addIfMissing(run: RunResult): Promise<void> {
+    if ((await this.get(run.id)) === undefined) {
+      await this.add(run);
+    }
   }
 
   async list(workflowId?: string): Promise<RunResult[]> {

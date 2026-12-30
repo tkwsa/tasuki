@@ -265,18 +265,21 @@ trigger:
 
 Each event is one line. `jobId` (receiving and queueing) and `runId` (the run and its history) hold the same value, so one ID follows an event from arrival to the end of the run.
 
-| `event`                             | Meaning                                                                                                                                                              |
-| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `job.queued`                        | A received event was queued                                                                                                                                          |
-| `job.duplicate` / `job.already_ran` | The same event arrived again, so it didn't run                                                                                                                       |
-| `job.enqueue_failed`                | It couldn't be queued. Slack resends it over HTTP, and scheduled runs are tried once more (a later `job.queued` with the same ID means it was queued)                |
-| `job.throttled`                     | Too many runs triggered by a bot's posts, so it didn't run                                                                                                           |
-| `job.version_changed`               | The definition changed after the job was queued (warn). `queuedVersion` is the version when it was queued, `version` the current one                                 |
-| `run.started` / `run.finished`      | The start and end of a run. When `status` is `failed`, `stepId` and `error` say why                                                                                  |
-| `run.history_failed`                | The run finished but couldn't be saved to the history. `status` is the run's result                                                                                  |
-| `run.interrupted`                   | The run was cut off partway (Cloudflare only)                                                                                                                        |
-| `job.reply_failed`                  | The failure couldn't be sent back to the person who typed the command                                                                                                |
-| `request.rejected`                  | Refused because the signature or token didn't match, or the secret is missing (with `SLACK_MODE=http` on your own server, signature mismatches appear in Bolt's log) |
+| `event`                                 | Meaning                                                                                                                                                              |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `job.queued`                            | A received event was queued                                                                                                                                          |
+| `job.duplicate` / `job.already_ran`     | The same event arrived again, so it didn't run                                                                                                                       |
+| `job.enqueue_failed`                    | It couldn't be queued. Slack resends it over HTTP, and scheduled runs are tried once more (a later `job.queued` with the same ID means it was queued)                |
+| `job.throttled`                         | Too many runs triggered by a bot's posts, so it didn't run                                                                                                           |
+| `job.version_changed`                   | The definition changed after the job was queued (warn). `queuedVersion` is the version when it was queued, `version` the current one                                 |
+| `run.started` / `run.finished`          | The start and end of a run. When `status` is `failed`, `stepId` and `error` say why                                                                                  |
+| `run.history_failed`                    | The run finished but couldn't be saved to the history. `status` is the run's result                                                                                  |
+| `run.interrupted`                       | The run was cut off partway. Whether its posts and other side effects went out is unknown, so it isn't run again automatically                                       |
+| `job.claim_failed`                      | tasuki couldn't check whether this job had already run. With `RUNS_DB` on Firestore or a separate Worker, it doesn't run and waits for the queue to resend it        |
+| `job.state_failed` / `job.sweep_failed` | The job's state couldn't be written / interrupted jobs couldn't be looked up. The run's result isn't affected                                                        |
+| `state.not_shared`                      | On Cloud Run, `RUNS_DB` is still a file or memory (warn), so every instance keeps its own records                                                                    |
+| `job.reply_failed`                      | The failure couldn't be sent back to the person who typed the command                                                                                                |
+| `request.rejected`                      | Refused because the signature or token didn't match, or the secret is missing (with `SLACK_MODE=http` on your own server, signature mismatches appear in Bolt's log) |
 
 - A failed live run is logged as an error (a failed test run as info). A `runId` with a start but no end was cut off partway
 - The default is readable text. `LOG_FORMAT=json` writes one-line JSON, which services such as Cloud Logging can filter by field. On Cloudflare the default is JSON
@@ -311,7 +314,7 @@ The UI (Studio) is split into panes that can be resized and collapsed.
 - Testing and debugging: select a step in the graph to get "Test this step" (runs up to that step, using the last run's outputs for the steps before it; with real calls and no usable last run, the steps before it run too) and "Run until here" in the form on the far right. Write JSON under "Pinned output", or press "Pin the last run's output", and test runs use that value as the step's output instead of running it (write an external API's result by hand to mock it, or pin an LLM's reply and fix only the later steps). Pinned outputs are saved only in the browser and are never used in live runs
 - Run progress: during a test run, each step's state (pending, running, waiting, succeeded, failed, skipped) streams into the graph, and the running step glows. `llm` replies appear as they are generated, with the elapsed time and (once done) the token counts. Pressing Stop, closing the page or moving to another one stops the test run there (the history records it as failed, and `onError` does not run)
 
-Run history is saved to SQLite (`.tasuki/runs.sqlite`, change it with `RUNS_DB`), so it survives restarts. The UI lists the last 50 runs, and only the last 1,000 are kept. `RUNS_DB=memory` keeps it in memory only. On Cloud Run the file system lives in memory, so `RUNS_DB=memory` is usually the better choice for a separately deployed Worker
+Run history is saved to SQLite (`.tasuki/runs.sqlite`, change it with `RUNS_DB`), so it survives restarts. The UI lists the last 50 runs, and only the last 1,000 are kept. `RUNS_DB=memory` keeps it in memory only. With several Workers or on Cloud Run, [share it through Firestore](docs/self-hosting.md#sharing-state-through-firestore)
 
 Edits made to the YAML directly in an editor take effect immediately for Slack and the UI. Only the scheduled run registrations are updated when saving from the UI, so restart after editing files directly (`tasuki dev` watches the folder and does this for you).
 

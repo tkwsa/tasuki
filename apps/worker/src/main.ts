@@ -7,13 +7,13 @@ import {
   SHUTDOWN_GRACE_MS,
   WORKFLOWS_DIR,
 } from "@tasuki/core/env.ts";
-import { jobClaimsFromEnv } from "@tasuki/core/jobs/claims-sqlite.ts";
 import { createJobHandler } from "@tasuki/core/jobs/handle-job.ts";
 import { workerTokenFromEnv } from "@tasuki/core/jobs/job.ts";
+import { watchInterrupted } from "@tasuki/core/jobs/run-claimed.ts";
 import { configureLogsFromEnv } from "@tasuki/core/log-env.ts";
-import { runHistoryFromEnv } from "@tasuki/core/workflow/history-sqlite.ts";
 import { openWorkflowStore } from "@tasuki/core/workflow/store-fs.ts";
 import { createWorkerApp } from "./app.ts";
+import { openRunState } from "./run-state.ts";
 import { createWorkerRuntime } from "./runtime.ts";
 import { slackPoster } from "./slack-poster.ts";
 
@@ -25,18 +25,19 @@ configureLogsFromEnv(process.env, "text");
 const store = await openWorkflowStore();
 const botToken = process.env.SLACK_BOT_TOKEN ?? "";
 const poster = botToken === "" ? null : slackPoster(botToken, fetch);
-const history = runHistoryFromEnv(process.env);
+const { history, jobs } = openRunState(process.env);
 const runtime = createWorkerRuntime(store, history, function slack() {
   return poster;
 });
-const claim = jobClaimsFromEnv(process.env);
 const runOtherVersion = booleanEnv("RUN_OTHER_VERSION");
-const deps = { store, run: runtime.run, history, fetch, claim, runOtherVersion };
+const deps = { store, run: runtime.run, history, fetch, jobs, runOtherVersion };
 const handle = createJobHandler(deps);
 const app = createWorkerApp(handle, token);
 const server = serve({ fetch: app.fetch, port: PORT, hostname: HOST }, function (info) {
   console.info(`[worker] http://${HOST}:${info.port}/jobs で受ける（定義: ${WORKFLOWS_DIR}）`);
 });
+
+watchInterrupted(jobs);
 
 onShutdown(async function stop() {
   server.close();

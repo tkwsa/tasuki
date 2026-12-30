@@ -4,9 +4,9 @@ English | [日本語](self-hosting.ja.md)
 
 Once you have finished "[Using it in your own repository](../README.md#using-it-in-your-own-repository)" and "[Connecting to Slack](../README.md#connecting-to-slack)", a server that stays up only needs to keep `tasuki start` running.
 
-- Run a single instance. With two, each one only checks its own records, so scheduled workflows run twice
+- Run a single instance. With two, each one only checks its own records, so scheduled workflows run twice (they run once if the instances [share state through Firestore](#sharing-state-through-firestore))
 - Events that started running are remembered for 7 days in the same file as the run history (`RUNS_DB`), and don't run again if they arrive twice. With `RUNS_DB=memory` they are forgotten on restart
-- If the process stops partway through a run, the run is neither resumed nor restarted as long as `RUNS_DB` is kept, because its side effects would repeat
+- If the process stops partway through a run, the run is neither resumed nor restarted as long as `RUNS_DB` is kept, because its side effects would repeat. About 3 minutes after you start it again, the history shows the run as "Interrupted". Check how far it got, and trigger it again if needed
 - The UI has no authentication, so don't expose it
 
 Where a process can't stay up, receive over HTTP, and split the parts if you need to.
@@ -52,8 +52,8 @@ Every receiver acknowledges only after the job is queued. Set `QUEUE=cloud-tasks
 
 - The Gateway gets the Cloud Tasks access token from the metadata server, so it runs on GCP (Cloud Run and so on)
 - The Worker answers 200 even when the workflow fails, because a failure is a result, and resending would repeat its side effects. Set the queue's max attempts with that in mind. Cloud Tasks waits up to its dispatch deadline (10 minutes by default) for the Worker to answer, so a long `wait` needs a longer deadline
-- Duplicates are stopped in two places. The Gateway names each task after its event, so Cloud Tasks rejects a second one. Cloud Tasks can also deliver the same task twice, so the Worker checks `RUNS_DB` before running. These cases aren't caught, and the run happens again:
-  - There are two or more Worker instances and the copy reaches another one (each has its own `RUNS_DB`)
+- Duplicates are stopped in two places. The Gateway names each task after its event, so Cloud Tasks rejects a second one. Cloud Tasks can also deliver the same task twice, so the Worker checks `RUNS_DB` before running. For the Worker's check to hold across instances and restarts, [share state through Firestore](#sharing-state-through-firestore). Without that, these cases aren't caught, and the run happens again:
+  - There are two or more Worker instances and the copy reaches another one (when each has its own `RUNS_DB`)
   - The Worker restarted and lost its records (`RUNS_DB=memory`, or files on Cloud Run). This includes a Worker that crashes mid-run and gets the task again from Cloud Tasks
   - The same event arrives after Cloud Tasks has released the task name (up to 24 hours after the task is gone, or 9 days for queues created with `queue.yaml`)
 - Failures of slash commands are sent back by the Worker through the command's `response_url`
@@ -63,11 +63,55 @@ Every receiver acknowledges only after the job is queued. Set `QUEUE=cloud-tasks
 - To run schedules with Cloud Scheduler, set `EXTERNAL_SCHEDULER=true` on the Gateway and have Cloud Scheduler send `POST /jobs` to the Worker with the `x-tasuki-token` header and a body such as `{"workflowId":"daily-report","source":"schedule","trigger":{"channel":"C0123456789"}}`
 - If Cloud Scheduler sends the same scheduled run twice, it runs once: tasuki compares the headers it adds (`X-CloudScheduler-JobName` and `X-CloudScheduler-ScheduleTime`). When something else calls `POST /jobs`, put an `id` (letters, digits, `-` and `_`, up to 100 characters) in the body to get the same check. Without an `id`, every request runs
 
-|             | Local                                | Production (example)                                                                                                                                          |
-| ----------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Slack       | Socket Mode                          | HTTP (`SLACK_MODE=http`)                                                                                                                                      |
-| Queue       | In the same process (`QUEUE=memory`) | Cloud Tasks                                                                                                                                                   |
-| Schedules   | croner inside the process            | Cloud Scheduler → Worker (`EXTERNAL_SCHEDULER=true`)                                                                                                          |
-| Secrets     | `.env`                               | Secret Manager, passed as environment variables                                                                                                               |
-| Definitions | `workflows/`                         | `workflows/` baked into the image (every service reads the same definitions)                                                                                  |
-| Run history | SQLite file (`RUNS_DB`)              | Each Worker writes to its own SQLite file, so the UI doesn't show runs from a separately deployed Worker. A shared store (Cloud SQL and so on) is future work |
+|                           | Local                                | Production (example)                                                                                                 |
+| ------------------------- | ------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| Slack                     | Socket Mode                          | HTTP (`SLACK_MODE=http`)                                                                                             |
+| Queue                     | In the same process (`QUEUE=memory`) | Cloud Tasks                                                                                                          |
+| Schedules                 | croner inside the process            | Cloud Scheduler → Worker (`EXTERNAL_SCHEDULER=true`)                                                                 |
+| Secrets                   | `.env`                               | Secret Manager, passed as environment variables                                                                      |
+| Definitions               | `workflows/`                         | `workflows/` baked into the image (every service reads the same definitions)                                         |
+| Run history and job state | SQLite file (`RUNS_DB`)              | [Firestore](#sharing-state-through-firestore) (`RUNS_DB=firestore://...`). Runs from every Worker appear in one list |
+
+## Sharing state through Firestore
+
+With several Workers, or on Cloud Run, point `RUNS_DB` at Firestore. Every Worker then sees the same job state and the same run history.
+
+```bash
+RUNS_DB="firestore://projects/<project>/databases/(default)"
+```
+
+1. Create a Firestore database in Native mode
+
+   ```bash
+   gcloud firestore databases create --location=<location>
+   ```
+2. Give the service account of the Worker (and of the UI) `roles/datastore.user`. Tokens come from the metadata server, so run it on GCP
+3. Create the index the UI needs to list runs per workflow. Without it, only that list fails to load
+
+   ```bash
+   gcloud firestore indexes composite create --collection-group=tasuki_runs \
+     --field-config=field-path=workflowId,order=ascending \
+     --field-config=field-path=savedAt,order=descending
+   ```
+4. Turn on deletion of old records. Without it, they pile up
+
+   ```bash
+   gcloud firestore fields ttls update expireAt --collection-group=tasuki_jobs --enable-ttl
+   gcloud firestore fields ttls update expireAt --collection-group=tasuki_runs --enable-ttl
+   ```
+
+Existing SQLite history isn't moved. Set `RUNS_DB` back to return to how it was.
+
+**Viewing runs**: run the one-process version with the same `RUNS_DB`, no Slack tokens, `EXTERNAL_SCHEDULER=true` and `UI_READ_ONLY=true`. It receives nothing and shows the history of every Worker. The UI has no authentication, so don't expose it.
+
+**What is and isn't guaranteed**
+
+- Only one Worker can take a job, and a finished job doesn't run again after a restart. Jobs are remembered for 40 days and history is kept for 90 (with step 4; the actual deletion usually follows within 24 hours). The same job arriving after 40 days runs again
+- While a job runs, the Worker extends its 3-minute lease every minute. A job whose lease runs out is recorded as interrupted in the history and the logs (`run.interrupted`). Any running Worker or UI process looks for these once a minute; with zero instances they show up the next time one starts
+- How far an interrupted job got (whether its Slack post went out, for example) is unknown, so it isn't run again automatically. Check, then trigger the event again
+- Side effects on other services can't be guaranteed to happen exactly once
+- When Firestore can't be reached, the job doesn't run and the Worker answers 500, leaving the retry to Cloud Tasks. Allow at least 2 attempts on the queue. With `QUEUE=memory` nothing resends it, so that event is lost (a `job.claim_failed` log remains)
+
+**Rough cost**: each run takes 3 writes (start, end, history) and 1 read. Runs longer than a minute add 1 read and 1 write per minute. On top of that come 1 read per minute for each running process, up to 50 reads each time a run list opens, and deletions of expired records. The free tier covers 50,000 reads and 20,000 writes a day (TTL deletions aren't included). See [Firestore pricing](https://firebase.google.com/docs/firestore/pricing) for current prices.
+
+This hasn't been tried against the real Firestore yet (it's tested with a server that imitates its REST API). Setting `FIRESTORE_EMULATOR_HOST` sends requests to the emulator instead.

@@ -39,11 +39,19 @@ export class SqliteRunHistory implements RunHistory {
   }
 
   async add(run: RunResult): Promise<void> {
+    this.#insert("REPLACE", run);
+  }
+
+  async addIfMissing(run: RunResult): Promise<void> {
+    this.#insert("IGNORE", run);
+  }
+
+  #insert(onConflict: "REPLACE" | "IGNORE", run: RunResult): void {
     // 足すのと古いものを消すのを 1 つにまとめる（ほかのプロセスの追加と混ざって件数がずれないように）
     this.#db.exec("BEGIN IMMEDIATE");
     try {
       this.#db
-        .prepare("INSERT OR REPLACE INTO runs (id, workflow_id, result) VALUES (?, ?, ?)")
+        .prepare(`INSERT OR ${onConflict} INTO runs (id, workflow_id, result) VALUES (?, ?, ?)`)
         .run(run.id, run.workflowId, JSON.stringify(run));
       this.#db
         .prepare("DELETE FROM runs WHERE seq <= (SELECT MAX(seq) FROM runs) - ?")

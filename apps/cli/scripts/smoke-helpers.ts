@@ -1,18 +1,17 @@
-// smoke-cli.ts と smoke-cloudflare.ts で使う共通の手順
 import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { freePort } from "./smoke-port.ts";
+import { freePort, isFree } from "./smoke-port.ts";
 
 const CLI = join(import.meta.dirname, "..");
 const START_TIMEOUT_MS = 20_000;
 const REQUEST_TIMEOUT_MS = 5_000;
 const MAX_STARTS = 3;
 
-/** 開く前に終わった。ポートを取られたときもこうなる */
+/** 開く前に終わった */
 class EndedEarly extends Error {}
 
 async function waitFor(url: string): Promise<Response> {
@@ -73,8 +72,7 @@ async function runServer(
   });
   const base = `http://127.0.0.1:${port}`;
   try {
-    const first = await Promise.race([waitFor(base), early]);
-    await use(base, first);
+    await use(base, await Promise.race([waitFor(base), early]));
   } finally {
     await stop(child, exited);
   }
@@ -95,7 +93,8 @@ export async function withServer(
       await runServer(server, port, use);
       return;
     } catch (error) {
-      if (!(error instanceof EndedEarly) || start === MAX_STARTS) {
+      // ポートが空いたままなら、ほかの理由で落ちている。やり直して隠さない
+      if (!(error instanceof EndedEarly) || start === MAX_STARTS || (await isFree(port))) {
         throw error;
       }
       console.warn(`[smoke] ${error.message}。別のポートでやり直す`);

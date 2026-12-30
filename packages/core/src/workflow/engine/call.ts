@@ -1,5 +1,6 @@
 import type { JsonObject, WorkflowStep } from "../schema.ts";
 import { isObject, resolve } from "../template.ts";
+import { needsDurable } from "./durable.ts";
 import type { LlmFailure } from "./llm-failure.ts";
 import type { Sequence, StepResult } from "./result.ts";
 import { type Runtime, rootContext, StepError } from "./runtime.ts";
@@ -49,6 +50,9 @@ export async function runCall(
   const target = await loading;
   if (target === null) {
     return fail(`ワークフロー「${step.workflow}」が無いか、定義が正しくない`);
+  }
+  if (needsDurable(target)) {
+    return fail(`approval のあるワークフロー「${step.workflow}」は、workflow ステップから呼べない`);
   }
 
   const callOutputs: JsonObject = {};

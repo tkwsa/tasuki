@@ -2,10 +2,12 @@ import type { JobQueue } from "@tasuki/core/jobs/job.ts";
 import { logEvent } from "@tasuki/core/log.ts";
 import type { WorkflowStore } from "@tasuki/core/workflow/store.ts";
 import { webhookEnv } from "@tasuki/core/workflow-env.ts";
+import { approvalClick } from "@tasuki/gateway/slack/approval-click.ts";
 import { createDispatch } from "@tasuki/gateway/slack/dispatch.ts";
 import { createSlackHttpApp } from "@tasuki/gateway/slack/http.ts";
 import { createWebhookApp } from "@tasuki/gateway/webhook/app.ts";
 import { Hono } from "hono";
+import { jobInbox } from "./approvals.ts";
 import { fetchBotId } from "./bot-id.ts";
 import type { TasukiEnv } from "./platform.ts";
 
@@ -32,6 +34,10 @@ export function createReceiver(
   const botId = function () {
     return fetchBotId(env.SLACK_BOT_TOKEN ?? "", fetch);
   };
-  app.route("/", createSlackHttpApp({ signingSecret, dispatch, botId }));
+  // fetch をそのまま渡すと、Workers では呼び方によって失敗する
+  const onClick = approvalClick(jobInbox(env.JOBS), function send(input, init) {
+    return fetch(input, init);
+  });
+  app.route("/", createSlackHttpApp({ signingSecret, dispatch, botId, onClick }));
   return app;
 }

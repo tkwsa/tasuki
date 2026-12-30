@@ -15,6 +15,8 @@ export type GraphMessages = {
   /** filter が偽のときに起きること */
   filterStops: string;
   filterStopsItem: string;
+  /** 承認されなかったときに起きること */
+  approvalStops: string;
   loopHint: string;
   onErrorHint: string;
 };
@@ -37,6 +39,7 @@ export const GRAPH_MESSAGES: Record<"ja" | "en", GraphMessages> = {
     filterPassed: "満たしたら",
     filterStops: "満たさなければ、ここで終わる",
     filterStopsItem: "満たさなければ、次の要素へ",
+    approvalStops: "却下か期限切れなら、ここで終わる",
     loopHint: "要素ごとに、上から順に動かす",
     onErrorHint: "左のどれかが失敗したときだけ動く",
   },
@@ -57,6 +60,7 @@ export const GRAPH_MESSAGES: Record<"ja" | "en", GraphMessages> = {
     filterPassed: "if true",
     filterStops: "When false, the run ends here",
     filterStopsItem: "When false, goes to the next item",
+    approvalStops: "If rejected or expired, the run ends here",
     loopHint: "Runs top to bottom for each item",
     onErrorHint: "Runs only when a step on the left fails",
   },

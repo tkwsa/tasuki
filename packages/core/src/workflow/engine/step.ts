@@ -1,6 +1,7 @@
 import { evaluate } from "../condition.ts";
 import { type JsonObject, type LeafStep, MAX_LIST_ITEMS } from "../schema.ts";
 import { render, resolve } from "../template.ts";
+import { runApproval } from "./approval.ts";
 import { runDatetime } from "./datetime.ts";
 import { realSleep } from "./deps.ts";
 import { runHttp } from "./http.ts";
@@ -53,6 +54,8 @@ export async function runStep(
         output: dryRun ? { waitedSeconds: 0, dryRun } : { waitedSeconds: step.seconds },
       };
     }
+    case "approval":
+      return runApproval(step, context, runtime);
     case "llm":
       return runLlm(step, context, runtime);
   }

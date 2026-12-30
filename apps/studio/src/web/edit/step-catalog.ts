@@ -63,7 +63,18 @@ export const STEP_FIELDS: Record<StepType, FieldSpec[]> = {
     { key: "timeoutSeconds", kind: "number" },
     { key: "maxRetries", kind: "number" },
   ],
+  approval: [
+    { key: "text", kind: "multiline", template: true, required: true },
+    { key: "channel", kind: "text", template: true },
+    { key: "thread", kind: "boolean" },
+    { key: "approvers", kind: "json" },
+    { key: "timeoutMinutes", kind: "number" },
+  ],
   loop: [{ key: "items", kind: "text", template: true, required: true }],
 };
 
 export const STEP_TYPES = Object.keys(STEP_FIELDS) as StepType[];
+/** loop の中に書けるもの */
+export const LOOP_STEP_TYPES: StepType[] = STEP_TYPES.filter(function fitsInLoop(type) {
+  return type !== "loop" && type !== "approval";
+});

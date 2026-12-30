@@ -11,6 +11,7 @@ import type { Workflow } from "@tasuki/core/workflow/schema.ts";
 import type { WorkflowStore } from "@tasuki/core/workflow/store.ts";
 import type { SqlBatch } from "@tasuki/llm/sql-batch.ts";
 import { liveDeps } from "@tasuki/worker/runtime.ts";
+import { instanceApprovals } from "./approvals.ts";
 import { durableSteps } from "./durable-steps.ts";
 import { RECORD, RUN_ONCE, STARTED_BEFORE } from "./step-config.ts";
 import { RUN, type StepStarts } from "./step-starts.ts";
@@ -67,7 +68,7 @@ export async function runSteps(
     workflow,
     job.trigger,
     { id: job.id, mode: "live", source: job.source, startedAt },
-    { ...deps, durable: durableSteps(step, starts) },
+    { ...deps, durable: durableSteps(step, starts), approvals: instanceApprovals(step) },
   );
   await step.do("record", RECORD, async function () {
     // 書けなければ投げて、この step だけをやり直す（recordRun の保存は、書けなくても投げないので使わない）

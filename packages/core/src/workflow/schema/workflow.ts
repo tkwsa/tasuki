@@ -1,4 +1,5 @@
 import * as z from "zod";
+import { approvalStepSchema } from "./approval-step.ts";
 import {
   httpStepSchema,
   llmStepSchema,
@@ -44,7 +45,11 @@ const loopStepSchema = z.object({
   steps: z.array(basicStepSchema).min(1),
 });
 
-const stepSchema = z.discriminatedUnion("type", [...basicStepSchemas, loopStepSchema]);
+const stepSchema = z.discriminatedUnion("type", [
+  ...basicStepSchemas,
+  loopStepSchema,
+  approvalStepSchema,
+]);
 
 export const workflowSchema = z
   .object({
@@ -57,6 +62,19 @@ export const workflowSchema = z
     onError: z.array(stepSchema).min(1).optional(),
   })
   .superRefine(function (workflow, ctx) {
+    // 待っているあいだに落ちても続きから待てるよう、途中から再開できる形だけにする
+    const approval = [...workflow.steps, ...(workflow.onError ?? [])].find(function (step) {
+      return step.type === "approval";
+    });
+    const mixed =
+      workflow.onError !== undefined ||
+      workflow.steps.some(function (step) {
+        return step.type === "loop" || step.type === "workflow";
+      });
+    if (approval !== undefined && mixed) {
+      const message = `approval（${approval.id}）のあるワークフローには、loop・workflow・onError を書けない`;
+      ctx.addIssue({ code: "custom", message, path: ["steps"] });
+    }
     // loop の中のステップも `steps.<id>` で引くので、全体で重複させない
     const seen = new Set<string>();
     function check(id: string, path: (string | number)[]): void {

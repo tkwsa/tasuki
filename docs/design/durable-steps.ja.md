@@ -22,8 +22,9 @@
 1. **plan**: 定義の中身・版・開始時刻を最初の step に残す。以後は必ずこの定義で動かす。続く **claim** で、この実行を動かし始めた印を付ける
 2. 外を呼ぶステップ（`http`・`llm`・`slack.post`）と `datetime` を、1 つずつ `step:<ステップ id>` に残す
 3. `wait` は `wait:<ステップ id>` の `step.sleep` にする
-4. `template`・`set`・`filter`・`list`・`fail` と `if` は残さない。残した結果から同じ値を計算し直せる
-5. **record**・**reply**: 履歴への記録と、本人への失敗の返信
+4. `approval` は、投稿（`step:<ステップ id>`）、返事を待つ `approval:<ステップ id>` の `step.waitForEvent`、ボタンを消す書き換え（`step:<ステップ id>/close`）に分ける。待つ前に届いた返事は Workflows が取っておく。返事の種類はステップごとに分け、同じ種類の 2 通目は使わない
+5. `template`・`set`・`filter`・`list`・`fail` と `if` は残さない。残した結果から同じ値を計算し直せる
+6. **record**・**reply**: 履歴への記録と、本人への失敗の返信
 
 コアは `Durable`（`once` と `sleep`）だけを知り、Cloudflare の API は `apps/cloudflare` に閉じる。別の置き場所に載せるときも、この 2 つを作ればよい。
 

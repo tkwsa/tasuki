@@ -3,7 +3,11 @@ import { describe, it } from "node:test";
 import { dropIndex } from "../apps/studio/src/web/drag-order.ts";
 import { fromText, toText } from "../apps/studio/src/web/edit/field-value.ts";
 import { newStep, uniqueId } from "../apps/studio/src/web/edit/new-step.ts";
-import { STEP_FIELDS, STEP_TYPES } from "../apps/studio/src/web/edit/step-catalog.ts";
+import {
+  STEP_FIELDS,
+  LOOP_STEP_TYPES,
+  STEP_TYPES,
+} from "../apps/studio/src/web/edit/step-catalog.ts";
 import { stepIds, variablesAt } from "../apps/studio/src/web/edit/variables.ts";
 import { rawStep, setStepField, setStepType } from "../apps/studio/src/web/edit/yaml-fields.ts";
 import {
@@ -168,7 +172,11 @@ describe("新しいステップ", function () {
   it("どの種類も、そのまま足して定義として正しい", function () {
     for (const type of STEP_TYPES) {
       const step = newStep(type, stepIds(parsed(source)));
-      const next = insertStep(source, type === "loop" ? "steps" : "steps.1.steps", 0, step);
+      // approval は、loop のあるワークフローには書けない
+      const base =
+        type === "approval" ? "id: a\nname: a\ntrigger: { type: mention }\nsteps: []\n" : source;
+      const inLoop = LOOP_STEP_TYPES.includes(type);
+      const next = insertStep(base, inLoop ? "steps.1.steps" : "steps", 0, step);
       assert.ok(next !== null);
       const result = parseWorkflow(next.source);
       assert.ok(result.ok, `${type}: ${JSON.stringify(result)}`);

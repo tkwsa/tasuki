@@ -24,6 +24,7 @@ export class StepError extends Error {
 }
 
 export type Runtime = {
+  runId: string;
   deps: EngineDeps;
   redact: Redact;
   /** この実行で llm を呼んだ回数 */

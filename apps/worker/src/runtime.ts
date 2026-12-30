@@ -1,5 +1,5 @@
 import { positiveIntEnv } from "@tasuki/core/env.ts";
-import type { EngineDeps, SlackPoster } from "@tasuki/core/workflow/engine.ts";
+import type { Approvals, EngineDeps, SlackPoster } from "@tasuki/core/workflow/engine.ts";
 import type { RunHistory } from "@tasuki/core/workflow/history.ts";
 import { createRunner, type Runner, trackInFlight } from "@tasuki/core/workflow/runner.ts";
 import type { WorkflowStore } from "@tasuki/core/workflow/store.ts";
@@ -43,14 +43,20 @@ export function liveDeps(
 
 /**
  * ワークフローを動かす仕組み一式（エンジンが使うもの・実行中の数え上げ）。Worker と 1 プロセス版で同じものを使う。
- * 1 プロセス版では、Slack につながったかどうかが後で決まる
+ * 1 プロセス版では、Slack につながったかどうかが後で決まる。
+ * approvals は、ボタンを受ける口と同じプロセスで動くときだけ渡す
  */
 export function createWorkerRuntime(
   store: Pick<WorkflowStore, "workflow">,
   history: RunHistory,
   slack: () => SlackPoster | null,
   sql: SqlBatch | null,
+  approvals?: Approvals,
 ): WorkerRuntime {
-  const inFlight = trackInFlight(createRunner(liveDeps(store, slack, sql), history));
+  const deps: EngineDeps = liveDeps(store, slack, sql);
+  if (approvals !== undefined) {
+    deps.approvals = approvals;
+  }
+  const inFlight = trackInFlight(createRunner(deps, history));
   return { run: inFlight.run, drain: inFlight.drain };
 }

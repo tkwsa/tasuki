@@ -1,5 +1,5 @@
 import { App, LogLevel } from "@slack/bolt";
-import type { SlackPoster } from "@tasuki/core/workflow/engine.ts";
+import type { SlackPoster, SlackUpdate } from "@tasuki/core/workflow/engine.ts";
 import type { SlackConfig } from "./config.ts";
 
 export type BoltApp = {
@@ -33,9 +33,15 @@ export function createBoltApp(config: SlackConfig): BoltApp {
           logLevel: LogLevel.INFO,
         });
   const poster: SlackPoster = {
-    async postMessage({ channel, text, threadTs }) {
-      const result = await app.client.chat.postMessage({ channel, text, thread_ts: threadTs });
+    async postMessage({ channel, text, threadTs, blocks }) {
+      const args = { channel, text, thread_ts: threadTs, ...(blocks && { blocks }) };
+      const result = await app.client.chat.postMessage(
+        args as Parameters<typeof app.client.chat.postMessage>[0],
+      );
       return { channel: result.channel ?? channel, ts: result.ts ?? "" };
+    },
+    async updateMessage(update: SlackUpdate) {
+      await app.client.chat.update(update as Parameters<typeof app.client.chat.update>[0]);
     },
   };
   async function start(): Promise<string> {

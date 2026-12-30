@@ -1,6 +1,11 @@
 import { createJobHandler } from "@tasuki/core/jobs/handle-job.ts";
 import { memoryQueue } from "@tasuki/core/jobs/memory-queue.ts";
-import { dryRunSlack, dryRunSleep, type EngineDeps } from "@tasuki/core/workflow/engine.ts";
+import {
+  dryRunApprovals,
+  dryRunSlack,
+  dryRunSleep,
+  type EngineDeps,
+} from "@tasuki/core/workflow/engine.ts";
 import { MemoryRunHistory } from "@tasuki/core/workflow/history.ts";
 import { createRunner } from "@tasuki/core/workflow/runner.ts";
 import { WorkflowStore } from "@tasuki/core/workflow/store.ts";
@@ -22,6 +27,7 @@ export async function createDemoApp(
   const history = new MemoryRunHistory();
   const deps: EngineDeps = {
     slack: dryRunSlack,
+    approvals: dryRunApprovals,
     sleep: dryRunSleep,
     fetch: demoFetch,
     llm: demoLlm,

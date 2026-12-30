@@ -1,19 +1,43 @@
-import type { LlmEffort, Workflow } from "../schema.ts";
+import type { Approval, ApprovalKey } from "../approval-message.ts";
+import type { JsonObject, Workflow } from "../schema.ts";
 import type { Durable } from "./durable.ts";
 import type { HttpPolicy } from "./http-policy.ts";
+import type { LlmClient } from "./llm-client.ts";
 
-export type SlackMessage = { channel: string; text: string; threadTs?: string };
+/** blocks があれば画面にはそれが出て、text は通知などに使われる */
+export type SlackMessage = {
+  channel: string;
+  text: string;
+  threadTs?: string | undefined;
+  blocks?: JsonObject[];
+};
+
+export type SlackUpdate = { channel: string; ts: string; text: string; blocks: JsonObject[] };
 
 export type PostedMessage = { channel: string; ts: string; dryRun?: true };
 
 export interface SlackPoster {
   postMessage(message: SlackMessage): Promise<PostedMessage>;
+  /** 投稿を書き換える */
+  updateMessage?(update: SlackUpdate): Promise<void>;
 }
 
 /** 投稿せずに投稿内容だけを返す。テスト実行で使う */
 export const dryRunSlack: SlackPoster = {
   async postMessage({ channel }) {
     return { channel, ts: "", dryRun: true };
+  },
+};
+
+/** 人が承認するのを待つ。期限が過ぎたら null を返す */
+export type Approvals = {
+  wait: (key: ApprovalKey, timeoutMs: number) => Promise<Approval | null>;
+};
+
+/** 待たずに、承認されたことにする。テスト実行で使う */
+export const dryRunApprovals: Approvals = {
+  async wait() {
+    return { decision: "approved", user: "U0123456789" };
   },
 };
 
@@ -33,40 +57,6 @@ export const dryRunSleep: Sleep = async function () {
   return { dryRun: true };
 };
 
-export type LlmRequest = {
-  model: string;
-  system?: string;
-  prompt: string;
-  maxTokens: number;
-  effort?: LlmEffort;
-  /** 1 回の試行ごとのタイムアウト */
-  timeoutMs: number;
-  maxRetries: number;
-};
-
-export type LlmAttempt = { model: string; inputTokens: number; outputTokens: number };
-
-export type LlmResponse = {
-  text: string;
-  model: string;
-  stopReason: string | null;
-  usage: { inputTokens: number; outputTokens: number };
-  /** 断ってほかのモデルに代わった分も含めた、モデルごとの使った量。usage は答えたモデルの分だけ */
-  attempts?: LlmAttempt[];
-};
-
-export interface LlmClient {
-  /**
-   * onText があれば、返答を少しずつ流しながら待つ（流せない client は無視してよい）。
-   * signal が中止になったら、待つのをやめて失敗にする
-   */
-  complete(
-    request: LlmRequest,
-    onText?: (text: string) => void,
-    signal?: AbortSignal,
-  ): Promise<LlmResponse>;
-}
-
 export type EngineDeps = {
   /** Slack 未設定なら null。そのとき slack.post は失敗する */
   slack: SlackPoster | null;
@@ -82,6 +72,8 @@ export type EngineDeps = {
   llmMaxCallsPerRun?: number;
   /** 1 回の実行の llm で使えるトークン（入力の見積もりと出力の合計）。省略時は上限なし */
   llmMaxTokensPerRun?: number;
+  /** approval ステップの返事の待ち方。省略時は approval ステップが失敗する */
+  approvals?: Approvals;
   /** 省略時は実際に待つ */
   sleep?: Sleep;
   /** true なら GET 以外の http を（sendInTest のステップを除いて）送らない。テスト実行で使う */

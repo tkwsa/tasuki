@@ -12,7 +12,7 @@ import { createSlackHttpApp } from "../apps/gateway/src/slack/http.ts";
 import type { Job } from "../packages/core/src/jobs/job.ts";
 import { jobId } from "../packages/core/src/jobs/job-id.ts";
 import type { RunResult } from "../packages/core/src/workflow/engine.ts";
-import { fakeD1 } from "./fake-workflows.ts";
+import { fakeBinding, fakeD1 } from "./fake-workflows.ts";
 import { loadWorkflow } from "./helpers.ts";
 
 const SECRET = "secret";
@@ -33,7 +33,7 @@ const fakeJobs = (failures = 0) => {
     }
     jobs.push(params as Job);
   };
-  return { jobs, binding: { create } };
+  return { jobs, binding: { ...fakeBinding, create } };
 };
 
 const setup = (allow: AllowBotRun | boolean = true, failures = 0) => {
@@ -44,7 +44,7 @@ const setup = (allow: AllowBotRun | boolean = true, failures = 0) => {
     ask: yaml("ask", "{ type: mention }"),
     ask2: yaml("ask2", "{ type: mention, pattern: twice }"),
   });
-  const queue = workflowsQueue(binding);
+  const queue = workflowsQueue(binding, async () => false);
   const app = createSlackHttpApp({
     signingSecret: SECRET,
     dispatch: createDispatch(store, queue, typeof allow === "boolean" ? async () => allow : allow),
@@ -228,8 +228,14 @@ describe("Cloudflare の定期実行", () => {
     const { jobs, binding } = fakeJobs(1);
     const every = loadWorkflow(yaml("every", '{ type: schedule, cron: "* * * * *", channel: C1 }'));
     const due = await dueJobs([every], Date.parse("2026-12-28T00:00:07Z"));
-    await enqueueDue(workflowsQueue(binding), due);
-    await enqueueDue(workflowsQueue(binding), due);
+    await enqueueDue(
+      workflowsQueue(binding, async () => false),
+      due,
+    );
+    await enqueueDue(
+      workflowsQueue(binding, async () => false),
+      due,
+    );
     assert.equal(jobs.length, 1);
   });
 });
@@ -275,19 +281,26 @@ describe("D1 の実行履歴", () => {
 });
 
 const sleep = async () => undefined;
+const waitForEvent = async (): Promise<never> => {
+  throw new Error("待たない");
+};
 
 describe("Workflows で動かす Job", () => {
   const store = staticStore({ cmd: yaml("cmd", "{ type: command, command: /hello }") });
   const job: Job = { id: "job-1", workflowId: "cmd", trigger: {}, source: "slack" };
   const setupEnv = () => ({
     DB: fakeD1(),
-    JOBS: { create: async () => undefined },
+    JOBS: fakeBinding,
     BOT_RUNS: { limit: async () => ({ success: true }) },
   });
 
   it("動かした結果を履歴に 1 件残す", async () => {
     const env = setupEnv();
-    await runJob(env, store, job, { do: (_name, _config, callback) => callback(), sleep });
+    await runJob(env, store, job, {
+      do: (_name, _config, callback) => callback(),
+      sleep,
+      waitForEvent,
+    });
     const runs = await d1History(env.DB).list();
     assert.deepEqual(
       runs.map(({ id, status }) => [id, status]),
@@ -300,6 +313,7 @@ describe("Workflows で動かす Job", () => {
     const env = setupEnv();
     const step = {
       sleep,
+      waitForEvent,
       do: async (name: string, _config: object, callback: () => Promise<string>) => {
         if (name === "run") {
           throw new Error("timed out");
@@ -325,6 +339,7 @@ describe("Workflows で動かす Job", () => {
       const env = setupEnv();
       const step = {
         sleep,
+        waitForEvent,
         do: async (name: string, _config: object, callback: () => Promise<string>) => {
           if (name !== "run") {
             return callback();
@@ -352,6 +367,7 @@ describe("Workflows で動かす Job", () => {
     const env = setupEnv();
     const step = {
       sleep,
+      waitForEvent,
       do: async (name: string, _config: object, callback: () => Promise<string>) => {
         const result = await callback();
         if (name === "run") {
@@ -377,6 +393,7 @@ describe("Workflows で動かす Job", () => {
     const env = setupEnv();
     const step = {
       sleep,
+      waitForEvent,
       do: async (_name: string, _config: object, callback: () => Promise<string>) => callback(),
     };
     await assert.rejects(runJob(env, store, job, step), /許可する宛先/);
@@ -393,6 +410,7 @@ describe("Workflows で動かす Job", () => {
       const results: string[] = [];
       await runJob(setupEnv(), failing, target, {
         sleep,
+        waitForEvent,
         do: async (_name, _config, callback) => {
           results.push(await callback());
           return results[0] ?? "";

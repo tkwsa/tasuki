@@ -10,6 +10,9 @@ function flowHint(t: Messages, step: Step, inLoop: boolean): string | undefined 
   if (step.type === "filter") {
     return inLoop ? t.filterStopsItem : t.filterStops;
   }
+  if (step.type === "approval") {
+    return t.approvalStops;
+  }
   return step.type === "loop" ? t.loopHint : undefined;
 }
 

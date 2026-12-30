@@ -13,6 +13,7 @@ const DEFAULTS: Record<StepType, Record<string, unknown>> = {
   datetime: { timezone: "UTC" },
   wait: { seconds: 1 },
   llm: { prompt: "{{ trigger.text }}" },
+  approval: { text: "OK?" },
   loop: { items: "{{ trigger.items }}" },
 };
 

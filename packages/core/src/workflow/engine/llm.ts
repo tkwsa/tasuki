@@ -1,6 +1,6 @@
 import type { JsonObject, LeafStep } from "../schema.ts";
 import { render } from "../template.ts";
-import type { LlmRequest, LlmResponse } from "./deps.ts";
+import type { LlmRequest, LlmResponse } from "./llm-client.ts";
 import { estimateInputTokens, LlmLimitError } from "./llm-failure.ts";
 import { type Runtime, StepError, type StepOutcome } from "./runtime.ts";
 

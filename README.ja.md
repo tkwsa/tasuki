@@ -389,6 +389,7 @@ pnpm typecheck
 pnpm test
 pnpm build:cli && pnpm test:cli    # パッケージを作り、一時フォルダに入れて起動まで確かめる
 pnpm test:cloudflare  # 同じパッケージを手元の Workers の環境で動かす
+pnpm dev:trace   # pnpm dev と同じ。加えて、外への呼び出しのトレースを送る（下の説明）
 pnpm dev:studio  # 画面のファイルが変わるたびに studio-dist/ へ書き出し直す
 ```
 
@@ -408,6 +409,10 @@ pnpm dev:studio  # 画面のファイルが変わるたびに studio-dist/ へ�
 | `apps/standalone` | Gateway・Studio・Worker を 1 プロセスで動かす                                  |
 | `apps/cloudflare` | Cloudflare Workers で受け、Workflows で動かす入口                              |
 | `apps/cli`        | `tasuki` コマンド。上の全部を 1 つのパッケージにまとめる                       |
+
+### 外への呼び出しを見る
+
+`pnpm dev:trace` は、`http` ステップなど tasuki が外へ出す呼び出しのトレースを、OpenTelemetry で `localhost:4319` に送る。先に [hotaru](https://github.com/tkwsa/hotaru) をそこで動かしておくと、グラフで見られる。送り先は `tracing.env` で変える。トレースには呼び出し先の URL がそのまま入るので、URL に秘密の値を含むなら、信頼できる送り先にだけ送る。
 
 ### 紹介ページとデモ
 

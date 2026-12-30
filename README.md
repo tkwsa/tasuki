@@ -389,6 +389,7 @@ pnpm typecheck
 pnpm test
 pnpm build:cli && pnpm test:cli    # build the package, install it in a temporary folder and start it
 pnpm test:cloudflare  # run the same package in the local Workers environment
+pnpm dev:trace   # pnpm dev, sending traces of its calls (see below)
 pnpm dev:studio  # rebuild the UI into studio-dist/ whenever its files change
 ```
 
@@ -408,6 +409,10 @@ The repository is a pnpm workspace with one package per part (see [docs/self-hos
 | `apps/standalone` | Runs the Gateway, the Studio and the Worker in one process                                      |
 | `apps/cloudflare` | The entry point that receives on Cloudflare Workers and runs on Workflows                       |
 | `apps/cli`        | The `tasuki` command. Bundles all of the above into one package                                 |
+
+### Watching its calls
+
+`pnpm dev:trace` sends OpenTelemetry traces of the calls tasuki makes, such as those of `http` steps, to `localhost:4319`. Start [hotaru](https://github.com/tkwsa/hotaru) there first to see them as a graph. Change the destination in `tracing.env`. Traces hold the full URL of each call, so send them only to a place you trust if your URLs carry secrets.
 
 ### Landing page and demo
 

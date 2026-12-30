@@ -29,7 +29,7 @@ export function runResult(
     finishedAt: new Date().toISOString(),
     trigger,
     steps: results,
-    ...(error === undefined ? {} : { error }),
+    ...(error === undefined ? {} : { error: { stepId: error.stepId, message: error.message } }),
     ...(stoppedBy === undefined ? {} : { stoppedBy }),
     ...(onError === undefined ? {} : { onError }),
   };

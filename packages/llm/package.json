@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",
-    "@tasuki/core": "workspace:*"
+    "@tasuki/core": "workspace:*",
+    "zod": "^4.6.7"
   }
 }

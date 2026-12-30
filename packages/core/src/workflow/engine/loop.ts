@@ -1,4 +1,5 @@
 import { type JsonObject, type JsonValue, type LoopStep, MAX_LOOP_ITEMS } from "../schema.ts";
+import type { LlmFailure } from "./llm-failure.ts";
 import type { StepResult } from "./result.ts";
 import { type Runtime, resolveItems, StepError } from "./runtime.ts";
 import { failedResult, succeededResult } from "./step-result.ts";
@@ -21,8 +22,13 @@ export async function runLoop(
     return failedResult(step, caught, begin, runtime.redact);
   }
   const input: JsonObject = { items };
-  function fail(message: string): StepResult {
-    return failedResult(step, new StepError(message, input), begin, runtime.redact);
+  function fail(message: string, failure?: LlmFailure): StepResult {
+    return failedResult(
+      step,
+      new StepError(message, input, undefined, failure),
+      begin,
+      runtime.redact,
+    );
   }
 
   const iterations: NonNullable<StepResult["iterations"]> = [];
@@ -39,7 +45,10 @@ export async function runLoop(
     );
     iterations.push({ index, item: runtime.redact(item), steps: sequence.results });
     if (sequence.error !== undefined) {
-      const result = fail(`${index} 件目の ${sequence.error.stepId}: ${sequence.error.message}`);
+      const result = fail(
+        `${index} 件目の ${sequence.error.stepId}: ${sequence.error.message}`,
+        sequence.error.failure,
+      );
       result.iterations = iterations;
       return result;
     }

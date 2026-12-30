@@ -216,7 +216,7 @@ To combine conditions, list them under `all:` (every one) or `any:` (at least on
 - Don't put `{{ env.* }}` in an `llm` prompt. If the reply changes its form, it won't be masked and will remain in Slack and in the run results
 - `llm` calls the Claude API. Authenticate with `ant auth login` (sign in in the browser) or the `ANTHROPIC_API_KEY` environment variable. When a request is declined for safety reasons, tasuki continues with the API's default fallback model. If that is declined too, the step fails
 - If an `llm` reply is cut off by `maxTokens`, the step fails (cut-off text is not posted). `timeoutSeconds` is the limit for each attempt; with retries, a call can take about (`maxRetries` + 1) times as long, plus the wait before each retry (for rate limits, the number of seconds the API specifies). During that time it keeps one of the concurrency slots described below. A reply cut off by the context window limit also fails
-- `llm` calls have limits. At most `LLM_MAX_CONCURRENCY` calls (default 4) run at once across the process; the rest wait their turn (the wait has no limit and isn't included in `timeoutSeconds`). One run can make at most `LLM_MAX_CALLS_PER_RUN` calls (default 20), including inside `loop`; the step that goes over fails. Calls are counted per step and SDK retries aren't counted, so billed requests can be up to (`maxRetries` + 1) times this. Both can be changed with environment variables
+- `llm` calls are limited by count, concurrency, tokens and an estimated daily budget (see [LLM limits](#llm-limits) below)
 
 `{{ path }}` in a string is replaced with the value from `trigger.*`, `steps.<step id>.*` or `env.*`.
 
@@ -225,6 +225,35 @@ To combine conditions, list them under `all:` (every one) or `any:` (at least on
 - Messages with a subtype, such as edits, deletions and thread replies also sent to the channel, don't trigger workflows (except `bot_message`, posts by bots such as webhooks)
 - Posts by bots (such as alerts from monitoring tools) don't trigger workflows by default. Add `bots: true` to a `message` / `mention` trigger to allow them; `trigger.bot` then holds the posting bot's id. tasuki's own posts never trigger workflows, regardless of `bots`, to prevent infinite loops. However, a `bots: true` workflow that posts to the same channel through a webhook or another bot isn't recognized as its own post and could loop. So runs started by bot posts are limited to 5 per minute for each pair of workflow and channel (the rest don't start and are logged)
 - For posts by bots, the `message` pattern is matched against the text joined with the pretext / title / text of its attachments (or the fallback if those are missing), because alerts often have empty text with everything in attachments. `trigger.text` is this joined text too. Posts by people and `mention` still use only the text
+
+### LLM limits
+
+Set these with environment variables. An invalid value stops startup (on Cloudflare, it fails the run).
+
+| Variable                 | Default        | Meaning                                                                                                                                                                   |
+| ------------------------ | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `LLM_MAX_CALLS_PER_RUN`  | 20             | Calls allowed in one run, including inside `loop` and called workflows. SDK retries aren't counted                                                                        |
+| `LLM_MAX_TOKENS_PER_RUN` | none           | Tokens allowed in one run (input plus output)                                                                                                                             |
+| `LLM_MAX_CONCURRENCY`    | 4              | Calls running at once in one process (on Cloudflare, within a single run)                                                                                                 |
+| `LLM_SHARED_CONCURRENCY` | none           | Calls running at once overall                                                                                                                                             |
+| `LLM_DAILY_BUDGET_USD`   | none           | **Estimated** overall budget per UTC day, in dollars                                                                                                                      |
+| `LLM_MAX_WAIT_SECONDS`   | 300            | How long to wait for a free slot before failing without calling. Up to 86400. Counted separately for the process and overall limits, and not included in `timeoutSeconds` |
+| `LLM_PRICES`             | built-in table | Prices for the budget, in dollars per million tokens, such as `{"claude-opus-5-5": {"input": 4, "output": 20}}`. Only the models you list are replaced                    |
+
+"Overall" means everything that shares the same records: on Cloudflare, every run using the same D1 database; on your own server, the processes using the same `RUNS_DB` file. Machines with separate files don't share limits. These limits aren't available when `RUNS_DB` is Firestore, and setting them there stops startup.
+
+**The estimated budget is not a cap on your bill.** To cap actual spending, set a limit in the Claude Console as well.
+
+- Each call reserves a high estimate first, then corrects it with the actual token counts. The reservation treats every byte of input as a token and assumes the full `maxTokens` and every retry are used. When little budget is left, a call that would have fit can still be stopped
+- Timeouts, 5xx errors and cancelled calls may have been billed, so they keep the reserved amount. Calls rejected with a 4xx, or never sent because credentials are missing, count as 0
+- Reservations use the price of the model you asked for. If it declines for safety reasons and another model answers, both can be billed, so the cost can exceed the reservation (the correction includes the declined attempt)
+- The corrected amount can be too low when an attempt before an SDK retry was billed, or when surcharges outside the price table apply
+- A model missing from the price table isn't called, because its budget can't be checked. Add it to `LLM_PRICES`. If the model that answered is missing, the reserved amount stays and `llm.price_unknown` is logged
+- Waiting calls check for a free overall slot every 1 to 10 seconds, so the first to wait isn't always the first to go
+- If a Worker crashes, its slot frees up when it expires: (`timeoutSeconds` + 60 seconds) times the number of attempts, plus 30 seconds. The reserved amount stays
+- If the records can't be reached, the step fails without calling. If only the final correction fails, the result is still used and `llm.settle_failed` is logged
+- Simulated runs (tests that call nothing external) use no overall slots or budget. Their calls still count toward the per-run limit
+- The reason for a failure is in `failure`, on the step in the history and in `run.finished`: `llm-calls` and `llm-tokens` (per-run limits), `llm-wait` (no free slot in time), `llm-budget` (daily budget), `llm-limit-unavailable` (records unreachable), or `llm-api` (the call failed, was refused or was cut off)
 
 ### HTTP redirects
 
@@ -281,12 +310,14 @@ Each event is one line. `jobId` (receiving and queueing) and `runId` (the run an
 | `job.enqueue_failed`                    | It couldn't be queued. Slack resends it over HTTP, and scheduled runs are tried once more (a later `job.queued` with the same ID means it was queued)                                                                |
 | `job.throttled`                         | Too many runs triggered by a bot's posts, so it didn't run                                                                                                                                                           |
 | `job.version_changed`                   | The definition changed after the job was queued (warn). `queuedVersion` is the version when it was queued, `version` the current one                                                                                 |
-| `run.started` / `run.finished`          | The start and end of a run. When `status` is `failed`, `stepId` and `error` say why                                                                                                                                  |
+| `run.started` / `run.finished`          | The start and end of a run. When `status` is `failed`, `stepId` and `error` say why, and `failure` gives the kind of `llm` failure                                                                                   |
 | `run.history_failed`                    | The run finished but couldn't be saved to the history. `status` is the run's result                                                                                                                                  |
 | `run.interrupted`                       | The run was cut off partway. Whether its posts and other side effects went out is unknown, so it isn't run again automatically                                                                                       |
 | `job.claim_failed`                      | tasuki couldn't check whether this job had already run. With `RUNS_DB` on Firestore or a separate Worker, it doesn't run and waits for the queue to resend it (`QUEUE=memory` doesn't resend, so that event is lost) |
 | `job.state_failed` / `job.sweep_failed` | The job's state couldn't be written / interrupted jobs couldn't be looked up. The run's result isn't affected                                                                                                        |
 | `state.not_shared`                      | On Cloud Run, `RUNS_DB` is still a file or memory (warn), so every instance keeps its own records                                                                                                                    |
+| `llm.price_unknown`                     | The price of the model that answered is unknown (warn). The reserved amount stays; add the model to `LLM_PRICES`                                                                                                     |
+| `llm.settle_failed`                     | An LLM slot couldn't be returned (warn). It frees up when it expires, and the estimate stays high                                                                                                                    |
 | `job.reply_failed`                      | The failure couldn't be sent back to the person who typed the command                                                                                                                                                |
 | `request.rejected`                      | Refused because the signature or token didn't match, or the secret is missing (with `SLACK_MODE=http` on your own server, signature mismatches appear in Bolt's log)                                                 |
 

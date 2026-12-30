@@ -185,6 +185,9 @@ importers:
 
   .:
     devDependencies:
+      '@anthropic-ai/sdk':
+        specifier: ^1.20.0
+        version: 1.20.0(zod@4.6.7)
       '@biomejs/biome':
         specifier: ^2.6.11
         version: 2.6.11
@@ -261,6 +264,9 @@ importers:
       '@tasuki/gateway':
         specifier: workspace:*
         version: link:../gateway
+      '@tasuki/llm':
+        specifier: workspace:*
+        version: link:../../packages/llm
       '@tasuki/studio':
         specifier: workspace:*
         version: link:../studio
@@ -440,6 +446,9 @@ importers:
       '@tasuki/core':
         specifier: workspace:*
         version: link:../core
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
 
 packages:
 

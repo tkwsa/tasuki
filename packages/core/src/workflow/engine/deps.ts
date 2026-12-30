@@ -44,11 +44,15 @@ export type LlmRequest = {
   maxRetries: number;
 };
 
+export type LlmAttempt = { model: string; inputTokens: number; outputTokens: number };
+
 export type LlmResponse = {
   text: string;
   model: string;
   stopReason: string | null;
   usage: { inputTokens: number; outputTokens: number };
+  /** 断ってほかのモデルに代わった分も含めた、モデルごとの使った量。usage は答えたモデルの分だけ */
+  attempts?: LlmAttempt[];
 };
 
 export interface LlmClient {
@@ -76,6 +80,8 @@ export type EngineDeps = {
   llm?: LlmClient;
   /** 1 回の実行で llm を呼べる回数（loop の中も数える）。省略時は DEFAULT_LLM_MAX_CALLS_PER_RUN */
   llmMaxCallsPerRun?: number;
+  /** 1 回の実行の llm で使えるトークン（入力の見積もりと出力の合計）。省略時は上限なし */
+  llmMaxTokensPerRun?: number;
   /** 省略時は実際に待つ */
   sleep?: Sleep;
   /** true なら GET 以外の http を（sendInTest のステップを除いて）送らない。テスト実行で使う */

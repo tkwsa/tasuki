@@ -1,5 +1,6 @@
 import type { JsonObject, JsonValue, StepType } from "../schema.ts";
 import type { RunDebug } from "./debug.ts";
+import type { LlmFailure } from "./llm-failure.ts";
 
 export type RunMode = "live" | "test";
 export type RunSource = "slack" | "schedule" | "webhook" | "ui";
@@ -59,6 +60,8 @@ export type StepResult = {
   error?: string;
   /** failed のうち、済んだか分からないもの */
   unknown?: true;
+  /** llm が、どの上限で止まったか、API の失敗か */
+  failure?: LlmFailure;
   durationMs: number;
   /** テスト実行で、動かさずに固定した出力を使った */
   pinned?: true;
@@ -98,7 +101,8 @@ export type RunResult = {
 
 export type Sequence = {
   results: StepResult[];
-  error?: RunResult["error"];
+  /** failure は、loop や workflow の中の llm で失敗したときも外へ伝える */
+  error?: { stepId: string; message: string; failure?: LlmFailure };
   /** filter で止まったステップ */
   stoppedBy?: string;
 };

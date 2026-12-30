@@ -1,23 +1,13 @@
 import Anthropic from "@anthropic-ai/sdk";
-import type { LlmClient, LlmRequest, LlmResponse } from "@tasuki/core/workflow/engine.ts";
+import type {
+  LlmAttempt,
+  LlmClient,
+  LlmRequest,
+  LlmResponse,
+} from "@tasuki/core/workflow/engine.ts";
+import { toApiError } from "./llm-error.ts";
 
 const FALLBACK_BETA = "server-side-fallback-2026-07-01";
-
-function describeError(error: unknown): string {
-  if (error instanceof Anthropic.AuthenticationError) {
-    return "Claude API の認証に失敗した（ant auth login か ANTHROPIC_API_KEY を確かめる）";
-  }
-  if (error instanceof Anthropic.APIConnectionTimeoutError) {
-    return "Claude API が時間内に返らなかった";
-  }
-  if (error instanceof Anthropic.RateLimitError) {
-    return "Claude API のレート制限に当たった";
-  }
-  if (error instanceof Anthropic.APIError) {
-    return `Claude API ${error.status}: ${error.message}`;
-  }
-  return (error as Error).message;
-}
 
 function params(request: LlmRequest) {
   return {
@@ -29,6 +19,20 @@ function params(request: LlmRequest) {
     betas: [FALLBACK_BETA],
     fallbacks: "default" as const,
   };
+}
+
+/** 断ったモデルの分も課金されることがあるので、内訳があれば全部数える（課金されない分も入り、多めになる） */
+function attemptsOf({ model, usage }: Anthropic.Beta.BetaMessage): LlmAttempt[] {
+  return (usage.iterations ?? [usage]).map(function (used) {
+    return {
+      model: ("model" in used ? used.model : null) ?? model,
+      inputTokens:
+        used.input_tokens +
+        (used.cache_creation_input_tokens ?? 0) +
+        (used.cache_read_input_tokens ?? 0),
+      outputTokens: used.output_tokens,
+    };
+  });
 }
 
 function toResponse(message: Anthropic.Beta.BetaMessage): LlmResponse {
@@ -45,6 +49,7 @@ function toResponse(message: Anthropic.Beta.BetaMessage): LlmResponse {
       inputTokens: message.usage.input_tokens,
       outputTokens: message.usage.output_tokens,
     },
+    attempts: attemptsOf(message),
   };
 }
 
@@ -71,7 +76,7 @@ export function createAnthropicLlm(client: Anthropic = new Anthropic()): LlmClie
         });
         return toResponse(await stream.finalMessage());
       } catch (error) {
-        throw new Error(describeError(error));
+        throw toApiError(error);
       }
     },
   };

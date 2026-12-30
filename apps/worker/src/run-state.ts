@@ -7,12 +7,15 @@ import { openRunsDb, runHistoryFromEnv } from "@tasuki/core/workflow/history-sql
 import { firestoreFromEnv, isFirestoreUrl } from "@tasuki/gcp/firestore-config.ts";
 import { firestoreJobRecords } from "@tasuki/gcp/job-records.ts";
 import { firestoreRunHistory } from "@tasuki/gcp/run-history.ts";
+import { type SqlBatch, sqliteBatch } from "@tasuki/llm/sql-batch.ts";
 
 type RunState = {
   history: RunHistory;
   jobs: JobStore;
   /** ほかのプロセスや台と同じ記録を見るか */
   shared: boolean;
+  /** LLM の共有の上限を記録する場所。Firestore には無い */
+  sql: SqlBatch | null;
 };
 
 /** RUNS_DB で、Job の状態と実行履歴の置き場所を選ぶ。片方だけが共有になることは無い */
@@ -24,6 +27,7 @@ export function openRunState(env: NodeJS.ProcessEnv, send: typeof fetch = fetch)
       history,
       jobs: createJobStore({ records: firestoreJobRecords(db), history }),
       shared: true,
+      sql: null,
     };
   }
   // K_SERVICE は Cloud Run が付ける。ファイルは再起動で消え、台どうしでも共有されない
@@ -33,6 +37,8 @@ export function openRunState(env: NodeJS.ProcessEnv, send: typeof fetch = fetch)
     logEvent("warn", "state.not_shared", { reason });
   }
   const history = runHistoryFromEnv(env);
-  const records = sqliteJobRecords(openRunsDb(env));
-  return { history, jobs: createJobStore({ records, history }), shared: false };
+  const db = openRunsDb(env);
+  const records = sqliteJobRecords(db);
+  const jobs = createJobStore({ records, history });
+  return { history, jobs, shared: false, sql: sqliteBatch(db) };
 }

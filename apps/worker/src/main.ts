@@ -26,10 +26,11 @@ configureLogsFromEnv(process.env, "text");
 const store = await openWorkflowStore();
 const botToken = process.env.SLACK_BOT_TOKEN ?? "";
 const poster = botToken === "" ? null : slackPoster(botToken, fetch);
-const { history, jobs } = openRunState(process.env);
-const runtime = createWorkerRuntime(store, history, function slack() {
+const { history, jobs, sql } = openRunState(process.env);
+function slack() {
   return poster;
-});
+}
+const runtime = createWorkerRuntime(store, history, slack, sql);
 const runOtherVersion = booleanEnv("RUN_OTHER_VERSION");
 const deps = { store, run: runtime.run, history, fetch, jobs, runOtherVersion };
 // 取るところから状態を残し終えるまでを待てるよう、実行だけでなく Job ごと数える

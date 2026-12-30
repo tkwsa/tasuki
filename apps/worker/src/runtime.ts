@@ -5,17 +5,22 @@ import { createRunner, type Runner, trackInFlight } from "@tasuki/core/workflow/
 import type { WorkflowStore } from "@tasuki/core/workflow/store.ts";
 import { httpPolicyEnv, workflowEnv } from "@tasuki/core/workflow-env.ts";
 import { createAnthropicLlm } from "@tasuki/llm/anthropic.ts";
-import { limitConcurrency } from "@tasuki/llm/limit.ts";
+import { limitFromEnv } from "@tasuki/llm/from-env.ts";
+import type { SqlBatch } from "@tasuki/llm/sql-batch.ts";
 
 export type WorkerRuntime = {
   run: Runner;
   drain: (timeoutMs: number) => Promise<void>;
 };
 
-/** 本番の実行でエンジンが使うもの（LLM の上限・環境変数・宛先の制限）。slack は投稿のたびに引く */
+/**
+ * 本番の実行でエンジンが使うもの（LLM の上限・環境変数・宛先の制限）。slack は投稿のたびに引く。
+ * sql は LLM の共有の上限を記録する場所（無ければ null）
+ */
 export function liveDeps(
   store: Pick<WorkflowStore, "workflow">,
   slack: () => SlackPoster | null,
+  sql: SqlBatch | null,
 ): EngineDeps {
   return {
     get slack() {
@@ -27,8 +32,9 @@ export function liveDeps(
     },
     http: httpPolicyEnv(),
     env: workflowEnv(process.env),
-    llm: limitConcurrency(createAnthropicLlm(), positiveIntEnv("LLM_MAX_CONCURRENCY")),
+    llm: limitFromEnv(createAnthropicLlm(), sql),
     llmMaxCallsPerRun: positiveIntEnv("LLM_MAX_CALLS_PER_RUN"),
+    llmMaxTokensPerRun: positiveIntEnv("LLM_MAX_TOKENS_PER_RUN"),
     workflows(id) {
       return store.workflow(id);
     },
@@ -43,7 +49,8 @@ export function createWorkerRuntime(
   store: Pick<WorkflowStore, "workflow">,
   history: RunHistory,
   slack: () => SlackPoster | null,
+  sql: SqlBatch | null,
 ): WorkerRuntime {
-  const inFlight = trackInFlight(createRunner(liveDeps(store, slack), history));
+  const inFlight = trackInFlight(createRunner(liveDeps(store, slack, sql), history));
   return { run: inFlight.run, drain: inFlight.drain };
 }

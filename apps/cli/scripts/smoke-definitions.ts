@@ -1,8 +1,11 @@
 // smoke-cloudflare.ts で使う、定義と実行の確認
 import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFile, spawnSync } from "node:child_process";
 import { rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { promisify } from "node:util";
+
+const exec = promisify(execFile);
 
 const RUNS_TIMEOUT_MS = 30_000;
 
@@ -21,8 +24,17 @@ export async function waitForRuns(dir: string, count: number): Promise<Record<st
   const deadline = Date.now() + RUNS_TIMEOUT_MS;
   let previous = -1;
   while (Date.now() < deadline) {
-    const output = execFileSync("pnpm", ["--silent", "runs"], { cwd: dir, encoding: "utf8" });
-    const [{ results }] = JSON.parse(output) as [
+    // 待つ間も、このプロセスで受けている HTTP のサーバーが応答できるようにする
+    const { stdout } = await exec("pnpm", ["--silent", "runs"], { cwd: dir }).catch(
+      function notReady(error: { stdout?: string }) {
+        // 履歴のテーブルは、最初の実行が終わるまで無い
+        if (error.stdout?.includes("no such table") !== true) {
+          throw error;
+        }
+        return { stdout: '[{"results": []}]' };
+      },
+    );
+    const [{ results }] = JSON.parse(stdout) as [
       { results: { workflow_id: string; result: string }[] },
     ];
     if (results.length === count && previous === count) {

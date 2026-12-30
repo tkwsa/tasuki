@@ -13,6 +13,7 @@ export {
   dryRunSlack,
   dryRunSleep,
   type EngineDeps,
+  type LlmAttempt,
   type LlmClient,
   type LlmRequest,
   type LlmResponse,
@@ -22,6 +23,7 @@ export {
   type Sleep,
 } from "./engine/deps.ts";
 export { type Durable, isResumable, RejectedError, UnknownOutcomeError } from "./engine/durable.ts";
+export { estimateInputTokens, type LlmFailure, LlmLimitError } from "./engine/llm-failure.ts";
 export type {
   RunCause,
   RunMode,
@@ -49,6 +51,7 @@ export async function runWorkflow(
     deps,
     redact: redactor(env),
     llmCalls: 0,
+    llmTokens: 0,
     callStack: [workflow.id],
     stepsRun: 0,
     called: new Map(),
@@ -70,7 +73,7 @@ export async function runWorkflow(
     sequence.error !== undefined && workflow.onError !== undefined && !cancelled
       ? await runSequence(
           workflow.onError,
-          { ...context, error: { ...sequence.error } },
+          { ...context, error: { stepId: sequence.error.stepId, message: sequence.error.message } },
           outputs,
           runtime,
         )

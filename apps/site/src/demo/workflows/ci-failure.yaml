@@ -2,7 +2,7 @@ id: ci-failure
 name: CI failure triage
 description: "When GitHub Actions fails, collects the failed jobs, has Claude read them and posts to a channel"
 # Send "Workflow runs" from a GitHub webhook. Change both channels to your own.
-# Claude only sees the names and results of jobs and steps, not the logs
+# Claude sees the step names, results and times of failed jobs (among the first 100 jobs), not the logs
 trigger:
   type: webhook
   provider: github
@@ -20,20 +20,22 @@ steps:
     headers:
       Accept: application/vnd.github+json
       User-Agent: tasuki
-      # For private repositories, put a token that can read Actions in this variable and use the next line
+      # For private repositories, or if you hit the rate limit, put a token that can read Actions in this variable and use the next line
       # Authorization: Bearer {{ env.WF_GITHUB_TOKEN }}
   - id: each
     type: loop
     items: "{{ steps.jobs.body.jobs }}"
     steps:
-      - id: job
-        type: set
-        if:
+      - id: only-failed
+        type: filter
+        condition:
           value: "{{ item.conclusion }}"
           equals: failure
+      - id: job
+        type: set
         values:
           name: "{{ item.name }}"
-          steps: "{{ item.steps | json }}"
+          steps: "{{ item.steps }}"
   - id: triage
     type: llm
     system: Read the failed CI jobs and steps, then write briefly where it failed and what to check first. Say so when you are guessing.

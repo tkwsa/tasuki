@@ -116,7 +116,8 @@ describe("デモ", () => {
       assert.equal(run.status, "succeeded", JSON.stringify(run.error));
       const input = (id: string) => JSON.stringify(run.steps.find((step) => step.id === id)?.input);
       assert.match(input("triage"), /Run tests/);
-      assert.doesNotMatch(input("triage"), /Run lint/);
+      // 成功したジョブは、空の要素としても残さない
+      assert.doesNotMatch(input("triage"), /Run lint|null/);
       assert.match(input("post"), /example\/app.*Simulated reply.*actions\/runs\/1/);
     }
   });

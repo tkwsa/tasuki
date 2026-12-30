@@ -116,7 +116,7 @@ Slack が同じイベントを送り直しても、ワークフローごとに 1
 テスト実行は、既定では外部を呼ばない。
 
 - `alert-triage` は、API キーも料金も無しで最後まで試せる
-- `github-` で始まるものと `recent-incidents`・`ci-failure` は、`http` の応答が空になるので、途中で終わるか失敗する。応答の要るステップの出力を固定するか、「実際に呼ぶ」に切り替えて試す（`github-incidents` と `ci-failure` では Claude API の料金もかかる）。`ci-failure` の見本の入力は架空のリポジトリなので、「実際に呼ぶ」では本物の配信の内容を入力に貼る
+- `github-` で始まるものと `recent-incidents`・`ci-failure` は、`http` の応答が空になるので、途中で終わるか失敗する。応答の要るステップの出力を固定するか、「実際に呼ぶ」に切り替えて試す（`github-incidents` と `ci-failure` では Claude API の料金もかかる）。`ci-failure` の見本の入力は架空のリポジトリなので、「実際に呼ぶ」では、入力の `payload` の値を、GitHub の配信の画面にある Payload に置き換える
 - デモでは作り物の応答が返るので、どれも最後まで動く
 
 ## ワークフローの書き方

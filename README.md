@@ -116,7 +116,7 @@ These are in `workflows/`, in Japanese. The [demo](https://tasuki.tkwsa.dev/demo
 By default, test runs call nothing external.
 
 - `alert-triage` runs to the end without an API key or any cost
-- Those starting with `github-`, `recent-incidents` and `ci-failure` get an empty `http` response, so they end early or fail. Pin the output of the step whose response is needed, or switch to real calls (for `github-incidents` and `ci-failure`, that also costs Claude API usage). The sample input of `ci-failure` names a made-up repository, so paste the payload of a real delivery when you make real calls
+- Those starting with `github-`, `recent-incidents` and `ci-failure` get an empty `http` response, so they end early or fail. Pin the output of the step whose response is needed, or switch to real calls (for `github-incidents` and `ci-failure`, that also costs Claude API usage). The sample input of `ci-failure` names a made-up repository, so for real calls, replace the value of `payload` in the input with the payload shown for a real delivery on GitHub
 - In the demo, simulated responses are returned, so all of them run to the end
 
 ## Writing workflows

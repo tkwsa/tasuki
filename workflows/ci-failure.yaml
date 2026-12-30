@@ -2,7 +2,7 @@ id: ci-failure
 name: CI の失敗の一次調査
 description: GitHub Actions が失敗したら、失敗したジョブを集めて Claude に読ませ、チャンネルに投稿する
 # GitHub の Webhook で「Workflow runs」を送る。channel は 2 か所とも自分のチャンネルに変える。
-# Claude に渡すのはジョブとステップの名前と結果だけで、ログの中身は読まない
+# Claude に渡すのは先頭の 100 ジョブのうち失敗したものの、ステップの名前・結果・時刻。ログの中身は読まない
 trigger:
   type: webhook
   provider: github
@@ -20,20 +20,22 @@ steps:
     headers:
       Accept: application/vnd.github+json
       User-Agent: tasuki
-      # private リポジトリでは、Actions を読めるトークンを環境変数に入れて次の行を使う
+      # private リポジトリでは（回数の制限に当たるときも）、Actions を読めるトークンを環境変数に入れて次の行を使う
       # Authorization: Bearer {{ env.WF_GITHUB_TOKEN }}
   - id: each
     type: loop
     items: "{{ steps.jobs.body.jobs }}"
     steps:
-      - id: job
-        type: set
-        if:
+      - id: only-failed
+        type: filter
+        condition:
           value: "{{ item.conclusion }}"
           equals: failure
+      - id: job
+        type: set
         values:
           name: "{{ item.name }}"
-          steps: "{{ item.steps | json }}"
+          steps: "{{ item.steps }}"
   - id: triage
     type: llm
     system: CI の失敗したジョブとステップを読み、どこで失敗したかと、最初に見る所を短く書く。推測は推測と書く。

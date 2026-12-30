@@ -96,24 +96,27 @@ tasuki answers Slack only while `pnpm dev` is running. To keep it running, pick 
 | Cloudflare Workers | You don't want to manage a server. Pushes deploy it, and only people who sign in can open the UI | [docs/cloudflare.md](docs/cloudflare.md)     |
 | Your own server    | You have a server that stays up, or a container platform such as Cloud Run                       | [docs/self-hosting.md](docs/self-hosting.md) |
 
+How duplicates are prevented, and what happens when a run is cut off, depends on where it runs. Read [what each setup guarantees](docs/guarantees.md) before you choose.
+
 ## Samples
 
 These are in `workflows/`, in Japanese. The [demo](https://tasuki.tkwsa.dev/demo/) runs nearly the same ones in English.
 
-| Definition         | Started by                             | Shows                                                                                                           |
-| ------------------ | -------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `hello`            | A message                              | The smallest workflow: a reply in the thread                                                                    |
-| `ask`              | A mention                              | Sending back the text it received                                                                               |
-| `github-status`    | `/gh-status`                           | Fetching over HTTP and posting, with `onError` to report a failure                                              |
-| `daily-report`     | 9:00 on weekdays                       | A scheduled run. Change `channel` to your own                                                                   |
-| `github-incidents` | `/gh-incidents`                        | Shaping data with `filter` and `loop`, then summarizing it with `llm`                                           |
-| `recent-incidents` | `/gh-recent`                           | Calling `latest-incidents` with `workflow`, which sorts and limits with `list`                                  |
-| `alert-triage`     | A monitoring tool's Slack notification | Having `llm` read bot posts that start with `[ALERT` or `[FIRING`. Change `pattern` to match your notifications |
+| Definition         | Started by                             | Shows                                                                                                                               |
+| ------------------ | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `hello`            | A message                              | The smallest workflow: a reply in the thread                                                                                        |
+| `ask`              | A mention                              | Sending back the text it received                                                                                                   |
+| `github-status`    | `/gh-status`                           | Fetching over HTTP and posting, with `onError` to report a failure                                                                  |
+| `daily-report`     | 9:00 on weekdays                       | A scheduled run. Change `channel` to your own                                                                                       |
+| `github-incidents` | `/gh-incidents`                        | Shaping data with `filter` and `loop`, then summarizing it with `llm`                                                               |
+| `recent-incidents` | `/gh-recent`                           | Calling `latest-incidents` with `workflow`, which sorts and limits with `list`                                                      |
+| `alert-triage`     | A monitoring tool's Slack notification | Having `llm` read bot posts that start with `[ALERT` or `[FIRING`. Change `pattern` to match your notifications                     |
+| `ci-failure`       | A GitHub webhook                       | Collecting the failed GitHub Actions jobs with `http` and `loop`, having `llm` read them, and posting. Change both `channel` values |
 
 By default, test runs call nothing external.
 
 - `alert-triage` runs to the end without an API key or any cost
-- Those starting with `github-`, and `recent-incidents`, get an empty `http` response, so they end early or fail. Pin the output of the step whose response is needed, or switch to real calls (for `github-incidents`, that also costs Claude API usage)
+- Those starting with `github-`, `recent-incidents` and `ci-failure` get an empty `http` response, so they end early or fail. Pin the output of the step whose response is needed, or switch to real calls (for `github-incidents` and `ci-failure`, that also costs Claude API usage). The sample input of `ci-failure` names a made-up repository, so paste the payload of a real delivery when you make real calls
 - In the demo, simulated responses are returned, so all of them run to the end
 
 ## Writing workflows

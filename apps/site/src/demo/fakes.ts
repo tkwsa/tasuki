@@ -29,6 +29,24 @@ const SAMPLE_RESPONSES = new Map<string, unknown>(
       ],
       note: SIMULATED,
     },
+    "https://api.github.com/repos/example/app/actions/runs/1/jobs?per_page=100": {
+      jobs: [
+        {
+          name: "lint",
+          conclusion: "success",
+          steps: [{ name: "Run lint", conclusion: "success" }],
+        },
+        {
+          name: "test",
+          conclusion: "failure",
+          steps: [
+            { name: "Install", conclusion: "success" },
+            { name: "Run tests", conclusion: "failure" },
+          ],
+        },
+      ],
+      note: SIMULATED,
+    },
   }),
 );
 

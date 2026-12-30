@@ -4,8 +4,8 @@ import { dropIndex } from "../apps/studio/src/web/drag-order.ts";
 import { fromText, toText } from "../apps/studio/src/web/edit/field-value.ts";
 import { newStep, uniqueId } from "../apps/studio/src/web/edit/new-step.ts";
 import {
-  STEP_FIELDS,
   LOOP_STEP_TYPES,
+  STEP_FIELDS,
   STEP_TYPES,
 } from "../apps/studio/src/web/edit/step-catalog.ts";
 import { stepIds, variablesAt } from "../apps/studio/src/web/edit/variables.ts";

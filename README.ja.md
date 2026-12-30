@@ -322,6 +322,11 @@ trigger:
 | `run.started` / `run.finished`          | 実行の始まりと終わり。`status` が `failed` なら `stepId` と `error` に理由、`llm` の失敗なら `failure` に種類が出る                                                                                  |
 | `run.history_failed`                    | 実行は終わったが、履歴に残せなかった。`status` は実行の結果                                                                                                                                          |
 | `run.interrupted`                       | 実行が途中で切れた。外への投稿などが済んだかは分からないので、自動では動かし直さない                                                                                                                 |
+| `approval.received`                     | 承認のボタンが押され、実行に届けた。効くのは最初の 1 回だけなので、どう決まったかは `approval.decided` で見る                                                                                        |
+| `approval.decided`                      | 承認・却下・期限切れのどれかに決まった。`decision` と `user`                                                                                                                                         |
+| `approval.denied` `approval.too_late`   | 押せる人に入っていない人が押した / もう待っていないものが押された。どちらも何も動かさない                                                                                                            |
+| `approval.unavailable`                  | `approval` を使えないか、待ちきれない構成で動いている                                                                                                                                                |
+| `approval.reply_failed`                 | 押した本人への返事を送れなかった                                                                                                                                                                     |
 | `job.claim_failed`                      | 同じ Job をもう動かしたか確かめられなかった。`RUNS_DB` を Firestore にしているか、Worker を分けていれば、動かさずにキューの送り直しを待つ（`QUEUE=memory` では送り直されず、そのイベントは失われる） |
 | `job.state_failed` / `job.sweep_failed` | Job の状態を書けなかった / 途中で切れた Job を探せなかった。実行の結果は変わらない                                                                                                                   |
 | `state.not_shared`                      | Cloud Run で `RUNS_DB` がファイルかメモリのまま（warn）。台ごとに別の記録になる                                                                                                                      |

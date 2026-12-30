@@ -9,6 +9,7 @@ import { staticStore } from "../apps/cloudflare/src/static-store.ts";
 import { approvalClick } from "../apps/gateway/src/slack/approval-click.ts";
 import { registerHandlers } from "../apps/gateway/src/slack/handlers.ts";
 import { createSlackHttpApp } from "../apps/gateway/src/slack/http.ts";
+import { warnApprovals } from "../apps/standalone/src/warn-approvals.ts";
 import {
   APPROVAL_ACTION,
   parseApprovalClick,
@@ -69,6 +70,36 @@ const setup = (text = source()) => {
   });
   return { run, posted: deps.posted, updates, click, replies };
 };
+
+describe("approval を使えないとき", () => {
+  it("投稿できなければ、投稿先を残してふつうの失敗にする", async () => {
+    const slack = {
+      postMessage: async () => {
+        throw new Error("An API error occurred: channel_not_found");
+      },
+    };
+    const deps = { ...fakeDeps(), slack, approvals: memoryApprovals() };
+    const run = await runWorkflow(loadWorkflow(source()), {}, options, deps);
+    assert.deepEqual(
+      [run.status, run.cause, run.steps[0]?.unknown],
+      ["failed", undefined, undefined],
+    );
+    assert.match(run.steps[0]?.error ?? "", /channel_not_found/);
+    assert.match(JSON.stringify(run.steps[0]?.input), /"channel":"C1"/);
+  });
+
+  it("使えない構成では、起動のときにワークフローの名前を知らせる", async (t) => {
+    const lines: string[] = [];
+    t.mock.method(console, "warn", (line: unknown) => lines.push(String(line)));
+    const plain = loadWorkflow(source().replace(/ {2}- \{ id: ask.*\n/, ""));
+    const store = { workflows: async () => [plain, loadWorkflow(source())] };
+    await warnApprovals(store, false);
+    assert.equal(lines.length, 0);
+    await warnApprovals(store, true);
+    assert.equal(lines.length, 1);
+    assert.match(lines[0] ?? "", /approval\.unavailable.*wf/);
+  });
+});
 
 describe("approval ステップ", () => {
   it("承認されたら続け、もう一度押しても続きは 1 回だけ", async (t) => {

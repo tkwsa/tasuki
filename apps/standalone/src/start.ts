@@ -14,6 +14,7 @@ import { createUiApp } from "@tasuki/studio/server/app.ts";
 import { allowedHosts, HOST, PORT } from "@tasuki/studio/server/env.ts";
 import { openRunState } from "@tasuki/worker/run-state.ts";
 import { createWorkerRuntime } from "@tasuki/worker/runtime.ts";
+import { warnApprovals } from "./warn-approvals.ts";
 
 export type StandaloneOptions = {
   /** 画面のファイルの置き場所。省略時は studio-dist */
@@ -36,6 +37,7 @@ export async function startStandalone(options: StandaloneOptions = {}): Promise<
   }
   // 何台かで動かすと、押されたボタンが待っていない台に届くことがあるので、使えないことにする
   const approvals = shared ? undefined : memoryApprovals();
+  await warnApprovals(store, shared);
   const { run, drain } = createWorkerRuntime(store, history, slack, sql, approvals);
   // 共有の置き場所に届かないときは、ほかの台が動かしているか分からないので動かさない
   const jobs = shared ? records : claimOrRun(records);

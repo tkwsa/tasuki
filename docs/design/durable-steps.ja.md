@@ -26,7 +26,7 @@
 5. `template`・`set`・`filter`・`list`・`fail` と `if` は残さない。残した結果から同じ値を計算し直せる
 6. **record**・**reply**: 履歴への記録と、本人への失敗の返信
 
-コアは `Durable`（`once` と `sleep`）だけを知り、Cloudflare の API は `apps/cloudflare` に閉じる。別の置き場所に載せるときも、この 2 つを作ればよい。
+コアは `Durable`（`once` と `sleep`）だけを知り、Cloudflare の API は `apps/cloudflare` に閉じる。別の置き場所に載せるときも、この 2 つを作ればよい。`approval` も動かすなら、返事を待つ `Approvals` も要る。
 
 動かし方は、積むときに instance の payload へ書く。待っているあいだに `DURABLE_STEPS` を変えても、途中の実行の動かし方は変わらない。
 

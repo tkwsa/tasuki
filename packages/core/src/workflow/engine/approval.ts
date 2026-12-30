@@ -1,3 +1,4 @@
+import { logEvent } from "../../log.ts";
 import {
   type Approval,
   approvalBlocks,
@@ -51,7 +52,8 @@ export async function runApproval(
     try {
       return { message: await slack.postMessage({ ...message, blocks }) };
     } catch (error) {
-      const unknown = !(error instanceof RejectedError);
+      // 残しながら動かすときだけ、slack.post と同じく「済んだか不明」を分ける
+      const unknown = durable !== undefined && !(error instanceof RejectedError);
       return { error: (error as Error).message, unknown };
     }
   });
@@ -62,10 +64,15 @@ export async function runApproval(
   }
 
   const approval = await approvals.wait(key, step.timeoutMinutes * 60_000);
+  const decision = approval?.decision ?? "expired";
+  const user = approval?.user ?? null;
   const { channel, ts, dryRun } = posted.message;
   const note = describe(approval);
   // 決まったことは変わらないので、書き換えられなくても続ける
   await once(`${step.id}/close`, async function close(): Promise<string> {
+    if (dryRun !== true) {
+      logEvent("info", "approval.decided", { ...key, decision, user: approval?.user });
+    }
     try {
       const update = { channel, ts, text: `${text}\n${note}`, blocks: closedBlocks(text, note) };
       await slack.updateMessage?.(update);
@@ -77,8 +84,7 @@ export async function runApproval(
     return "unknown";
   });
 
-  const decision = approval?.decision ?? "expired";
-  const output: JsonObject = { decision, user: approval?.user ?? null, channel, ts };
+  const output: JsonObject = { decision, user, channel, ts };
   if (dryRun === true) {
     output.dryRun = true;
   }

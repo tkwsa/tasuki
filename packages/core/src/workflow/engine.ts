@@ -28,8 +28,8 @@ export {
   RejectedError,
   UnknownOutcomeError,
 } from "./engine/durable.ts";
-export { estimateInputTokens, type LlmFailure, LlmLimitError } from "./engine/llm-failure.ts";
 export type { LlmAttempt, LlmClient, LlmRequest, LlmResponse } from "./engine/llm-client.ts";
+export { estimateInputTokens, type LlmFailure, LlmLimitError } from "./engine/llm-failure.ts";
 export type {
   RunCause,
   RunMode,

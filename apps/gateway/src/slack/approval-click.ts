@@ -1,3 +1,4 @@
+import { isReplyUrl } from "@tasuki/core/jobs/reply-failure.ts";
 import { logEvent } from "@tasuki/core/log.ts";
 import { parseApprovalClick } from "@tasuki/core/workflow/approval-message.ts";
 import type { ApprovalInbox } from "@tasuki/core/workflow/memory-approvals.ts";
@@ -8,7 +9,7 @@ export type OnClick = (payload: unknown) => Promise<void>;
 export function approvalClick(inbox: ApprovalInbox, send: typeof fetch): OnClick {
   /** 押した本人だけに見える返事。返せなくても、届けた結果は変えない */
   async function tell(url: string | undefined, text: string): Promise<void> {
-    if (url === undefined) {
+    if (!isReplyUrl(url)) {
       return;
     }
     const body = JSON.stringify({ response_type: "ephemeral", replace_original: false, text });
@@ -29,7 +30,7 @@ export function approvalClick(inbox: ApprovalInbox, send: typeof fetch): OnClick
       return;
     }
     const accepted = await inbox.submit({ runId, stepId }, { decision, user });
-    logEvent("info", accepted ? "approval.answered" : "approval.too_late", {
+    logEvent("info", accepted ? "approval.received" : "approval.too_late", {
       runId,
       stepId,
       decision,

@@ -6,13 +6,17 @@ import { failureReplies } from "./replies.ts";
 // 失敗を返してよい先。積まれた内容が偽物でも、ほかの宛先へは送らない
 const REPLY_URL_PREFIX = "https://hooks.slack.com/";
 
+export function isReplyUrl(url: string | undefined): url is string {
+  return url?.startsWith(REPLY_URL_PREFIX) === true;
+}
+
 /**
  * コマンドで動かした実行の失敗を、本人に返す。
  * 返せなくても投げない（Job の失敗にすると、キューが送り直してワークフローがもう一度動く）
  */
 export async function replyFailure(job: Job, run: RunResult, send: typeof fetch): Promise<void> {
   const { id: jobId, workflowId, source, replyUrl } = job;
-  if (replyUrl?.startsWith(REPLY_URL_PREFIX) !== true) {
+  if (!isReplyUrl(replyUrl)) {
     return;
   }
   for (const text of failureReplies([run])) {

@@ -9,6 +9,8 @@ export type CheckMessages = ConditionMessages & {
   fixToEdit: string;
   /** 定義が読めないあいだ、テスト実行のボタンに添える */
   fixToRun: string;
+  /** 画面からの操作を YAML に書き戻せなかった */
+  editFailed: string;
   stop: string;
   stopped: string;
   noRuns: string;
@@ -37,6 +39,7 @@ export const CHECK_MESSAGES: Record<"ja" | "en", CheckMessages> = {
     },
     fixToEdit: "定義にエラーがあるので、ここでは変えられない。YAML を直すか、↶ で元に戻す",
     fixToRun: "定義のエラーを直すと実行できる",
+    editFailed: "ここからは変えられない書き方（& や * など）がある。YAML を直接直す",
     stop: "止める",
     stopped: "テスト実行を止めた",
     noRuns: "まだ実行していない",
@@ -63,6 +66,8 @@ export const CHECK_MESSAGES: Record<"ja" | "en", CheckMessages> = {
     fixToEdit:
       "The definition has errors, so it can't be changed here. Fix the YAML, or undo with ↶",
     fixToRun: "Fix the errors in the definition to run it",
+    editFailed:
+      "The YAML uses anchors (& and *) or similar that can't be changed from here. Edit the YAML directly",
     stop: "Stop",
     stopped: "Test run stopped",
     noRuns: "No runs yet",

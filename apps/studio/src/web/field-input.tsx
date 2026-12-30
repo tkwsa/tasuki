@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import { fromText, toText } from "./edit/field-value.ts";
 import type { FieldSpec } from "./edit/step-catalog.ts";
 import type { Messages } from "./messages.ts";
+import { SelectInput } from "./select-input.tsx";
 import { VariableMenu } from "./variable-menu.tsx";
 
 type Props = {
@@ -12,6 +13,14 @@ type Props = {
   disabled: boolean;
   onCommit: (value: unknown) => void;
 };
+
+function invalidText(t: Messages, kind: FieldSpec["kind"]): string {
+  return kind === "number"
+    ? t.invalidNumber
+    : kind === "pattern"
+      ? t.invalidPattern
+      : t.invalidJson;
+}
 
 /**
  * ステップの項目 1 つ。打っているあいだは手元に持ち、離れたとき（1 行の項目は Enter でも）に YAML へ書く
@@ -44,24 +53,7 @@ export function FieldInput({ t, spec, value, variables, disabled, onCommit }: Pr
     );
   }
   if (spec.kind === "select") {
-    return (
-      <select
-        aria-label={spec.key}
-        value={toText(spec.kind, value)}
-        disabled={disabled}
-        onChange={function choose(event) {
-          onCommit(event.target.value === "" ? undefined : event.target.value);
-        }}
-      >
-        {(spec.options ?? []).map(function renderOption(option) {
-          return (
-            <option key={option} value={option}>
-              {option}
-            </option>
-          );
-        })}
-      </select>
-    );
+    return <SelectInput spec={spec} value={value} disabled={disabled} onCommit={onCommit} />;
   }
   // 条件がここに来るのは、フォームで表せない形のとき
   const isJson = spec.kind === "json" || spec.kind === "condition";
@@ -92,7 +84,7 @@ export function FieldInput({ t, spec, value, variables, disabled, onCommit }: Pr
       ) : (
         <input {...shared} onKeyDown={commitOnEnter} />
       )}
-      {invalid ? <span className="failed">{isJson ? t.invalidJson : t.invalidNumber}</span> : null}
+      {invalid ? <span className="failed">{invalidText(t, spec.kind)}</span> : null}
       {isJson ? <span className="muted">{t.jsonHint}</span> : null}
       {variables.length > 0 && spec.template === true ? (
         <VariableMenu

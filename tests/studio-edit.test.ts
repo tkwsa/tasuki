@@ -225,6 +225,10 @@ describe("フォームの値", function () {
     assert.deepEqual(fromText(limit, "x"), { ok: false });
     assert.deepEqual(fromText(limit, ""), { ok: false });
     assert.deepEqual(fromText(limit, "0"), { ok: true, value: 0 });
+    const pattern = { key: "matches", kind: "pattern", required: true } as const;
+    assert.deepEqual(fromText(pattern, "*x"), { ok: false });
+    assert.deepEqual(fromText(pattern, ""), { ok: false });
+    assert.deepEqual(fromText(pattern, "^x"), { ok: true, value: "^x" });
     const condition = STEP_FIELDS.filter[0];
     assert.ok(condition !== undefined);
     assert.deepEqual(fromText(condition, ""), { ok: false });

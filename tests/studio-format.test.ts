@@ -151,6 +151,91 @@ steps:
   });
 });
 
+describe("書き戻しで中身を変えない", () => {
+  const head = "id: a\nname: A\ntrigger: { type: command, command: /a }\n";
+
+  it("4 字下げで、空白から始まる複数行の文字列があっても変えない", () => {
+    const source = `${head}steps:
+    - id: one
+      type: template
+      text: |4
+            字下げした行
+          次の行
+    - id: two
+      type: http
+      url: https://example.com
+`;
+    const next = setStepField(source, "steps.1", "url", "https://example.org") ?? "";
+    assert.equal(next, source.replace("example.com", "example.org"));
+    const spaced = setStepField(source, "steps.1", "body", "  a\nb") ?? "";
+    assert.equal(rawStep(spaced, "steps.1")?.body, "  a\nb");
+    assert.deepEqual(rawStep(spaced, "steps.0"), rawStep(source, "steps.0"));
+  });
+
+  it("\\n を含む長い文字列や末尾のカンマがあっても、ほかの行はそのまま残す", () => {
+    const source = `${head}steps:
+- id: one
+  type: slack.post
+  text: "*{{ trigger.text }}* の件です。\\n詳しくは {{ trigger.user }} に聞いてください"
+
+
+- {id: two, type: set, values: {list: [a, b,],}}
+- id: three
+  type: wait
+  seconds: 1   # 待つ
+`;
+    const next = setStepField(source, "steps.2", "seconds", 2) ?? "";
+    assert.equal(next, source.replace("seconds: 1   #", "seconds: 2 #"));
+  });
+
+  it("アンカーで共有している値は画面から変えず、参照先が消える操作もしない", () => {
+    const source = `${head}steps:
+  - { id: one, type: template, text: x, if: &cond { value: a, equals: a } }
+  - { id: two, type: template, text: y, if: *cond }
+`;
+    assert.equal(setStepField(source, "steps.0", "if", { value: "a", equals: "b" }), null);
+    assert.equal(removeStep(source, "steps.0"), null);
+    // 参照している側だけを変えるのはよい
+    const next = setStepField(source, "steps.1", "if", { value: "a", equals: "b" }) ?? "";
+    assert.deepEqual(rawStep(next, "steps.0")?.if, { value: "a", equals: "a" });
+    assert.deepEqual(rawStep(next, "steps.1")?.if, { value: "a", equals: "b" });
+  });
+
+  it("数値のキーを重ねて書かない", () => {
+    const source = `${head}steps:
+  - id: one
+    type: set
+    values:
+      1: a # いち
+      b: c
+`;
+    const next = setStepField(source, "steps.0", "values", { 1: "a", b: "d" });
+    assert.equal(next, source.replace("b: c", "b: d"));
+  });
+
+  it("比べ方を先に書いた条件でも、途中を消したときにコメントがずれない", () => {
+    const source = `${head}steps:
+  - id: one
+    type: filter
+    condition:
+      all:
+        - equals: a # 一
+          value: a
+        - equals: b # 二
+          value: b
+        - equals: c # 三
+          value: c
+`;
+    const next = setStepField(source, "steps.0", "condition", {
+      all: [
+        { value: "a", equals: "a" },
+        { value: "c", equals: "c" },
+      ],
+    });
+    assert.equal(next, source.replace("        - equals: b # 二\n          value: b\n", ""));
+  });
+});
+
 describe("条件のフォーム", () => {
   it("書いてある条件を読み、同じ形で書き戻す", () => {
     for (const raw of [
@@ -182,6 +267,7 @@ describe("条件のフォーム", () => {
     assert.equal(withOperator(row, "exists").operand, true);
     assert.equal(withOperator(NEW_ROW, "equals").operand, "");
     assert.equal(withOperator(NEW_ROW, "matches").operand, ".");
+    assert.equal(withOperator({ ...row, operand: "*障害*" }, "matches").operand, "\\*障害\\*");
     assert.equal(withOperator({ ...row, operator: "gt", operand: 3 }, "contains").operand, "3");
   });
 });
@@ -236,6 +322,13 @@ onError:
     assert.deepEqual(wrong("steps.1.steps.0", "{{ steps.two }}"), ["later"]);
     assert.deepEqual(wrong("steps.1.steps.0", "{{ steps.each }}"), ["self"]);
     assert.deepEqual(wrong("onError.0", "{{ steps.one }}"), ["inLoop"]);
+  });
+
+  it("描画されない所（matches の正規表現・model）は調べない", () => {
+    const next = setStepField(source, "steps.0", "if", { value: "a", matches: "{{ name }}" }) ?? "";
+    assert.deepEqual(problems(next), []);
+    const other = setStepField(source, "steps.0", "if", { value: "a", equals: "{{ name }}" }) ?? "";
+    assert.deepEqual(problems(other), [["steps.0", "name", "name"]]);
   });
 
   it("メニューに出す値は、どのステップでも引ける", () => {

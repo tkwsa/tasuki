@@ -96,5 +96,5 @@ export function useWorkspace(props: WorkspaceProps, simulate: boolean) {
   }
 
   const panel = { live, runs, tab, payload, payloadError, setTab, setPayload, openRun };
-  return { ...view, ...panel, edit, select, save, testRun, stop };
+  return { ...view, ...panel, edit, setNotice, select, save, testRun, stop };
 }

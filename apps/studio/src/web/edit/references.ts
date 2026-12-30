@@ -16,11 +16,18 @@ function stringsIn(value: unknown): string[] {
   if (typeof value === "string") {
     return [value];
   }
-  return typeof value === "object" && value !== null ? Object.values(value).flatMap(stringsIn) : [];
+  if (typeof value !== "object" || value === null) {
+    return [];
+  }
+  // matches の相手は正規表現で、テンプレートとして描画されない
+  const { operand, ...rest } = value as { operand?: unknown; operator?: unknown };
+  const skipped = rest.operator === "matches";
+  return Object.values(skipped ? rest : { ...rest, operand }).flatMap(stringsIn);
 }
 
 function ownStrings(step: Step): string[] {
-  return stringsIn(step.type === "loop" ? { ...step, steps: [] } : step);
+  // model と timezone は描画されない
+  return stringsIn({ ...step, steps: [], model: "", timezone: "" });
 }
 
 /** at のステップから、target のステップの出力を引けるか */

@@ -72,6 +72,10 @@ export function withOperator({ value, operator: old, operand }: Row, operator: O
     return { value, operator, operand: usable ? number : 0 };
   }
   const text = OPERATORS[old] === "boolean" ? "" : String(operand);
-  // matches は空にできないので、何にでも合う形から始める
-  return { value, operator, operand: operator === "matches" && text === "" ? "." : text };
+  if (operator !== "matches" || old === "matches") {
+    return { value, operator, operand: text };
+  }
+  // 書いてあった文字のとおりに合う正規表現にする。空は書けないので、何にでも合う形から始める
+  const literal = text.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&");
+  return { value, operator, operand: literal === "" ? "." : literal };
 }

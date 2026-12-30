@@ -1,8 +1,8 @@
 import type { StepType } from "@tasuki/core/workflow/schema.ts";
 
-/** フォームの入力の種類。condition は条件のフォーム、json はオブジェクトや配列（条件・ヘッダーなど）を JSON で書く */
+/** フォームの入力の種類。condition は条件のフォーム、pattern は正規表現、json はオブジェクトや配列（条件・ヘッダーなど）を JSON で書く */
 export type FieldKind =
-  "text" | "multiline" | "number" | "boolean" | "select" | "json" | "condition";
+  "text" | "multiline" | "number" | "boolean" | "select" | "json" | "condition" | "pattern";
 
 /**
  * template はテンプレートとして描画する項目（{{ }} を入れるメニューを出す）。

@@ -83,6 +83,7 @@ export function BottomPanel(props: Props) {
             runs={props.runs}
             version={version}
             selected={run?.id}
+            disabled={props.live.running}
             onSelect={props.onOpenRun}
           />
         ) : null}

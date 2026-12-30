@@ -5,6 +5,17 @@ import type { Messages } from "./messages.ts";
 
 const VALUE: FieldSpec = { key: "value", kind: "text", template: true, required: true };
 
+/** 比べる相手の欄。正規表現はテンプレートとして描画されないので、値を入れるメニューを出さない */
+function operandSpec(t: Messages, operator: Operator): FieldSpec {
+  const base = { key: t.operand, required: true } as const;
+  if (operator === "matches") {
+    return { ...base, kind: "pattern" };
+  }
+  return OPERATORS[operator] === "number"
+    ? { ...base, kind: "number" }
+    : { ...base, kind: "text", template: true };
+}
+
 type Props = {
   t: Messages;
   row: Row;
@@ -19,16 +30,7 @@ type Props = {
 export function ConditionRow({ t, row, variables, disabled, onChange, onRemove }: Props) {
   const { value, operator, operand } = row;
   const kind = OPERATORS[operator];
-  const spec: FieldSpec =
-    kind === "number"
-      ? { key: t.operand, kind: "number", required: true }
-      : // 正規表現はテンプレートとして描画されない
-        {
-          key: t.operand,
-          kind: "text",
-          required: true,
-          ...(operator === "matches" ? {} : TEMPLATE),
-        };
+  const spec = operandSpec(t, operator);
   return (
     <div className="condition-row">
       <FieldInput
@@ -91,5 +93,3 @@ export function ConditionRow({ t, row, variables, disabled, onChange, onRemove }
     </div>
   );
 }
-
-const TEMPLATE = { template: true } as const;

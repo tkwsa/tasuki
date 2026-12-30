@@ -1,7 +1,20 @@
-import { isMap, isScalar } from "yaml";
+import { isMap, isNode, isScalar, visit } from "yaml";
 import { printEdited } from "./keep-format.ts";
 import { mergeNode } from "./merge-node.ts";
 import { open, toKeys } from "./yaml-document.ts";
+
+/** 中のどこかに、ほかの所から参照できる印（&name）が付いているか */
+function hasAnchor(node: unknown): boolean {
+  let found = false;
+  if (isNode(node)) {
+    visit(node, {
+      Value(_key, value) {
+        found ||= value.anchor !== undefined;
+      },
+    });
+  }
+  return found;
+}
 
 /** ステップの項目を書き換える。value が undefined なら項目を消す */
 export function setStepField(
@@ -18,6 +31,9 @@ export function setStepField(
   const current = document.getIn(keys, true);
   if (value === undefined) {
     document.deleteIn(keys);
+  } else if (hasAnchor(current)) {
+    // 直すと、同じアンカーを使うほかの所まで変わる
+    return null;
   } else {
     // 変わった値だけを直し、コメントや引用符の種類は残す
     document.setIn(keys, mergeNode(document, current, value));

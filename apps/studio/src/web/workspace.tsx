@@ -22,7 +22,8 @@ export function Workspace(props: Props) {
   const testMode = useTestMode(props.externalCalls);
   const ws = useWorkspace(props, testMode.simulate);
   const workflow = ws.draft.parsed.ok ? ws.draft.parsed.workflow : null;
-  const gui = useGuiEdit({ source: ws.draft.source, workflow, readOnly, edit: ws.edit });
+  const { edit, setNotice } = ws;
+  const gui = useGuiEdit({ t, source: ws.draft.source, workflow, readOnly, edit, setNotice });
   const narrow = useNarrow();
   const view = useViewMode(narrow, gui.selected);
   const commands = useRef<EditorCommands | null>(null);

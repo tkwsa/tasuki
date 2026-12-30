@@ -12,6 +12,14 @@ export function toText(kind: FieldKind, value: unknown): string {
   return typeof value === "string" ? value : String(value);
 }
 
+function isPattern(text: string): boolean {
+  try {
+    return new RegExp(text) !== null;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * フォームの文字列を YAML に書く値にする。空なら undefined（項目を消す）。ただし省けない文字列の項目は
  * "" を書き、文字列の項目は空白だけでもそのまま書く。
@@ -34,6 +42,9 @@ export function fromText(
       return { ok: false };
     }
     return { ok: true, value: Number.isFinite(number) ? number : text };
+  }
+  if (kind === "pattern") {
+    return isPattern(text) ? { ok: true, value: text } : { ok: false };
   }
   if (kind !== "json" && kind !== "condition") {
     return { ok: true, value: text };

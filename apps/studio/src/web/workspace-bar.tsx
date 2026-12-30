@@ -50,7 +50,7 @@ export function WorkspaceBar(props: Props) {
       {props.version === undefined ? null : <DefinitionVersion t={t} version={props.version} />}
       <WarningChip t={t} warnings={props.warnings} onSelect={props.onSelect} />
       {props.dirty ? <span className="chip">{t.unsaved}</span> : null}
-      {props.notice === null ? null : <span className="chip ok">{props.notice}</span>}
+      {props.notice === null ? null : <span className="chip">{props.notice}</span>}
       {props.readOnly ? (
         <span className="muted read-only">{props.canTest ? t.readOnlyNote : t.viewOnlyNote}</span>
       ) : null}

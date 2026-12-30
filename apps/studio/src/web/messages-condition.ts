@@ -12,6 +12,7 @@ export type ConditionMessages = {
   addCondition: string;
   removeCondition: string;
   invalidNumber: string;
+  invalidPattern: string;
 };
 
 export const CONDITION_MESSAGES: Record<"ja" | "en", ConditionMessages> = {
@@ -41,6 +42,7 @@ export const CONDITION_MESSAGES: Record<"ja" | "en", ConditionMessages> = {
     addCondition: "条件を足す",
     removeCondition: "この条件を消す",
     invalidNumber: "数値にする",
+    invalidPattern: "正規表現として読めない",
   },
   en: {
     conditionMode: "How conditions combine",
@@ -68,5 +70,6 @@ export const CONDITION_MESSAGES: Record<"ja" | "en", ConditionMessages> = {
     addCondition: "Add a condition",
     removeCondition: "Remove this condition",
     invalidNumber: "Enter a number",
+    invalidPattern: "Not a valid regular expression",
   },
 };

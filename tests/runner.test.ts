@@ -86,6 +86,7 @@ describe("テスト実行の http", () => {
       add: async () => {
         throw new Error("disk full");
       },
+      addIfMissing: async () => undefined,
       list: async () => [],
       get: async () => undefined,
     };
@@ -111,11 +112,12 @@ describe("テスト実行の http", () => {
         }
       },
     };
-    await createRunner(fakeDeps(), { ...flaky, list: async () => [], get: async () => undefined })(
-      load(steps),
-      {},
-      { id: "job-1", mode: "live", source: "slack" },
-    );
+    await createRunner(fakeDeps(), {
+      ...flaky,
+      addIfMissing: async () => undefined,
+      list: async () => [],
+      get: async () => undefined,
+    })(load(steps), {}, { id: "job-1", mode: "live", source: "slack" });
     assert.deepEqual(
       (await history.list()).map(({ id }) => id),
       ["job-1"],

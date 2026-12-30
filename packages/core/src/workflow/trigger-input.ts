@@ -25,6 +25,21 @@ const SAMPLE_USER = "U0123456789";
 const SAMPLE_CHANNEL = "C0123456789";
 const SAMPLE_BOT = "B0123456789";
 const SAMPLE_ALERT = "[ALERT] API error rate is 7% (threshold 5%)";
+/** 本物の payload のうち、よく使う項目だけ。無いイベントは空の payload で試す */
+const SAMPLE_PAYLOADS = new Map<string, JsonObject>([
+  [
+    "workflow_run",
+    {
+      workflow_run: {
+        name: "CI",
+        conclusion: "failure",
+        html_url: "https://github.com/example/app/actions/runs/1",
+        jobs_url: "https://api.github.com/repos/example/app/actions/runs/1/jobs",
+      },
+      repository: { full_name: "example/app" },
+    },
+  ],
+]);
 
 /**
  * 画面からテスト実行するときの、トリガーごとのサンプル入力。
@@ -54,7 +69,7 @@ export function sampleInput(trigger: Trigger, now: Date = new Date()): JsonObjec
         event,
         action,
         delivery: "sample",
-        payload: {},
+        payload: SAMPLE_PAYLOADS.get(event) ?? {},
       });
     }
   }

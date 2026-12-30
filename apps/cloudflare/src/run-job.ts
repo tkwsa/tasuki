@@ -17,7 +17,7 @@ import { RUN, stepStarts } from "./step-starts.ts";
 /**
  * Job を 1 つ動かす。時間切れや Worker の再起動で途中で切れると、エンジンは履歴を残せないので、
  * 失敗したことだけをここで残す。ワークフローの失敗では instance は完了になり、step の戻り値と履歴・ログに失敗が出る。
- * instance がエラーになるのは、途中で切れたときだけ
+ * instance がエラーになるのは、途中で切れたか、動かせなかったとき
  */
 export async function runJob(
   env: TasukiEnv,

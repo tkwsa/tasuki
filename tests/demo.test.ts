@@ -107,6 +107,21 @@ describe("デモ", () => {
     assert.equal(input.threadTs, run.trigger.ts);
   });
 
+  it("CI の失敗の見本は、失敗したジョブだけを集めて LLM に渡し、投稿する", async () => {
+    const samples = await readAllFiles(directoryFiles("workflows"));
+    for (const source of [sources["ci-failure"], samples["ci-failure"]]) {
+      const body = { id: "ci-failure", source, payload: null };
+      const response = await app.request("/api/test", json("POST", body));
+      const run = (await response.json()) as RunResult;
+      assert.equal(run.status, "succeeded", JSON.stringify(run.error));
+      const input = (id: string) => JSON.stringify(run.steps.find((step) => step.id === id)?.input);
+      assert.match(input("triage"), /Run tests/);
+      // 成功したジョブは、空の要素としても残さない
+      assert.doesNotMatch(input("triage"), /Run lint|null/);
+      assert.match(input("post"), /example\/app.*Simulated reply.*actions\/runs\/1/);
+    }
+  });
+
   it("LLM の出力を固定すると、模擬の返答の代わりに Slack の投稿に使う", async () => {
     const pins = { summary: { text: "手で書いた要約" } };
     const response = await app.request(

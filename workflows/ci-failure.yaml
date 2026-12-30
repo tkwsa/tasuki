@@ -1,0 +1,57 @@
+id: ci-failure
+name: CI の失敗の一次調査
+description: GitHub Actions が失敗したら、失敗したジョブを集めて Claude に読ませ、チャンネルに投稿する
+# GitHub の Webhook で「Workflow runs」を送る。channel は 2 か所とも自分のチャンネルに変える。
+# Claude に渡すのは先頭の 100 ジョブのうち失敗したものの、ステップの名前・結果・時刻。ログの中身は読まない
+trigger:
+  type: webhook
+  provider: github
+  events: [workflow_run.completed]
+  secretEnv: WEBHOOK_SECRET_GITHUB
+steps:
+  - id: failed
+    type: filter
+    condition:
+      value: "{{ trigger.payload.workflow_run.conclusion }}"
+      equals: failure
+  - id: jobs
+    type: http
+    url: "{{ trigger.payload.workflow_run.jobs_url }}?per_page=100"
+    headers:
+      Accept: application/vnd.github+json
+      User-Agent: tasuki
+      # private リポジトリでは（回数の制限に当たるときも）、Actions を読めるトークンを環境変数に入れて次の行を使う
+      # Authorization: Bearer {{ env.WF_GITHUB_TOKEN }}
+  - id: each
+    type: loop
+    items: "{{ steps.jobs.body.jobs }}"
+    steps:
+      - id: only-failed
+        type: filter
+        condition:
+          value: "{{ item.conclusion }}"
+          equals: failure
+      - id: job
+        type: set
+        values:
+          name: "{{ item.name }}"
+          steps: "{{ item.steps }}"
+  - id: triage
+    type: llm
+    system: CI の失敗したジョブとステップを読み、どこで失敗したかと、最初に見る所を短く書く。推測は推測と書く。
+    prompt: |
+      次の失敗したジョブについて、日本語で 3 行以内にまとめて。
+      {{ steps.each | json }}
+    effort: low
+  - id: post
+    type: slack.post
+    channel: C0123456789
+    text: |
+      {{ trigger.payload.repository.full_name }} の「{{ trigger.payload.workflow_run.name }}」が失敗した
+      {{ steps.triage.text }}
+      {{ trigger.payload.workflow_run.html_url }}
+onError:
+  - id: report-failure
+    type: slack.post
+    channel: C0123456789
+    text: "CI の失敗を調べられなかった（{{ error.stepId }}: {{ error.message }}）"

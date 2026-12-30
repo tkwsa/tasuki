@@ -96,24 +96,27 @@ Slack が同じイベントを送り直しても、ワークフローごとに 1
 | Cloudflare Workers | サーバーを管理したくない。push でデプロイし、画面はログインした人にだけ見せる | [docs/cloudflare.ja.md](docs/cloudflare.ja.md)     |
 | 自分のサーバー     | 常駐できるサーバーか、Cloud Run などのコンテナの環境がある                    | [docs/self-hosting.ja.md](docs/self-hosting.ja.md) |
 
+動かし方によって、二重に動かさない仕組みや、途中で止まったときの扱いが違う。選ぶ前に[保証することの違い](docs/guarantees.ja.md)を見ておく。
+
 ## サンプル
 
 `workflows/` に入っているもの。[デモ](https://tasuki.tkwsa.dev/demo/)でも、ほぼ同じものを英語で動かせる。
 
-| 定義               | 起動                    | 見どころ                                                                                           |
-| ------------------ | ----------------------- | -------------------------------------------------------------------------------------------------- |
-| `hello`            | メッセージ              | スレッドで返事する、一番小さい形                                                                   |
-| `ask`              | メンション              | 受けた文を返す                                                                                     |
-| `github-status`    | `/gh-status`            | HTTP で取って投稿する。失敗したら `onError` で知らせる                                             |
-| `daily-report`     | 平日 9 時               | 定期実行。`channel` を自分のチャンネルに変えて使う                                                 |
-| `github-incidents` | `/gh-incidents`         | `filter`・`loop` でそろえた内容を、`llm` で要約する                                                |
-| `recent-incidents` | `/gh-recent`            | `latest-incidents` を `workflow` で呼び、`list` で並べ替えて絞った結果を使う                       |
-| `alert-triage`     | 監視ツールの Slack 通知 | `[ALERT` か `[FIRING` で始まる bot の投稿を `llm` に読ませる。`pattern` は通知の文に合わせて変える |
+| 定義               | 起動                    | 見どころ                                                                                                       |
+| ------------------ | ----------------------- | -------------------------------------------------------------------------------------------------------------- |
+| `hello`            | メッセージ              | スレッドで返事する、一番小さい形                                                                               |
+| `ask`              | メンション              | 受けた文を返す                                                                                                 |
+| `github-status`    | `/gh-status`            | HTTP で取って投稿する。失敗したら `onError` で知らせる                                                         |
+| `daily-report`     | 平日 9 時               | 定期実行。`channel` を自分のチャンネルに変えて使う                                                             |
+| `github-incidents` | `/gh-incidents`         | `filter`・`loop` でそろえた内容を、`llm` で要約する                                                            |
+| `recent-incidents` | `/gh-recent`            | `latest-incidents` を `workflow` で呼び、`list` で並べ替えて絞った結果を使う                                   |
+| `alert-triage`     | 監視ツールの Slack 通知 | `[ALERT` か `[FIRING` で始まる bot の投稿を `llm` に読ませる。`pattern` は通知の文に合わせて変える             |
+| `ci-failure`       | GitHub の Webhook       | GitHub Actions の失敗したジョブを `http` と `loop` で集め、`llm` に読ませて投稿する。`channel` は 2 か所変える |
 
 テスト実行は、既定では外部を呼ばない。
 
 - `alert-triage` は、API キーも料金も無しで最後まで試せる
-- `github-` で始まるものと `recent-incidents` は、`http` の応答が空になるので、途中で終わるか失敗する。応答の要るステップの出力を固定するか、「実際に呼ぶ」に切り替えて試す（`github-incidents` では Claude API の料金もかかる）
+- `github-` で始まるものと `recent-incidents`・`ci-failure` は、`http` の応答が空になるので、途中で終わるか失敗する。応答の要るステップの出力を固定するか、「実際に呼ぶ」に切り替えて試す（`github-incidents` と `ci-failure` では Claude API の料金もかかる）。`ci-failure` の見本の入力は架空のリポジトリなので、「実際に呼ぶ」では、入力の `payload` の値を、GitHub の配信の画面にある Payload に置き換える
 - デモでは作り物の応答が返るので、どれも最後まで動く
 
 ## ワークフローの書き方

@@ -12,6 +12,8 @@ export type CheckMessages = ConditionMessages & {
   /** 画面からの操作を YAML に書き戻せなかった */
   editFailed: string;
   stop: string;
+  /** 下の段の入力のタブ。狭い画面で出す短い名前 */
+  testInputShort: string;
   stopped: string;
   noRuns: string;
   /** まだ実行していないとき、試し方を添える */
@@ -41,6 +43,7 @@ export const CHECK_MESSAGES: Record<"ja" | "en", CheckMessages> = {
     fixToRun: "定義のエラーを直すと実行できる",
     editFailed: "ここからは変えられない書き方（& や * など）がある。YAML を直接直す",
     stop: "止める",
+    testInputShort: "入力",
     stopped: "テスト実行を止めた",
     noRuns: "まだ実行していない",
     tryRun: "まだ実行していない。上の「▶ テスト実行」を押すと、ここに結果が出る",
@@ -69,6 +72,7 @@ export const CHECK_MESSAGES: Record<"ja" | "en", CheckMessages> = {
     editFailed:
       "The YAML uses anchors (& and *) or similar that can't be changed from here. Edit the YAML directly",
     stop: "Stop",
+    testInputShort: "Input",
     stopped: "Test run stopped",
     noRuns: "No runs yet",
     tryRun: "No runs yet. Press ▶ Test run above to see the result here",

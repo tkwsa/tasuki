@@ -39,12 +39,3 @@ button.chip {
   background: transparent;
   cursor: pointer;
 }
-
-.demo-guide {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 2px 14px;
-  margin: 0;
-  padding: 0;
-  list-style-position: inside;
-}

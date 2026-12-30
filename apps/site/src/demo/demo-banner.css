@@ -1,0 +1,37 @@
+/* デモの説明の帯。画面を狭めないよう、試し方は開いたときだけ広がる */
+.demo-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 14px;
+  padding: 4px 16px;
+  background: var(--wanoiro-accent);
+  color: var(--wanoiro-on-accent);
+  font-size: 13px;
+}
+
+.demo-banner button {
+  padding: 2px 6px;
+  border: 0;
+  text-decoration: underline;
+}
+
+.demo-banner .demo-close {
+  margin-left: auto;
+  text-decoration: none;
+}
+
+.demo-guide {
+  display: flex;
+  flex-wrap: wrap;
+  flex-basis: 100%;
+  gap: 2px 14px;
+  margin: 0;
+  padding: 0;
+  list-style-position: inside;
+}
+
+.demo-note {
+  flex-basis: 100%;
+  margin: 0;
+}

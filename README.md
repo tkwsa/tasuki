@@ -265,21 +265,21 @@ trigger:
 
 Each event is one line. `jobId` (receiving and queueing) and `runId` (the run and its history) hold the same value, so one ID follows an event from arrival to the end of the run.
 
-| `event`                                 | Meaning                                                                                                                                                              |
-| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `job.queued`                            | A received event was queued                                                                                                                                          |
-| `job.duplicate` / `job.already_ran`     | The same event arrived again, so it didn't run                                                                                                                       |
-| `job.enqueue_failed`                    | It couldn't be queued. Slack resends it over HTTP, and scheduled runs are tried once more (a later `job.queued` with the same ID means it was queued)                |
-| `job.throttled`                         | Too many runs triggered by a bot's posts, so it didn't run                                                                                                           |
-| `job.version_changed`                   | The definition changed after the job was queued (warn). `queuedVersion` is the version when it was queued, `version` the current one                                 |
-| `run.started` / `run.finished`          | The start and end of a run. When `status` is `failed`, `stepId` and `error` say why                                                                                  |
-| `run.history_failed`                    | The run finished but couldn't be saved to the history. `status` is the run's result                                                                                  |
-| `run.interrupted`                       | The run was cut off partway. Whether its posts and other side effects went out is unknown, so it isn't run again automatically                                       |
-| `job.claim_failed`                      | tasuki couldn't check whether this job had already run. With `RUNS_DB` on Firestore or a separate Worker, it doesn't run and waits for the queue to resend it        |
-| `job.state_failed` / `job.sweep_failed` | The job's state couldn't be written / interrupted jobs couldn't be looked up. The run's result isn't affected                                                        |
-| `state.not_shared`                      | On Cloud Run, `RUNS_DB` is still a file or memory (warn), so every instance keeps its own records                                                                    |
-| `job.reply_failed`                      | The failure couldn't be sent back to the person who typed the command                                                                                                |
-| `request.rejected`                      | Refused because the signature or token didn't match, or the secret is missing (with `SLACK_MODE=http` on your own server, signature mismatches appear in Bolt's log) |
+| `event`                                 | Meaning                                                                                                                                                                                                              |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `job.queued`                            | A received event was queued                                                                                                                                                                                          |
+| `job.duplicate` / `job.already_ran`     | The same event arrived again, so it didn't run                                                                                                                                                                       |
+| `job.enqueue_failed`                    | It couldn't be queued. Slack resends it over HTTP, and scheduled runs are tried once more (a later `job.queued` with the same ID means it was queued)                                                                |
+| `job.throttled`                         | Too many runs triggered by a bot's posts, so it didn't run                                                                                                                                                           |
+| `job.version_changed`                   | The definition changed after the job was queued (warn). `queuedVersion` is the version when it was queued, `version` the current one                                                                                 |
+| `run.started` / `run.finished`          | The start and end of a run. When `status` is `failed`, `stepId` and `error` say why                                                                                                                                  |
+| `run.history_failed`                    | The run finished but couldn't be saved to the history. `status` is the run's result                                                                                                                                  |
+| `run.interrupted`                       | The run was cut off partway. Whether its posts and other side effects went out is unknown, so it isn't run again automatically                                                                                       |
+| `job.claim_failed`                      | tasuki couldn't check whether this job had already run. With `RUNS_DB` on Firestore or a separate Worker, it doesn't run and waits for the queue to resend it (`QUEUE=memory` doesn't resend, so that event is lost) |
+| `job.state_failed` / `job.sweep_failed` | The job's state couldn't be written / interrupted jobs couldn't be looked up. The run's result isn't affected                                                                                                        |
+| `state.not_shared`                      | On Cloud Run, `RUNS_DB` is still a file or memory (warn), so every instance keeps its own records                                                                                                                    |
+| `job.reply_failed`                      | The failure couldn't be sent back to the person who typed the command                                                                                                                                                |
+| `request.rejected`                      | Refused because the signature or token didn't match, or the secret is missing (with `SLACK_MODE=http` on your own server, signature mismatches appear in Bolt's log)                                                 |
 
 - A failed live run is logged as an error (a failed test run as info). A `runId` with a start but no end was cut off partway
 - The default is readable text. `LOG_FORMAT=json` writes one-line JSON, which services such as Cloud Logging can filter by field. On Cloudflare the default is JSON
@@ -346,6 +346,7 @@ The repository is a pnpm workspace with one package per part (see [docs/self-hos
 | ----------------- | ----------------------------------------------------------------------------------------------- |
 | `packages/core`   | Workflow definitions (schema), the engine, the definition store, run history and the job queues |
 | `packages/llm`    | The Claude API client for `llm` steps and the concurrency limit                                 |
+| `packages/gcp`    | Shared job state and run history on Firestore, and GCP access tokens                            |
 | `apps/gateway`    | Receives Slack events, schedules and webhooks, and queues jobs                                  |
 | `apps/studio`     | The UI: the JSON API (`src/server/`) and the React app (`src/web/`)                             |
 | `apps/worker`     | Receives queued jobs and runs the workflows                                                     |

@@ -1,4 +1,5 @@
 import type { JobRecord, JobRecords, StoredJob } from "@tasuki/core/jobs/job-store.ts";
+import { logEvent } from "@tasuki/core/log.ts";
 import type { Firestore } from "./firestore.ts";
 import type { Document, Fields } from "./firestore-values.ts";
 
@@ -46,7 +47,16 @@ export function firestoreJobRecords(db: Firestore): JobRecords {
     },
     async expired(now) {
       const where = { field: "leaseUntil", op: "LESS_THAN", value: new Date(now) } as const;
-      return (await db.query(COLLECTION, { where, limit: SWEEP_LIMIT })).map(toStored);
+      const documents = await db.query(COLLECTION, { where, limit: SWEEP_LIMIT });
+      return documents.flatMap(function read(document) {
+        try {
+          return [toStored(document)];
+        } catch (error) {
+          // 読めない 1 件のせいで、ほかの Job を閉じられなくならないように
+          logEvent("error", "job.sweep_failed", { error: (error as Error).message });
+          return [];
+        }
+      });
     },
   };
 }

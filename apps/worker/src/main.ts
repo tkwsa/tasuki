@@ -11,6 +11,7 @@ import { createJobHandler } from "@tasuki/core/jobs/handle-job.ts";
 import { workerTokenFromEnv } from "@tasuki/core/jobs/job.ts";
 import { watchInterrupted } from "@tasuki/core/jobs/run-claimed.ts";
 import { configureLogsFromEnv } from "@tasuki/core/log-env.ts";
+import { trackInFlight } from "@tasuki/core/workflow/runner.ts";
 import { openWorkflowStore } from "@tasuki/core/workflow/store-fs.ts";
 import { createWorkerApp } from "./app.ts";
 import { openRunState } from "./run-state.ts";
@@ -31,8 +32,9 @@ const runtime = createWorkerRuntime(store, history, function slack() {
 });
 const runOtherVersion = booleanEnv("RUN_OTHER_VERSION");
 const deps = { store, run: runtime.run, history, fetch, jobs, runOtherVersion };
-const handle = createJobHandler(deps);
-const app = createWorkerApp(handle, token);
+// 取るところから状態を残し終えるまでを待てるよう、実行だけでなく Job ごと数える
+const inFlight = trackInFlight(createJobHandler(deps));
+const app = createWorkerApp(inFlight.run, token);
 const server = serve({ fetch: app.fetch, port: PORT, hostname: HOST }, function (info) {
   console.info(`[worker] http://${HOST}:${info.port}/jobs で受ける（定義: ${WORKFLOWS_DIR}）`);
 });
@@ -41,5 +43,5 @@ watchInterrupted(jobs);
 
 onShutdown(async function stop() {
   server.close();
-  await runtime.drain(SHUTDOWN_GRACE_MS);
+  await inFlight.drain(SHUTDOWN_GRACE_MS);
 });

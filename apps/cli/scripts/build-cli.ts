@@ -40,7 +40,7 @@ const bundled = Object.keys(server.metafile.inputs).filter(function (path) {
 if (bundled.length > 0) {
   throw new Error(`apps/cli/package.json の dependencies に無い:\n${bundled.join("\n")}`);
 }
-// Cloudflare と画面には、GCP の置き場所を持ち込まない
+// Cloudflare の Worker には、GCP の置き場所を持ち込まない
 for (const [output, { inputs }] of Object.entries(server.metafile.outputs)) {
   const gcp = Object.keys(inputs).filter(function (path) {
     return path.includes("packages/gcp/");

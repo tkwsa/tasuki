@@ -1,3 +1,4 @@
+const TIMEOUT_MS = 10_000;
 const METADATA_TOKEN_URL =
   "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token";
 
@@ -9,7 +10,10 @@ export function metadataAccessToken(send: typeof fetch): () => Promise<string> {
   let cached: { token: string; expiresAt: number } | null = null;
   let pending: Promise<string> | null = null;
   async function fetchToken(): Promise<string> {
-    const response = await send(METADATA_TOKEN_URL, { headers: { "metadata-flavor": "Google" } });
+    const response = await send(METADATA_TOKEN_URL, {
+      headers: { "metadata-flavor": "Google" },
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    });
     if (!response.ok) {
       throw new Error(`アクセストークンを取れなかった（${response.status}）`);
     }

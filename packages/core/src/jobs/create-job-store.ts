@@ -1,10 +1,12 @@
+import { logEvent } from "../log.ts";
 import type { RunHistory } from "../workflow/history.ts";
 import type { Job } from "./job.ts";
 import type { Claim, JobRecord, JobRecords, JobStore } from "./job-store.ts";
+import { startedRecord } from "./started-record.ts";
 import { sweepExpired } from "./sweep-jobs.ts";
 
-/** 延ばされなければ、この時間で途中で切れたとみなす。延ばすのは RENEW_MS ごとなので、2 回続けて失敗しても切れない */
-export const LEASE_MS = 3 * 60 * 1000;
+/** 延ばされなければ、この時間で途中で切れたとみなす。延ばすのは 1 分ごとなので、2 回続けて失敗しても切れない */
+export const LEASE_MS = 4 * 60 * 1000;
 
 // ほかの書き込みとぶつかったときに読み直す回数
 const MAX_TRIES = 5;
@@ -38,22 +40,8 @@ export function createJobStore({ records, history, now = Date.now }: Options): J
 
   async function claim(job: Job): Promise<Claim> {
     const attempt = crypto.randomUUID();
-    const at = new Date(now()).toISOString();
-    const { id, workflowId, version, queuedAt, source, trigger } = job;
-    const record: JobRecord = {
-      id,
-      workflowId,
-      ...(version === undefined ? {} : { version }),
-      ...(queuedAt === undefined ? {} : { queuedAt }),
-      source,
-      state: "running",
-      attempt,
-      deliveries: 1,
-      startedAt: at,
-      updatedAt: at,
-      leaseUntil: now() + LEASE_MS,
-      trigger,
-    };
+    const { id } = job;
+    const record = startedRecord(job, attempt, now(), LEASE_MS);
     if (await records.create(record)) {
       return { claimed: true, attempt };
     }
@@ -65,8 +53,11 @@ export function createJobStore({ records, history, now = Date.now }: Options): J
     if (found.attempt === attempt) {
       return { claimed: true, attempt };
     }
+    // 数えるだけなので、書けなくても断る（投げると、もう動かした Job を動かし直すことになりうる）
     await update(id, function count(current) {
       return { ...current, deliveries: current.deliveries + 1 };
+    }).catch(function report(error: unknown) {
+      logEvent("warn", "job.state_failed", { jobId: id, error: (error as Error).message });
     });
     return { claimed: false, state: found.state };
   }

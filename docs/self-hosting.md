@@ -6,7 +6,7 @@ Once you have finished "[Using it in your own repository](../README.md#using-it-
 
 - Run a single instance. With two, each one only checks its own records, so scheduled workflows run twice (they run once if the instances [share state through Firestore](#sharing-state-through-firestore))
 - Events that started running are remembered for 7 days in the same file as the run history (`RUNS_DB`), and don't run again if they arrive twice. With `RUNS_DB=memory` they are forgotten on restart
-- If the process stops partway through a run, the run is neither resumed nor restarted as long as `RUNS_DB` is kept, because its side effects would repeat. About 3 minutes after you start it again, the history shows the run as "Interrupted". Check how far it got, and trigger it again if needed
+- If the process stops partway through a run, the run is neither resumed nor restarted as long as `RUNS_DB` is kept, because its side effects would repeat. About 4 minutes after you start it again, the history shows the run as "Interrupted". Check how far it got, and trigger it again if needed
 - The UI has no authentication, so don't expose it
 
 Where a process can't stay up, receive over HTTP, and split the parts if you need to.
@@ -100,17 +100,18 @@ RUNS_DB="firestore://projects/<project>/databases/(default)"
    gcloud firestore fields ttls update expireAt --collection-group=tasuki_runs --enable-ttl
    ```
 
-Existing SQLite history isn't moved. Set `RUNS_DB` back to return to how it was.
+Existing SQLite history isn't moved. Set `RUNS_DB` back to return to the earlier history. Neither side knows about jobs that ran on the other, so an event delivered again around the switch runs again.
 
-**Viewing runs**: run the one-process version with the same `RUNS_DB`, no Slack tokens, `EXTERNAL_SCHEDULER=true` and `UI_READ_ONLY=true`. It receives nothing and shows the history of every Worker. The UI has no authentication, so don't expose it.
+**Viewing runs**: run the one-process version with the same `RUNS_DB`, no Slack tokens, `EXTERNAL_SCHEDULER=true` and `UI_READ_ONLY=true`. It receives nothing and shows the history of every Worker. It gets its token from the metadata server, so run it on GCP (a Compute Engine VM, for example). It has no authentication, so don't expose it; reach it through SSH port forwarding.
 
 **What is and isn't guaranteed**
 
 - Only one Worker can take a job, and a finished job doesn't run again after a restart. Jobs are remembered for 40 days and history is kept for 90 (with step 4; the actual deletion usually follows within 24 hours). The same job arriving after 40 days runs again
-- While a job runs, the Worker extends its 3-minute lease every minute. A job whose lease runs out is recorded as interrupted in the history and the logs (`run.interrupted`). Any running Worker or UI process looks for these once a minute; with zero instances they show up the next time one starts
+- While a job runs, the Worker extends its 4-minute lease every minute. A job whose lease runs out is recorded as interrupted in the history and the logs (`run.interrupted`). Any running Worker or UI process looks for these once a minute. With zero instances, or while a Cloud Run instance waits under the default setting (CPU only during requests), they show up at the next request or start
 - How far an interrupted job got (whether its Slack post went out, for example) is unknown, so it isn't run again automatically. Check, then trigger the event again
 - Side effects on other services can't be guaranteed to happen exactly once
 - When Firestore can't be reached, the job doesn't run and the Worker answers 500, leaving the retry to Cloud Tasks. Allow at least 2 attempts on the queue. With `QUEUE=memory` nothing resends it, so that event is lost (a `job.claim_failed` log remains)
+- If a write reaches Firestore but the answer is lost and the retries fail too, a job can be recorded as interrupted without having run a single step. It won't run when resent, so trigger it again
 
 **Rough cost**: each run takes 3 writes (start, end, history) and 1 read. Runs longer than a minute add 1 read and 1 write per minute. On top of that come 1 read per minute for each running process, up to 50 reads each time a run list opens, and deletions of expired records. The free tier covers 50,000 reads and 20,000 writes a day (TTL deletions aren't included). See [Firestore pricing](https://firebase.google.com/docs/firestore/pricing) for current prices.
 

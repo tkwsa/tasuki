@@ -127,6 +127,49 @@ for (const [name, open] of Object.entries(STORES)) {
       assert.deepEqual(await worker().claim(job), { claimed: false, state: "interrupted" });
     });
 
+    it("見つけたあと閉じきれなくても、次に途中で切れたものとして閉じて知らせる", async (t) => {
+      quiet(t);
+      const { worker, history, records, clock } = open();
+      await worker().claim(job);
+      await worker().claim({ ...job, id: "job-2" });
+      clock.now += LEASE_MS + 1;
+      const now = () => clock.now;
+      let failures = 0;
+      const flaky: JobRecords = {
+        ...records,
+        replace: async (record, revision) => {
+          if (record.id === "job-1") {
+            failures += 1;
+            throw new Error("down");
+          }
+          return records.replace(record, revision);
+        },
+      };
+      await createJobStore({ records: flaky, history, now }).sweep();
+      // 1 件閉じられなくても、残りは閉じる
+      assert.equal(failures, 1);
+      assert.equal((await records.get("job-2"))?.record.state, "interrupted");
+      const error = t.mock.method(console, "error", () => undefined);
+      await worker().sweep();
+      const record = (await records.get("job-1"))?.record;
+      assert.deepEqual([record?.state, record?.trigger], ["interrupted", { text: "hi" }]);
+      assert.match(String(error.mock.calls[0]?.arguments[0]), /run\.interrupted/);
+    });
+
+    it("届いた回数を書けなくても、もう動かした Job は断る", async (t) => {
+      quiet(t);
+      const { worker, history, records } = open();
+      await worker().claim(job);
+      const full: JobRecords = {
+        ...records,
+        replace: async () => {
+          throw new Error("disk full");
+        },
+      };
+      const jobs = claimOrRun(createJobStore({ records: full, history }));
+      assert.deepEqual(await jobs.claim(job), { claimed: false, state: "running" });
+    });
+
     it("期限を延ばしているあいだは、切れたとみなさない", async () => {
       const { worker, records, clock } = open();
       const jobs = worker();

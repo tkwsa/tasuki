@@ -1,3 +1,5 @@
+<img src="apps/studio/assets/icon.svg" width="96" alt="tasuki">
+
 # tasuki
 
 [![CI](https://github.com/tkwsa/tasuki/actions/workflows/ci.yml/badge.svg)](https://github.com/tkwsa/tasuki/actions/workflows/ci.yml)

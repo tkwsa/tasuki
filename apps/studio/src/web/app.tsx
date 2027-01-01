@@ -1,5 +1,6 @@
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { Group, Panel, Separator } from "react-resizable-panels";
+import mark from "../../assets/mark.svg";
 import type { StudioApi, StudioState, WorkflowSummary } from "./api-client.ts";
 import { Home } from "./home.tsx";
 import { MESSAGES } from "./messages.ts";
@@ -62,6 +63,7 @@ export function App({ api, banner }: Props) {
       {banner}
       <header className="studio-bar">
         <a className="logo" href="#/">
+          <img src={mark} alt="" />
           tasuki
         </a>
         {narrow && !atHome ? (

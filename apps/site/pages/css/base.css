@@ -38,8 +38,9 @@ footer {
   font-weight: 700;
   font-size: 1.2rem;
   text-decoration: none;
-  border-left: 4px solid var(--wanoiro-accent);
-  padding-left: 0.5rem;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
 }
 .top nav {
   display: flex;

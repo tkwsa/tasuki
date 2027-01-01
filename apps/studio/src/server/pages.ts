@@ -2,7 +2,7 @@ import type { Hono } from "hono";
 import type { Locale } from "./routes-deps.ts";
 import { studioShell } from "./shell.ts";
 
-/** 画面のファイル（studio.js と studio.css）を配る場所 */
+/** 画面のファイル（studio.js と studio.css、アイコン）を配る場所 */
 export const ASSETS = "/studio";
 
 /** 画面の入口と、以前の URL からの転送。ファイルの配り方は動かす場所で違うので含まない */

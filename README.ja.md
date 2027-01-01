@@ -1,4 +1,4 @@
-<img src="apps/studio/assets/icon.svg" width="96" alt="">
+<img src="apps/studio/assets/icon.svg" width="96" alt="tasuki">
 
 # tasuki
 

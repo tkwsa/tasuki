@@ -2,7 +2,7 @@ import { cp } from "node:fs/promises";
 import { join } from "node:path";
 import type { BuildOptions } from "esbuild";
 
-/** アイコンの置き場所。mark.svg は画面に埋め込み、ほかはそのまま配る */
+/** アイコンの置き場所。中身は全部配る（mark.svg は、画面には埋め込み、LP では配ったファイルを使う） */
 export const ICONS_DIR = join(import.meta.dirname, "..", "assets");
 
 /** Studio（React の画面）を 1 本の JS と CSS にまとめる共通の設定。entry・出力先・埋め込む値は呼ぶ側で決める */

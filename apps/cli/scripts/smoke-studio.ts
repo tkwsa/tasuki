@@ -46,7 +46,7 @@ export async function checkStudio(dir: string, runs: number): Promise<void> {
     const token = await sign({ iss: teamDomain, aud: [AUD], exp }, jwk(privateKey), "RS256");
     const headers = { "cf-access-jwt-assertion": token };
     await withServer({ dir, script: "studio" }, async function (base) {
-      for (const path of ["/", "/studio/studio.js", "/api/runs"]) {
+      for (const path of ["/", "/studio/studio.js", "/studio/favicon.svg", "/api/runs"]) {
         assert.equal((await fetch(base + path)).status, 403, path);
         assert.equal((await fetch(base + path, { headers })).status, 200, path);
       }

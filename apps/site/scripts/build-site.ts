@@ -4,7 +4,7 @@ import { cp, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { readAllFiles } from "@tasuki/core/workflow/store-files.ts";
 import { directoryFiles } from "@tasuki/core/workflow/store-fs.ts";
-import { studioBuildOptions } from "@tasuki/studio/scripts/studio-build.ts";
+import { ICONS_DIR, studioBuildOptions } from "@tasuki/studio/scripts/studio-build.ts";
 import { THEME_CSS } from "@tasuki/studio/server/theme.ts";
 import { build, context } from "esbuild";
 
@@ -48,6 +48,8 @@ await cp(PAGES, OUT, {
     return source !== PARTIALS && source !== STYLES;
   },
 });
+// 画面と同じアイコンを、サイトの直下に置く
+await cp(ICONS_DIR, OUT, { recursive: true });
 await writeFile(
   join(OUT, "index.html"),
   await expandIncludes(await readFile(join(PAGES, "index.html"), "utf8")),

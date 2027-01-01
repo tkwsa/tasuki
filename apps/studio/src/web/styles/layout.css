@@ -15,8 +15,15 @@
 }
 
 .studio-bar .logo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   font-weight: 700;
   text-decoration: none;
+}
+
+.studio-bar .logo img {
+  height: 20px;
 }
 
 .studio-body,

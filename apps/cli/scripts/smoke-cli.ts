@@ -40,7 +40,9 @@ async function check(dir: string, command: "dev" | "start"): Promise<void> {
   await withServer({ dir, script: command, prepare }, async function (base, first) {
     assert.equal(first.status, 200);
     assert.equal((await fetch(`${base}/studio/studio.js`)).status, 200);
-    assert.equal((await fetch(`${base}/studio/studio.css`)).status, 200);
+    for (const file of ["studio.css", "favicon.ico", "favicon.svg", "apple-touch-icon.png"]) {
+      assert.equal((await fetch(`${base}/studio/${file}`)).status, 200, file);
+    }
     assert.match(await (await fetch(`${base}/api/workflows/smoke`)).text(), /Smoke/);
     assert.match(await (await fetch(`${base}/api/workflows/hello`)).text(), /"ok":true/);
     // 前の回の結果で通らないよう、回ごとに違う文にする
